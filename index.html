@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ja" data-font="normal">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>EN•joy｜縁から商品が生まれる開発ラボ</title>
+  <meta name="description" content="農家・加工所・デザイナー・買い手の縁を繋ぎ、新しい商品と旬の食卓を生み出す開発ラボ EN•joy" />
+  <meta name="theme-color" content="#F6F3EE" />
+
+  <!-- OGP -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="EN•joy" />
+  <meta property="og:title" content="EN•joy｜縁から商品が生まれる開発ラボ" />
+  <meta property="og:description" content="旬の食材・みんなの声・開発室 enLAB・マルシェをひとつに。" />
+  <meta property="og:url" content="https://enjoy-marche-lab.com/" />
+  <meta property="og:image" content="https://enjoy-marche-lab.com/assets/ogp.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+
+  <!-- 本番ベースCSS（英語タブ命名規則統一） -->
+  <link rel="stylesheet" href="./css/base_common_tokens.css" />
+  <link rel="stylesheet" href="./css/base_common_layout.css" />
+  <link rel="stylesheet" href="./css/base_home_main.css" />
+  <link rel="stylesheet" href="./css/base_common_enchan.css" />
+  <link rel="stylesheet" href="./css/base_community_main.css" />
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <!-- 固定ヘッダー（スマホはスクロール自動隠蔽・PCは常設） -->
+    <header id="topHeader" class="top-header" role="banner">
+      <div class="header-inner">
+        <div class="header-left">
+          <button id="pcSidebarToggleBtn" class="icon-btn pc-only" type="button" aria-label="サイドバー開閉" aria-expanded="true">
+            <svg class="ui-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <button id="brandHomeBtn" class="brand-btn" type="button" aria-label="ホームの先頭へ">
+            <span class="brand-logo">EN<span class="brand-dot">•</span>joy</span>
+          </button>
+        </div>
+
+        <div class="header-right">
+          <button id="headerNotifBtn" class="header-notif-btn" type="button" aria-label="お知らせを開く">
+            <svg class="ui-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span class="header-notif-label">お知らせ</span>
+            <span id="headerNotifCount" class="notif-badge is-zero" aria-live="polite">0</span>
+          </button>
+
+          <button id="headerMenuBtn" class="icon-btn" type="button" aria-label="メニューを開く">
+            <svg class="ui-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 5タブナビ（スマホ：下固定＆自動隠蔽 ／ PC：左サイドバー） -->
+    <nav id="bottomNav" class="bottom-nav" aria-label="メインナビゲーション">
+      <button type="button" class="nav-item active" data-tab="home" aria-current="page">
+        <span class="nav-icon-wrap">
+          <svg class="ui-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+        </span>
+        <span class="nav-label">ホーム</span>
+      </button>
+
+      <button type="button" class="nav-item" data-tab="community">
+        <span class="nav-icon-wrap">
+          <svg class="ui-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a4.5 4.5 0 0 1 5 4.5"/></svg>
+          <span class="nav-dot" data-dot="community" hidden></span>
+        </span>
+        <span class="nav-label">みんな</span>
+      </button>
+
+      <button type="button" class="nav-item" data-tab="enlab">
+        <span class="nav-icon-wrap">
+          <svg class="ui-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.5L5.2 18.2A2 2 0 0 0 7 21h10a2 2 0 0 0 1.8-2.8L14 9.5V3"/><path d="M8.5 14h7"/></svg>
+          <span class="nav-dot" data-dot="enlab" hidden></span>
+        </span>
+        <span class="nav-label">enLAB</span>
+      </button>
+
+      <button type="button" class="nav-item" data-tab="season">
+        <span class="nav-icon-wrap">
+          <svg class="ui-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+          <span class="nav-dot" data-dot="season" hidden></span>
+        </span>
+        <span class="nav-label">役立ち</span>
+      </button>
+
+      <button type="button" class="nav-item" data-tab="marche">
+        <span class="nav-icon-wrap">
+          <svg class="ui-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg>
+          <span class="nav-dot" data-dot="marche" hidden></span>
+        </span>
+        <span class="nav-label">マルシェ</span>
+      </button>
+    </nav>
+
+    <!-- メインコンテンツ（5部屋） -->
+    <main id="appMain" class="main-container" role="main">
+      <section id="view-home" class="view-section active" aria-label="ホーム"></section>
+      <section id="view-community" class="view-section" aria-label="みんな"></section>
+      <section id="view-enlab" class="view-section" aria-label="enLAB"></section>
+      <section id="view-season" class="view-section" aria-label="旬・レシピ"></section>
+      <section id="view-marche" class="view-section" aria-label="マルシェ"></section>
+    </main>
+  </div>
+
+  <!-- 共通ドロワー＆モーダル＆トースト -->
+  <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+  <aside id="notifDrawer" class="side-drawer" aria-label="お知らせ一覧" hidden></aside>
+  <aside id="menuDrawer" class="side-drawer" aria-label="メニュー" hidden></aside>
+
+  <div id="commonModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="commonModalTitle">
+      <div class="modal-head">
+        <h2 id="commonModalTitle" class="modal-title"></h2>
+        <button id="commonModalCloseBtn" type="button" class="icon-btn" aria-label="閉じる">✕</button>
+      </div>
+      <div id="commonModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="commonToast" class="toast-pill" role="status" aria-live="polite" hidden></div>
+
+  <!-- Supabase SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- 本番ベースJS（単一DB窓口経由・デモファイル読込ゼロ） -->
+  <script src="./js/base_common_config.js"></script>
+  <script src="./js/base_common_security.js"></script>
+  <script src="./js/base_common_store.js"></script>
+  <script src="./js/base_common_shell.js"></script>
+  <script src="./js/base_common_enchan.js"></script>
+  <script src="./js/base_home_main.js"></script>
+  <script src="./js/base_community_main.js"></script>
+
+  <script>
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

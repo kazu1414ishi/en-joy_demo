@@ -1,0 +1,876 @@
+/* =========================================================
+   EN•joy Community Main (js/base_community_main.js)
+   ・1階層目：つぶやき ｜ ブログ ｜ 50:50（3タブ・再タップでぐるぐる切替）
+   ・極薄1行バー：左に件数/PR案内、右に 🔍（格納検索）＋ ＋投稿
+   ・つぶやき：任意カテゴリ＋#ハッシュタグ検索・ブログ1行自動紐づけ
+   ・ブログ：雑誌風カード＋見出し付きリーダーモーダル
+   ・50:50：楽天・Amazonおすすめ愛用品＆資材紹介（PR表記・URL厳密検証）
+   ・電波強度チェック：投稿モーダル内に常時表示＋入力自動退避＋オフライン自動下書き保護
+   ========================================================= */
+
+(function () {
+  "use strict";
+
+  const SEC = window.ENJOY_SECURITY;
+  const STORE = window.ENJOY_STORE;
+  const SHELL = window.ENJOY_SHELL;
+
+  if (!SEC || !STORE || !SHELL) return;
+
+  // ---------------------------------------------------------
+  // 1. 画面状態 ＆ 定数定義
+  // ---------------------------------------------------------
+  let mainSubTab = "tweet";      // 'tweet' | 'blog' | 'aff50'
+  let searchOpen = false;
+  let queryText = "";
+  let tweetCategory = "all";     // 'all' | 'none' | 'want' | 'trouble' | 'idea' | 'report' | 'daily' | 'blog'
+  let activeTag = "";
+
+  const FEED_CATS = Object.freeze([
+    { id: "all",     label: "すべて" },
+    { id: "want",    label: "ほしい" },
+    { id: "trouble", label: "困りごと" },
+    { id: "idea",    label: "ひらめき" },
+    { id: "report",  label: "試作レポ" },
+    { id: "daily",   label: "日常" },
+    { id: "blog",    label: "ブログ" },
+    { id: "none",    label: "カテゴリなし" }
+  ]);
+
+  function safeImgSrc(url) {
+    const raw = String(url || "").trim();
+    if (!raw) return "";
+    if (/^data:image\/(webp|png|jpeg|svg\+xml);/i.test(raw)) return raw;
+    return SEC.sanitizeUrl(raw);
+  }
+
+  function renderTextWithHashtags(text) {
+    const escaped = SEC.escapeHtml(text || "");
+    return escaped.replace(/#([^\s#、。,.!！?？&lt;&gt;&quot;&#39;]+)/g, (full, tag) => {
+      return `<button type="button" class="comm-hashtag" data-pick-tag="${tag}">#${tag}</button>`;
+    });
+  }
+
+  function renderBlogBodyHtml(body) {
+    const lines = String(body || "").split(/\r?\n/);
+    const blocks = [];
+    let buf = [];
+    const flushBuf = () => {
+      if (!buf.length) return;
+      blocks.push(`<p>${renderTextWithHashtags(buf.join("\n"))}</p>`);
+      buf = [];
+    };
+    lines.forEach((line) => {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("## ")) {
+        flushBuf();
+        blocks.push(`<h3>${SEC.escapeHtml(trimmed.slice(3).trim())}</h3>`);
+      } else if (!trimmed) {
+        flushBuf();
+      } else {
+        buf.push(line);
+      }
+    });
+    flushBuf();
+    return blocks.join("");
+  }
+
+  // ---------------------------------------------------------
+  // 2. フィルタ ＆ タグ集計
+  // ---------------------------------------------------------
+  function collectPopularTags(tweets, blogs, affItems) {
+    const counts = new Map();
+    [...(tweets || []), ...(blogs || []), ...(affItems || [])].forEach((item) => {
+      (item.tags || []).forEach((t) => {
+        counts.set(t, (counts.get(t) || 0) + 1);
+      });
+    });
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12)
+      .map(([tag]) => tag);
+  }
+
+  function filterTweets(list) {
+    const q = queryText.trim().toLowerCase();
+    return (list || []).filter((t) => {
+      if (tweetCategory !== "all" && (t.category || "none") !== tweetCategory) return false;
+      if (activeTag && !(t.tags || []).includes(activeTag)) return false;
+      if (q) {
+        const blob = `${t.authorName} ${t.authorArea} ${t.categoryLabel} ${t.body} ${t.linkedBlogTitle} ${(t.tags || []).join(" ")}`.toLowerCase();
+        if (!blob.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function filterBlogs(list) {
+    const q = queryText.trim().toLowerCase();
+    return (list || []).filter((b) => {
+      if (activeTag && !(b.tags || []).includes(activeTag)) return false;
+      if (q) {
+        const blob = `${b.authorName} ${b.authorArea} ${b.category} ${b.title} ${b.body} ${(b.tags || []).join(" ")}`.toLowerCase();
+        if (!blob.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function filterAffItems(list) {
+    const q = queryText.trim().toLowerCase();
+    return (list || []).filter((it) => {
+      if (activeTag && !(it.tags || []).includes(activeTag)) return false;
+      if (q) {
+        const blob = `${it.authorName} ${it.authorArea} ${it.category} ${it.platform} ${it.title} ${it.body} ${(it.tags || []).join(" ")}`.toLowerCase();
+        if (!blob.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function countActiveFilters() {
+    let n = 0;
+    if (queryText.trim()) n += 1;
+    if (mainSubTab === "tweet" && tweetCategory !== "all") n += 1;
+    if (activeTag) n += 1;
+    return n;
+  }
+
+  // ---------------------------------------------------------
+  // 3. 共通ツールバー ＆ 格納式検索パネル
+  // ---------------------------------------------------------
+  function buildToolbar(visibleCount, activeCnt) {
+    const hintText =
+      mainSubTab === "tweet"
+        ? `つぶやき ${visibleCount}件`
+        : mainSubTab === "blog"
+          ? `ブログ ${visibleCount}件`
+          : `50:50 厳選紹介 ${visibleCount}件`;
+
+    const postLabel =
+      mainSubTab === "blog" ? "＋ ブログ" : mainSubTab === "aff50" ? "＋ 50:50紹介" : "＋ 投稿";
+
+    return `
+      <div class="comm-toolbar">
+        <span class="muted-text" style="font-weight:800;padding-left:2px;">${SEC.escapeHtml(hintText)}</span>
+        <div class="comm-tool-right">
+          <button type="button" class="comm-tool-icon-btn ${searchOpen || activeCnt > 0 ? "is-active" : ""}" id="commToggleSearch" aria-expanded="${searchOpen ? "true" : "false"}">
+            <span>🔍</span>
+            ${activeCnt > 0 ? `<span class="comm-tool-cnt">${activeCnt}</span>` : ""}
+          </button>
+          <button type="button" class="comm-post-btn" id="commOpenPostBtn">${SEC.escapeHtml(postLabel)}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildSearchPanel(popularTags) {
+    if (!searchOpen) return "";
+    return `
+      <div class="comm-search-panel">
+        <div class="comm-search-row">
+          <input id="commQueryIn" class="field-input" type="search" value="${SEC.escapeHtml(queryText)}" placeholder="キーワード・地域・#タグで探す" autocomplete="off" />
+          <button type="button" class="btn btn-primary btn-sm" id="commSearchApply">検索</button>
+        </div>
+
+        ${
+          mainSubTab === "tweet"
+            ? `
+          <div>
+            <div class="muted-text" style="margin-bottom:5px;font-weight:800;">カテゴリ</div>
+            <div class="comm-chip-group">
+              ${FEED_CATS.map(
+                (c) => `<button type="button" class="comm-chip ${tweetCategory === c.id ? "active" : ""}" data-tweet-cat="${c.id}">${SEC.escapeHtml(c.label)}</button>`
+              ).join("")}
+            </div>
+          </div>
+        `
+            : ""
+        }
+
+        ${
+          popularTags.length
+            ? `
+          <div>
+            <div class="muted-text" style="margin-bottom:5px;font-weight:800;">ハッシュタグ</div>
+            <div class="comm-chip-group">
+              ${popularTags
+                .map(
+                  (t) => `<button type="button" class="comm-chip is-tag ${activeTag === t ? "active" : ""}" data-pick-tag="${SEC.escapeHtml(t)}">#${SEC.escapeHtml(t)}</button>`
+                )
+                .join("")}
+            </div>
+          </div>
+        `
+            : ""
+        }
+      </div>
+    `;
+  }
+
+  function buildActivePills() {
+    const pills = [];
+    if (queryText.trim()) pills.push({ key: "query", label: `「${queryText.trim()}」` });
+    if (mainSubTab === "tweet" && tweetCategory !== "all") {
+      const cat = FEED_CATS.find((c) => c.id === tweetCategory);
+      if (cat) pills.push({ key: "cat", label: cat.label });
+    }
+    if (activeTag) pills.push({ key: "tag", label: `#${activeTag}` });
+    if (!pills.length) return "";
+
+    return `
+      <div class="comm-active-pills">
+        ${pills
+          .map(
+            (p) => `<button type="button" class="comm-active-pill" data-clear-filter="${p.key}">${SEC.escapeHtml(p.label)} ✕</button>`
+          )
+          .join("")}
+        <button type="button" class="comm-active-pill is-clear" data-clear-filter="all">すべて解除</button>
+      </div>
+    `;
+  }
+
+  // ---------------------------------------------------------
+  // 4. リスト描画（①つぶやき / ②ブログ / ③50:50）
+  // ---------------------------------------------------------
+  function buildTweetsHtml(tweets, likedIds, seededIds) {
+    if (!tweets.length) {
+      return `
+        <div class="home-empty-card">
+          <p style="margin:0;font-weight:800;">該当するつぶやきがまだありません</p>
+          <p class="muted-text" style="margin:0;">カテゴリなしでも気軽に投稿できます。試作のメモや「ほしい」を話してみましょう。</p>
+          <button type="button" class="btn btn-primary btn-sm" data-open-kind="tweet">最初のつぶやきを書く</button>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="comm-feed-list">
+        ${tweets
+          .map((t) => {
+            const ava = safeImgSrc(t.authorAvatar);
+            const photo = safeImgSrc(t.photoUrl);
+            const thumb = safeImgSrc(t.linkedBlogThumb);
+            const isLiked = likedIds.includes(t.id);
+            const isSeeded = seededIds.includes(t.id);
+            const cmCount = Array.isArray(t.comments) ? t.comments.length : 0;
+
+            return `
+              <article class="comm-tweet-card">
+                <div class="comm-author-row">
+                  <div class="comm-author-left">
+                    <div class="comm-avatar">
+                      ${ava ? `<img src="${SEC.escapeHtml(ava)}" alt="" loading="lazy" />` : SEC.escapeHtml((t.authorName || "M").slice(0, 1))}
+                    </div>
+                    <div style="min-width:0;">
+                      <div class="comm-author-name">${SEC.escapeHtml(t.authorName || "メンバー")}</div>
+                      <div class="comm-author-meta">${SEC.escapeHtml(t.authorArea || "エリア未設定")} ・ ${SEC.escapeHtml(t.time || "")}</div>
+                    </div>
+                  </div>
+                  ${t.categoryLabel ? `<span class="comm-cat-badge">${SEC.escapeHtml(t.categoryLabel)}</span>` : ""}
+                </div>
+
+                <p class="comm-tweet-body">${renderTextWithHashtags(t.body || "")}</p>
+
+                ${
+                  t.linkedBlogId
+                    ? `
+                  <button type="button" class="comm-linked-blog" data-open-blog="${SEC.escapeHtml(t.linkedBlogId)}">
+                    <div class="comm-linked-blog-left">
+                      ${thumb ? `<img class="comm-linked-blog-thumb" src="${SEC.escapeHtml(thumb)}" alt="" loading="lazy" />` : `<div class="comm-linked-blog-thumb" style="display:grid;place-items:center;">📝</div>`}
+                      <div style="min-width:0;">
+                        <div class="muted-text" style="font-size:10.5px;font-weight:800;">ブログ記事を読む</div>
+                        <div class="comm-linked-blog-title">${SEC.escapeHtml(t.linkedBlogTitle || "ブログを開く")}</div>
+                      </div>
+                    </div>
+                    <span style="color:var(--accent);font-weight:900;font-size:13px;">➔</span>
+                  </button>
+                `
+                    : ""
+                }
+
+                ${photo ? `<img class="comm-tweet-photo" src="${SEC.escapeHtml(photo)}" alt="添付写真" loading="lazy" />` : ""}
+
+                <div class="comm-tweet-actions">
+                  <button type="button" class="comm-act-btn ${isLiked ? "is-on" : ""}" data-react-like="${SEC.escapeHtml(t.id)}">
+                    ${isLiked ? "♥" : "♡"} 応援 ${Number(t.likes || 0)}
+                  </button>
+                  <button type="button" class="comm-act-btn ${isSeeded ? "is-on" : ""}" data-react-seed="${SEC.escapeHtml(t.id)}">
+                    🌱 種にする ${Number(t.seeds || 0)}
+                  </button>
+                  <button type="button" class="comm-act-btn" data-open-comments="${SEC.escapeHtml(t.id)}">
+                    💬 ${cmCount}
+                  </button>
+                </div>
+              </article>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+  }
+
+  function buildBlogsHtml(blogs) {
+    if (!blogs.length) {
+      return `
+        <div class="home-empty-card">
+          <p style="margin:0;font-weight:800;">まだブログ記事がありません</p>
+          <p class="muted-text" style="margin:0;">農園日記や試作ストーリーを投稿すると、つぶやきにも自動で1行お知らせが流れます。</p>
+          <button type="button" class="btn btn-primary btn-sm" data-open-kind="blog">最初のブログを書く</button>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="comm-feed-list">
+        ${blogs
+          .map((b) => {
+            const cover = safeImgSrc(b.coverUrl);
+            const excerpt = String(b.body || "").replace(/^##\s+/gm, "").replace(/\n+/g, " ").slice(0, 96);
+            return `
+              <button type="button" class="comm-blog-card" data-open-blog="${SEC.escapeHtml(b.id)}">
+                ${cover ? `<img class="comm-blog-cover" src="${SEC.escapeHtml(cover)}" alt="${SEC.escapeHtml(b.title)}" loading="lazy" />` : ""}
+                <div class="comm-blog-body">
+                  <div class="comm-author-row">
+                    <span class="comm-cat-badge">${SEC.escapeHtml(b.category || "ブログ")}</span>
+                    <span class="muted-text">${SEC.escapeHtml(b.time || "")}</span>
+                  </div>
+                  <h3 class="comm-blog-title">${SEC.escapeHtml(b.title)}</h3>
+                  <p class="comm-blog-excerpt">${SEC.escapeHtml(excerpt)}</p>
+                  <div class="comm-author-meta">${SEC.escapeHtml(b.authorName || "メンバー")} ・ ${SEC.escapeHtml(b.authorArea || "")}</div>
+                </div>
+              </button>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+  }
+
+  function buildAff50Html(items) {
+    const banner = `
+      <div class="comm-aff-notice">
+        <span class="muted-text" style="font-size:11.5px;">※楽天・Amazonアフィリエイト（PR）を含み、収益の50%を共創コミュニティへ還元します。</span>
+        <button type="button" class="btn btn-soft btn-sm" style="min-height:30px;padding:4px 10px;font-size:11.5px;" id="commOpenMenuForAffBtn">ID設定</button>
+      </div>
+    `;
+
+    if (!items.length) {
+      return `
+        ${banner}
+        <div class="home-empty-card">
+          <p style="margin:0;font-weight:800;">50:50 おすすめ紹介がまだありません</p>
+          <p class="muted-text" style="margin:0;">実際に使って良かった調味料・小ロット包材・調理道具の楽天/Amazonリンクを共有できます。</p>
+          <button type="button" class="btn btn-primary btn-sm" data-open-kind="aff50">おすすめアイテムを投稿する</button>
+        </div>
+      `;
+    }
+
+    return `
+      ${banner}
+      <div class="comm-feed-list">
+        ${items
+          .map((it) => {
+            const safeUrl = SEC.sanitizeUrl(it.productUrl || "");
+            return `
+              <article class="comm-aff-card">
+                <div class="comm-author-row">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span class="comm-aff-platform">${SEC.escapeHtml(it.platform || "楽天・Amazon")}</span>
+                    <span class="comm-cat-badge">${SEC.escapeHtml(it.category || "おすすめ")}</span>
+                  </div>
+                  <span class="muted-text">${SEC.escapeHtml(it.time || "")}</span>
+                </div>
+
+                <h3 class="comm-blog-title" style="font-size:calc(15px * var(--font-scale));">${SEC.escapeHtml(it.title)}</h3>
+                <p class="comm-tweet-body" style="font-size:calc(13.5px * var(--font-scale));">${renderTextWithHashtags(it.body || "")}</p>
+
+                <div class="comm-author-row" style="padding-top:6px;border-top:1px solid var(--line);">
+                  <span class="comm-author-meta">紹介：${SEC.escapeHtml(it.authorName || "メンバー")}</span>
+                  ${
+                    safeUrl
+                      ? `<a class="comm-aff-link-btn" href="${SEC.escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer sponsored">${SEC.escapeHtml(it.platform || "商品")}で見る ↗</a>`
+                      : ""
+                  }
+                </div>
+              </article>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+  }
+
+  // ---------------------------------------------------------
+  // 5. モーダル群（投稿＆電波保護 / ブログ閲覧 / コメント）
+  // ---------------------------------------------------------
+  function buildNetworkBannerHtml() {
+    const net = STORE.getNetworkStatus();
+    const cls = net.level === "offline" ? "is-offline" : net.level === "weak" ? "is-weak" : "is-good";
+    const icon = net.level === "offline" ? "📵" : net.level === "weak" ? "📶" : "🟢";
+    return `
+      <div class="comm-net-bar ${cls}" id="commComposerNetBar">
+        <div>
+          <div>${icon} ${SEC.escapeHtml(net.label)}</div>
+          <div style="font-size:11px;font-weight:700;opacity:0.86;">${SEC.escapeHtml(net.detail)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function openPostComposerModal(initialKind) {
+    const backup = STORE.getComposerBackup();
+    let kind = backup?.kind || initialKind || mainSubTab;
+    if (!["tweet", "blog", "aff50"].includes(kind)) kind = "tweet";
+
+    const renderComposer = () => {
+      const curBackup = STORE.getComposerBackup();
+      const same = curBackup?.kind === kind;
+      const titleVal = same ? (curBackup.title || "") : "";
+      const bodyVal = same ? (curBackup.body || "") : "";
+      const catVal = same ? (curBackup.category || "none") : "none";
+      const urlVal = same ? (curBackup.productUrl || "") : "";
+      const net = STORE.getNetworkStatus();
+
+      const modalTitle =
+        kind === "blog"
+          ? "ブログを書く（つぶやきへ1行自動連動）"
+          : kind === "aff50"
+            ? "50:50 おすすめ商品を共有（楽天・Amazon）"
+            : "つぶやきを投稿";
+
+      SHELL.openModal(
+        modalTitle,
+        `
+          ${buildNetworkBannerHtml()}
+
+          <div class="comm-seg" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr);">
+            <button type="button" class="comm-seg-btn ${kind === "tweet" ? "active" : ""}" data-comp-kind="tweet">つぶやき</button>
+            <button type="button" class="comm-seg-btn ${kind === "blog" ? "active" : ""}" data-comp-kind="blog">ブログ</button>
+            <button type="button" class="comm-seg-btn ${kind === "aff50" ? "active" : ""}" data-comp-kind="aff50">50:50紹介</button>
+          </div>
+
+          ${
+            kind === "blog"
+              ? `
+            <div>
+              <label for="commBlogTitleIn" style="display:block;font-weight:800;margin-bottom:4px;">記事タイトル</label>
+              <input id="commBlogTitleIn" class="field-input" type="text" maxlength="80" value="${SEC.escapeHtml(titleVal)}" placeholder="例：規格外みかん50kgがシロップになるまで" />
+            </div>
+            <div>
+              <label for="commBlogCatIn" style="display:block;font-weight:800;margin-bottom:4px;">テーマ（任意）</label>
+              <input id="commBlogCatIn" class="field-input" type="text" maxlength="20" value="${SEC.escapeHtml(catVal === "none" ? "" : catVal)}" placeholder="例：開発レポ、農園日記、マルシェ日記" />
+            </div>
+          `
+              : kind === "aff50"
+                ? `
+            <div>
+              <label for="commAffTitleIn" style="display:block;font-weight:800;margin-bottom:4px;">商品名・資材名</label>
+              <input id="commAffTitleIn" class="field-input" type="text" maxlength="80" value="${SEC.escapeHtml(titleVal)}" placeholder="例：窓付きクラフトスタンド袋（50枚入）" />
+            </div>
+            <div>
+              <label for="commAffUrlIn" style="display:block;font-weight:800;margin-bottom:4px;">楽天 または Amazon の商品URL（https://...）</label>
+              <input id="commAffUrlIn" class="field-input" type="url" value="${SEC.escapeHtml(urlVal)}" placeholder="https://..." />
+            </div>
+            <div>
+              <label for="commAffCatIn" style="display:block;font-weight:800;margin-bottom:4px;">ジャンル</label>
+              <select id="commAffCatIn" class="field-select">
+                <option value="小ロット包材" ${catVal === "小ロット包材" ? "selected" : ""}>小ロット包材・ラベル</option>
+                <option value="調味料・食材" ${catVal === "調味料・食材" ? "selected" : ""}>調味料・こだわり食材</option>
+                <option value="調理・加工道具" ${catVal === "調理・加工道具" ? "selected" : ""}>調理・加工・計測道具</option>
+                <option value="おすすめ愛用品" ${catVal === "おすすめ愛用品" ? "selected" : ""}>おすすめ愛用品</option>
+              </select>
+            </div>
+          `
+                : `
+            <div>
+              <label for="commTweetCatSel" style="display:block;font-weight:800;margin-bottom:4px;">カテゴリ（つけなくてもOK）</label>
+              <select id="commTweetCatSel" class="field-select">
+                <option value="none" ${catVal === "none" ? "selected" : ""}>カテゴリなし</option>
+                <option value="want" ${catVal === "want" ? "selected" : ""}>ほしい</option>
+                <option value="trouble" ${catVal === "trouble" ? "selected" : ""}>困りごと</option>
+                <option value="idea" ${catVal === "idea" ? "selected" : ""}>ひらめき</option>
+                <option value="report" ${catVal === "report" ? "selected" : ""}>試作レポ</option>
+                <option value="daily" ${catVal === "daily" ? "selected" : ""}>日常</option>
+              </select>
+            </div>
+          `
+          }
+
+          <div>
+            <label for="commBodyIn" style="display:block;font-weight:800;margin-bottom:4px;">
+              ${
+                kind === "blog"
+                  ? "本文（行頭に「## 見出し」で見出しになります・#タグ対応）"
+                  : kind === "aff50"
+                    ? "使ってみた感想・おすすめポイント（#タグ対応）"
+                    : "本文（#ハッシュタグ を入れると後から検索できます）"
+              }
+            </label>
+            <textarea id="commBodyIn" class="field-textarea" rows="${kind === "blog" ? 7 : 4}" maxlength="${kind === "blog" ? 4000 : 1000}" placeholder="${kind === "blog" ? "## きっかけ\n試作のストーリーや写真を残しましょう #小ロット" : kind === "aff50" ? "実際に試作やマルシェで使って良かったポイントを共有しましょう #小ロット" : "いま考えていることや募集を書いてみましょう #北河内"}">${SEC.escapeHtml(bodyVal)}</textarea>
+          </div>
+
+          ${
+            kind !== "aff50"
+              ? `
+            <div>
+              <label for="commPhotoIn" style="display:block;font-weight:800;margin-bottom:4px;">写真（任意・自動でWebP軽量化＆EXIF位置情報除去）</label>
+              <input id="commPhotoIn" class="field-input" type="file" accept="image/*" />
+            </div>
+          `
+              : ""
+          }
+
+          ${
+            kind === "aff50"
+              ? `
+            <button type="button" class="btn btn-primary btn-full" id="commPublishBtn">50:50 おすすめを共有する</button>
+          `
+              : `
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button type="button" class="btn btn-soft" id="commSaveDraftBtn">下書き保存</button>
+              <button type="button" class="btn btn-primary" id="commPublishBtn">
+                ${net.online ? "公開する" : "オフライン（下書きへ）"}
+              </button>
+            </div>
+          `
+          }
+        `,
+        (bodyEl) => {
+          const readForm = () => ({
+            kind,
+            title:
+              kind === "blog"
+                ? bodyEl.querySelector("#commBlogTitleIn")?.value || ""
+                : kind === "aff50"
+                  ? bodyEl.querySelector("#commAffTitleIn")?.value || ""
+                  : "",
+            category:
+              kind === "blog"
+                ? bodyEl.querySelector("#commBlogCatIn")?.value || "ブログ"
+                : kind === "aff50"
+                  ? bodyEl.querySelector("#commAffCatIn")?.value || "小ロット包材"
+                  : bodyEl.querySelector("#commTweetCatSel")?.value || "none",
+            productUrl: bodyEl.querySelector("#commAffUrlIn")?.value || "",
+            body: bodyEl.querySelector("#commBodyIn")?.value || ""
+          });
+
+          const syncBackup = () => {
+            const cur = readForm();
+            if (cur.title || cur.body || cur.productUrl) STORE.saveComposerBackup(cur);
+            else STORE.saveComposerBackup(null);
+          };
+
+          bodyEl.querySelectorAll("input, textarea, select").forEach((el) => {
+            if (el.type === "file") return;
+            el.addEventListener("input", syncBackup);
+            el.addEventListener("change", syncBackup);
+          });
+
+          const onNetChange = () => {
+            const bar = bodyEl.querySelector("#commComposerNetBar");
+            if (!bar || !document.body.contains(bar)) {
+              window.removeEventListener("online", onNetChange);
+              window.removeEventListener("offline", onNetChange);
+              return;
+            }
+            bar.outerHTML = buildNetworkBannerHtml();
+          };
+          window.addEventListener("online", onNetChange);
+          window.addEventListener("offline", onNetChange);
+
+          bodyEl.querySelectorAll("[data-comp-kind]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncBackup();
+              kind = btn.getAttribute("data-comp-kind") || "tweet";
+              renderComposer();
+            });
+          });
+
+          bodyEl.querySelector("#commSaveDraftBtn")?.addEventListener("click", async () => {
+            const form = readForm();
+            const file = bodyEl.querySelector("#commPhotoIn")?.files?.[0];
+            let photoUrl = "";
+            if (file) {
+              try {
+                const { blob } = await SEC.convertImageToSafeWebP(file);
+                photoUrl = await new Promise((res) => {
+                  const r = new FileReader();
+                  r.onload = () => res(String(r.result || ""));
+                  r.readAsDataURL(blob);
+                });
+              } catch {}
+            }
+            const res = STORE.saveDraft({ ...form, photoUrl });
+            if (res.ok) {
+              STORE.saveComposerBackup(null);
+              SHELL.closeModal();
+              SHELL.showToast("下書きへ保存しました（ホームの「下書き」からいつでも再開できます）");
+            } else {
+              SHELL.showToast(res.error || "下書きを保存できませんでした");
+            }
+          });
+
+          bodyEl.querySelector("#commPublishBtn")?.addEventListener("click", async () => {
+            const form = readForm();
+            const file = bodyEl.querySelector("#commPhotoIn")?.files?.[0] || null;
+            let res;
+            if (kind === "blog") res = await STORE.postCommunityBlog({ ...form, file });
+            else if (kind === "aff50") res = await STORE.postCommunityAffItem(form);
+            else res = await STORE.postCommunityTweet({ ...form, file });
+
+            if (res.ok) {
+              mainSubTab = kind;
+              SHELL.closeModal();
+              SHELL.showToast(
+                kind === "blog"
+                  ? "ブログを公開しました！つぶやきにも1行お知らせを紐づけました"
+                  : kind === "aff50"
+                    ? "50:50 おすすめ商品を共有しました！"
+                    : "つぶやきを投稿しました！"
+              );
+              await renderCommunity();
+            } else if (res.savedAsDraft) {
+              SHELL.closeModal();
+              SHELL.showToast(res.error);
+            } else {
+              SHELL.showToast(res.error || "投稿できませんでした");
+            }
+          });
+        }
+      );
+    };
+
+    renderComposer();
+  }
+
+  function openBlogReaderModal(blog) {
+    if (!blog) return;
+    const cover = safeImgSrc(blog.coverUrl);
+    SHELL.openModal(
+      blog.title || "ブログ記事",
+      `
+        <div class="comm-blog-reader">
+          ${cover ? `<img src="${SEC.escapeHtml(cover)}" alt="" style="width:100%;border-radius:14px;display:block;border:1px solid var(--line);" />` : ""}
+          <div class="comm-author-row">
+            <span class="comm-cat-badge">${SEC.escapeHtml(blog.category || "ブログ")}</span>
+            <span class="muted-text">${SEC.escapeHtml(blog.authorName)} ・ ${SEC.escapeHtml(blog.time || "")}</span>
+          </div>
+          ${renderBlogBodyHtml(blog.body)}
+        </div>
+      `,
+      (bodyEl) => {
+        bodyEl.querySelectorAll("[data-pick-tag]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            activeTag = btn.getAttribute("data-pick-tag") || "";
+            SHELL.closeModal();
+            renderCommunity();
+          });
+        });
+      }
+    );
+  }
+
+  function openTweetCommentsModal(tweet) {
+    if (!tweet) return;
+    const comments = Array.isArray(tweet.comments) ? tweet.comments : [];
+    SHELL.openModal(
+      "コメント",
+      `
+        <div class="card" style="background:var(--surface-soft);">
+          <div style="font-weight:900;font-size:13px;margin-bottom:4px;">${SEC.escapeHtml(tweet.authorName)}</div>
+          <p class="comm-tweet-body" style="font-size:13px;">${SEC.escapeHtml(tweet.body)}</p>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${
+            comments.length
+              ? comments
+                  .map(
+                    (c) => `
+                    <div class="card" style="padding:10px 12px;">
+                      <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px;">
+                        <strong>${SEC.escapeHtml(c.author)}</strong>
+                        <span class="muted-text">${SEC.escapeHtml(c.time || "")}</span>
+                      </div>
+                      <div style="font-size:13px;">${SEC.escapeHtml(c.body)}</div>
+                    </div>
+                  `
+                  )
+                  .join("")
+              : `<div class="muted-text" style="text-align:center;padding:8px;">最初のコメントを送ってみましょう</div>`
+          }
+        </div>
+
+        <div class="comm-search-row">
+          <input id="commCommentIn" class="field-input" type="text" maxlength="300" placeholder="ひとことコメントを書く" />
+          <button type="button" class="btn btn-primary btn-sm" id="commCommentSend">送信</button>
+        </div>
+      `,
+      (bodyEl) => {
+        bodyEl.querySelector("#commCommentSend")?.addEventListener("click", async () => {
+          const val = bodyEl.querySelector("#commCommentIn")?.value || "";
+          const res = STORE.addTweetComment(tweet.id, val);
+          if (res.ok) {
+            SHELL.closeModal();
+            SHELL.showToast("コメントを送信しました");
+            await renderCommunity();
+          } else {
+            SHELL.showToast(res.error || "送信できませんでした");
+          }
+        });
+      }
+    );
+  }
+
+  // ---------------------------------------------------------
+  // 6. メイン描画 ＆ A案タブ再タップぐるぐる切替登録
+  // ---------------------------------------------------------
+  async function renderCommunity() {
+    const container = document.getElementById("view-community");
+    if (!container) return;
+
+    const data = await STORE.getCommunityData();
+    const likedTweets = data.likedTweetIds || [];
+    const seededTweets = data.seededTweetIds || [];
+    const popularTags = collectPopularTags(data.tweets, data.blogs, data.affItems);
+
+    const visibleTweets = filterTweets(data.tweets);
+    const visibleBlogs = filterBlogs(data.blogs);
+    const visibleAff = filterAffItems(data.affItems);
+
+    const visibleCount =
+      mainSubTab === "tweet"
+        ? visibleTweets.length
+        : mainSubTab === "blog"
+          ? visibleBlogs.length
+          : visibleAff.length;
+
+    const listHtml =
+      mainSubTab === "tweet"
+        ? buildTweetsHtml(visibleTweets, likedTweets, seededTweets)
+        : mainSubTab === "blog"
+          ? buildBlogsHtml(visibleBlogs)
+          : buildAff50Html(visibleAff);
+
+    container.innerHTML = `
+      <div class="comm-wrap">
+        <div class="comm-tabs" role="tablist" aria-label="みんなタブ">
+          <button type="button" role="tab" class="comm-tab ${mainSubTab === "tweet" ? "active" : ""}" data-comm-tab="tweet" aria-selected="${mainSubTab === "tweet" ? "true" : "false"}">つぶやき</button>
+          <button type="button" role="tab" class="comm-tab ${mainSubTab === "blog" ? "active" : ""}" data-comm-tab="blog" aria-selected="${mainSubTab === "blog" ? "true" : "false"}">ブログ</button>
+          <button type="button" role="tab" class="comm-tab ${mainSubTab === "aff50" ? "active" : ""}" data-comm-tab="aff50" aria-selected="${mainSubTab === "aff50" ? "true" : "false"}">50:50</button>
+        </div>
+
+        ${buildToolbar(visibleCount, countActiveFilters())}
+        ${buildSearchPanel(popularTags)}
+        ${buildActivePills()}
+        ${listHtml}
+      </div>
+    `;
+
+    // 1階層目タブ切替
+    container.querySelectorAll("[data-comm-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = btn.getAttribute("data-comm-tab");
+        if (["tweet", "blog", "aff50"].includes(next)) {
+          mainSubTab = next;
+          renderCommunity();
+        }
+      });
+    });
+
+    // 検索パネル開閉・実行
+    container.querySelector("#commToggleSearch")?.addEventListener("click", () => {
+      searchOpen = !searchOpen;
+      renderCommunity();
+    });
+
+    const qIn = container.querySelector("#commQueryIn");
+    container.querySelector("#commSearchApply")?.addEventListener("click", () => {
+      queryText = qIn?.value || "";
+      renderCommunity();
+    });
+    qIn?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        queryText = qIn.value || "";
+        renderCommunity();
+      }
+    });
+
+    container.querySelectorAll("[data-tweet-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tweetCategory = btn.getAttribute("data-tweet-cat") || "all";
+        renderCommunity();
+      });
+    });
+
+    container.querySelectorAll("[data-pick-tag]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const picked = btn.getAttribute("data-pick-tag") || "";
+        activeTag = activeTag === picked ? "" : picked;
+        renderCommunity();
+      });
+    });
+
+    container.querySelectorAll("[data-clear-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const k = btn.getAttribute("data-clear-filter");
+        if (k === "all" || k === "query") queryText = "";
+        if (k === "all" || k === "cat") tweetCategory = "all";
+        if (k === "all" || k === "tag") activeTag = "";
+        renderCommunity();
+      });
+    });
+
+    // 投稿・ブログ閲覧・リアクション・ID設定
+    container.querySelector("#commOpenPostBtn")?.addEventListener("click", () => openPostComposerModal(mainSubTab));
+    container.querySelectorAll("[data-open-kind]").forEach((btn) => {
+      btn.addEventListener("click", () => openPostComposerModal(btn.getAttribute("data-open-kind")));
+    });
+
+    container.querySelectorAll("[data-open-blog]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-open-blog");
+        const found = (data.blogs || []).find((b) => b.id === id);
+        if (found) openBlogReaderModal(found);
+        else SHELL.showToast("ブログ記事が見つかりませんでした");
+      });
+    });
+
+    container.querySelectorAll("[data-react-like]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        STORE.toggleTweetReaction(btn.getAttribute("data-react-like"), "like");
+        renderCommunity();
+      });
+    });
+    container.querySelectorAll("[data-react-seed]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        STORE.toggleTweetReaction(btn.getAttribute("data-react-seed"), "seed");
+        renderCommunity();
+      });
+    });
+    container.querySelectorAll("[data-open-comments]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-open-comments");
+        const found = (data.tweets || []).find((t) => t.id === id);
+        if (found) openTweetCommentsModal(found);
+      });
+    });
+
+    container.querySelector("#commOpenMenuForAffBtn")?.addEventListener("click", () => {
+      document.getElementById("headerMenuBtn")?.click();
+    });
+  }
+
+  // A案：最上部で「みんな」タブを再タップすると つぶやき → ブログ → 50:50 がぐるぐる回る
+  if (typeof SHELL.registerSubTabCycler === "function") {
+    SHELL.registerSubTabCycler("community", () => {
+      const order = ["tweet", "blog", "aff50"];
+      const nextIdx = (order.indexOf(mainSubTab) + 1) % order.length;
+      mainSubTab = order[nextIdx];
+      renderCommunity();
+    });
+  }
+
+  SHELL.registerViewRenderer("community", renderCommunity);
+})();

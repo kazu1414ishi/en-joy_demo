@@ -95,6 +95,11 @@
       ]
     },
     // 開発者マイラボ進捗（たまご棚とも連動）
+    aiSignals: [
+      { id: "sig-1", type: "diag_init", tab: "auth", tag: "コツコツ計画派", at: "2026-12-01T09:00:00Z" },
+      { id: "sig-2", type: "poll_vote", tab: "home", tag: "無添加・小ロット", at: "2026-12-02T10:15:00Z" },
+      { id: "sig-3", type: "tweet_seed", tab: "community", tag: "低温乾燥", at: "2026-12-03T08:30:00Z" }
+    ],
     enlabThreads: [
       {
         id: "demo-thr-grp-1",
@@ -117,14 +122,14 @@
           {
             id: "gm-2",
             author: "アトリエ木漏れ日",
-            body: "はじめまして！窓付きクラフト袋に貼る耐水シールのラフ2案を作りました。次回マルシェの30袋テストから試せます。",
+            body: "みなさんよろしくお願いします！まずは週末マルシェの30袋テスト販売に向けて進めましょう。",
             time: "昨日 14:15",
             isMine: false
           },
           {
             id: "gm-3",
             author: "ねやがわ農園 佐藤",
-            body: "ありがとうございます！原価計算もぴったり収まりそうです。",
+            body: "心強いです！右上の ☰ から開発ルームを開いてラベル案の投票を進めましょう。",
             time: "今日 08:45",
             isMine: true
           }
@@ -135,15 +140,110 @@
           {
             id: "demo-dev-1",
             title: "無添加・濃厚ドライトマトおつまみ開発",
+            publicPreview: true,
             stepIdx: 1,
+            stepShort: "企画原価",
             stepLabel: "STEP 2：企画・原価設計",
             progressPct: 35,
             nextAction: "クラフト袋ラベル案の多数決を確定",
-            updatedAt: "2026-12-03",
+            updatedAt: "2026-12-04",
+            calendarEvents: [
+              { id: "ev-1", date: "2026-12-05", title: "低温乾燥テスト 30kg 持ち込み" },
+              { id: "ev-2", date: "2026-12-12", title: "ラベル耐水テスト＆試食レビュー" },
+              { id: "ev-3", date: "2026-12-20", title: "枚方マルシェ 30袋テスト販売" }
+            ],
+            messages: [
+              {
+                id: "rm-1",
+                author: "山田農園（佐藤）",
+                body: "試作トマト30kg、明日の午前中に冷蔵便で送れます！",
+                time: "昨日 16:10",
+                isMine: false
+              },
+              {
+                id: "rm-2",
+                author: "ねやがわ農園 佐藤",
+                body: "ありがとうございます！届き次第、低温乾燥テスト入ります🔥",
+                time: "昨日 17:05",
+                isMine: true
+              },
+              {
+                id: "rm-3",
+                author: "アトリエ木漏れ日",
+                body: "クラフト袋のラベル案2パターン作りました！進行タブの多数決に入れておきますね。",
+                time: "今日 09:10",
+                isMine: false
+              }
+            ],
+            polls: [
+              {
+                id: "pl-1",
+                title: "パッケージデザイン最終決定",
+                deadlineLabel: "あと2日",
+                options: [
+                  { key: "A", label: "案A：クラフト紙＋1色スタンプ風", votes: 3 },
+                  { key: "B", label: "案B：中身が見える透明窓付き袋", votes: 2 }
+                ],
+                myVote: ""
+              }
+            ],
+            todos: [
+              { id: "td-1", text: "賞味期限テスト用の保存サンプル3袋を確保", assignee: "カワチ乾燥加工所", done: false },
+              { id: "td-2", text: "栄養成分表示（八訂）の数値を確定", assignee: "ねやがわ農園 佐藤", done: false },
+              { id: "td-3", text: "小ロット50枚の耐水シール見積もり取得", assignee: "アトリエ木漏れ日", done: true }
+            ],
+            decisionMemos: [
+              { id: "dm-1", text: "原材料は「完熟トマト（大阪府産）・天日塩」のみの完全無添加で統一する", date: "2026-12-01" },
+              { id: "dm-2", text: "初回テスト販売は40g入り・550円（税込）で枚方マルシェ30袋から実施", date: "2026-12-02" }
+            ],
+            marketPos: {
+              target: "週末マルシェを訪れる30〜50代・ワイン＆クラフトビール好き層",
+              competitors: "輸入ドライフルーツ・市販のオイル漬けドライトマト",
+              reason: "大阪北河内の朝採れ完熟トマトを低温10時間乾燥した圧倒的な旨みと無添加安心感",
+              priceRange: "500円〜650円（食べきり40g）"
+            },
+            treeGoals: [
+              { id: "tg-1", goal: "マルシェ初日で30袋完売", action: "試食カップ50個＋ワインペアリングPOPを店頭設置" },
+              { id: "tg-2", goal: "原価率45%以下をキープ", action: "窓付きクラフト袋を100枚ロットで共同購入" },
+              { id: "tg-3", goal: "リピート購入導線を作る", action: "袋裏面にEN•joyマルシェの50:50応援QRを印字" }
+            ],
+            posPoints: [
+              { id: "pp-1", name: "本企画（無添加ドライトマト）", x: 82, y: 78, isSelf: true },
+              { id: "pp-2", name: "スーパー市販おつまみ", x: 25, y: 30, isSelf: false },
+              { id: "pp-3", name: "輸入高級オイル漬け", x: 75, y: 22, isSelf: false },
+              { id: "pp-4", name: "道の駅ドライ野菜", x: 48, y: 65, isSelf: false }
+            ],
             boardNotes: [
               { id: "bn-1", tone: "orange", text: "ターゲット：週末マルシェでワイン・クラフトビール好き層へ" },
               { id: "bn-2", tone: "green", text: "原材料は「完熟トマト（大阪府産）・天日塩」のみの無添加" },
-              { id: "bn-3", tone: "cream", text: "内容量40g／窓付きクラフト袋で中身の色を見せる" }
+              { id: "bn-3", tone: "cream", text: "内容量40g／窓付きクラフト袋で中身の色を見せる" },
+              { id: "bn-4", tone: "orange", text: "写真赤入れ：パッケージ右上に「大阪・北河内産」スタンプ" }
+            ],
+            whyList: [
+              {
+                id: "wy-1",
+                problem: "初回試作で表面が少し硬くなりすぎた",
+                whys: ["乾燥温度70℃がやや高かった", "スライス厚みが5mmで薄すぎた"],
+                countermeasure: "60℃・厚み8mm・10時間低温乾燥へ変更しセミドライ食感にする"
+              },
+              {
+                id: "wy-2",
+                problem: "小ロット印刷でラベル単価が割高になる",
+                whys: ["フルカラー印刷を50枚単位で発注しようとした"],
+                countermeasure: "クラフト袋＋1色耐水シールまたは消しゴムはんこ併用で1枚12円へ圧縮"
+              }
+            ],
+            protoAB: [
+              { id: "ab-1", label: "試作A案（70℃・8h）", recipe: "5mm薄切り・塩0.5%", costYen: 265, rating: "少し硬め・味は濃い", adopted: false },
+              { id: "ab-2", label: "試作B案（60℃・10h）", recipe: "8mm厚切り・天日塩0.8%", costYen: 253, rating: "◎ ジューシーで甘み抜群", adopted: true }
+            ],
+            aiIdeas: [
+              {
+                id: "ai-1",
+                title: "ハーブソルト別添え・2度おいしい味変セット",
+                summary: "行動ログから『試食会重視・コツコツ計画派』傾向を検出。基本は無添加プレーンにしつつ、別添え小袋で客単価+120円を狙う案。",
+                createdAt: "2026-12-03"
+              }
             ],
             cost: { materialYen: 130, packageYen: 48, processYen: 75, priceYen: 550 },
             checks: [
@@ -158,11 +258,13 @@
             agreement: {
               rev: 1,
               text: "・初回テスト30袋の売上から資材・加工実費を精算し残りを3者で均等分配\n・レシピ配合と原価シートは参加メンバー限定の秘密情報とする",
+              agreedCount: 1,
+              totalMembers: 3,
               agreed: true
             }
           }
         ],
-        updatedAt: "2026-12-03"
+        updatedAt: "2026-12-04"
       },
       {
         id: "demo-thr-dm-1",
@@ -196,14 +298,48 @@
           {
             id: "demo-dev-2",
             title: "完熟トマトの無添加スープパウダー企画",
+            publicPreview: false,
             stepIdx: 0,
+            stepShort: "タネ",
             stepLabel: "STEP 1：タネ",
             progressPct: 15,
             nextAction: "乾燥トマトの粉末化歩留まりテスト",
-            updatedAt: "2026-12-02",
+            updatedAt: "2026-12-03",
+            calendarEvents: [
+              { id: "ev-21", date: "2026-12-10", title: "微粉砕テスト（10kg試作）" }
+            ],
+            messages: [
+              {
+                id: "rm-21",
+                author: "カワチ乾燥加工所",
+                body: "ドライトマトの端材も丸ごと粉末にすればロスゼロになりますね！",
+                time: "昨日 11:20",
+                isMine: false
+              },
+              {
+                id: "rm-22",
+                author: "ねやがわ農園 佐藤",
+                body: "それ最高です！お湯を注ぐだけのスープの素として小袋試作してみます。",
+                time: "昨日 12:05",
+                isMine: true
+              }
+            ],
+            polls: [],
+            todos: [
+              { id: "td-21", text: "粉末の吸湿テスト（乾燥剤サイズ選定）", assignee: "カワチ乾燥加工所", done: false }
+            ],
+            decisionMemos: [
+              { id: "dm-21", text: "端材アップサイクル枠としてコストを抑え、1杯あたり100円台を狙う", date: "2026-12-02" }
+            ],
+            marketPos: { target: "忙しい朝に無添加スープを飲みたい子育て世帯", competitors: "市販粉末スープ", reason: "完熟トマトそのままの自然な甘み", priceRange: "380円〜450円" },
+            treeGoals: [],
+            posPoints: [],
             boardNotes: [
               { id: "bn-21", tone: "green", text: "お湯を注ぐだけで飲める無添加トマトスープの素" }
             ],
+            whyList: [],
+            protoAB: [],
+            aiIdeas: [],
             cost: { materialYen: 95, packageYen: 35, processYen: 65, priceYen: 420 },
             checks: [
               { id: "chk_name", label: "名称（乾燥スープの素）の決定", done: true },
@@ -217,11 +353,13 @@
             agreement: {
               rev: 1,
               text: "・試作サンプルの乾燥加工費は初回テスト特別枠で相談",
+              agreedCount: 0,
+              totalMembers: 2,
               agreed: false
             }
           }
         ],
-        updatedAt: "2026-12-02"
+        updatedAt: "2026-12-03"
       },
       {
         id: "demo-thr-dm-2",
@@ -245,6 +383,69 @@
         parentDmId: "",
         dmViewerUserIds: ["demo-user-001", "demo-mk-1"],
         devRooms: [],
+        updatedAt: "2026-12-02"
+      },
+      {
+        id: "demo-thr-solo-me",
+        type: "solo",
+        title: "1人開発ルーム",
+        subtitle: "まずは1人で企画・試作準備",
+        members: [
+          { id: "demo-user-001", name: "ねやがわ農園 佐藤", roleLabel: "自分" }
+        ],
+        messages: [],
+        parentDmId: "",
+        dmViewerUserIds: ["demo-user-001"],
+        devRooms: [
+          {
+            id: "demo-dev-solo-1",
+            title: "地域柑橘の皮ごとクラフトシロップ（1人試作）",
+            publicPreview: false,
+            stepIdx: 1,
+            stepShort: "企画原価",
+            stepLabel: "STEP 2：企画・原価設計",
+            progressPct: 35,
+            nextAction: "糖度と皮の苦みバランスA/B比較",
+            updatedAt: "2026-12-02",
+            calendarEvents: [
+              { id: "ev-s1", date: "2026-12-08", title: "配合B案の試飲メモ作成" }
+            ],
+            messages: [
+              {
+                id: "rm-s1",
+                author: "ねやがわ農園 佐藤",
+                body: "白いワタを少し残す配合B案の方が香りが立つ。瓶詰工房さんを「さがす」で探して相談してみたい。",
+                time: "2日前",
+                isMine: true
+              }
+            ],
+            polls: [],
+            todos: [
+              { id: "td-s1", text: "200mlスイングボトルの小ロット単価を確認", assignee: "ねやがわ農園 佐藤", done: false }
+            ],
+            decisionMemos: [],
+            marketPos: { target: "カフェ好き・無添加ドリンク派", competitors: "市販シロップ", reason: "皮ごと炊いた自然なほろ苦さ", priceRange: "1,100円〜1,280円" },
+            treeGoals: [],
+            posPoints: [],
+            boardNotes: [
+              { id: "bn-s1", tone: "orange", text: "炭酸4倍希釈・お湯割り両対応の200ml瓶" }
+            ],
+            whyList: [],
+            protoAB: [],
+            aiIdeas: [],
+            cost: { materialYen: 210, packageYen: 115, processYen: 140, priceYen: 1180 },
+            checks: [
+              { id: "chk_name", label: "名称（清涼飲料水・希釈用）の確認", done: true },
+              { id: "chk_ingred", label: "原材料名（重量順）＆アレルゲン確認", done: true },
+              { id: "chk_weight", label: "内容量（200ml）の記載", done: false },
+              { id: "chk_expiry", label: "賞味期限＆開栓後要冷蔵表記", done: false },
+              { id: "chk_maker", label: "製造所・販売者表記", done: false },
+              { id: "chk_nutrition", label: "栄養成分表示（八訂計算）", done: false },
+              { id: "chk_license", label: "清涼飲料水製造業の委託先選定", done: false }
+            ],
+            agreement: { rev: 1, text: "・1人準備メモ（パートナー招待時に条件をすり合わせ）", agreedCount: 0, totalMembers: 1, agreed: false }
+          }
+        ],
         updatedAt: "2026-12-02"
       }
     ],
@@ -1119,13 +1320,26 @@
       else mem.likedMakerIds.splice(idx, 1);
       return { ok: true, active };
     },
+    recordUserSignal(entry) {
+      if (!Array.isArray(mem.aiSignals)) mem.aiSignals = [];
+      mem.aiSignals.unshift(clone(entry));
+      return { ok: true, count: mem.aiSignals.length };
+    },
     async getEnlabData() {
       const threads = clone(mem.enlabThreads);
       const allRooms = threads.flatMap((t) =>
-        (t.devRooms || []).map((r) => ({ ...r, threadId: t.id, threadTitle: t.title, threadType: t.type }))
+        (t.devRooms || []).map((r) => ({
+          ...r,
+          threadId: t.id,
+          threadTitle: t.title,
+          threadType: t.type,
+          memberCount: (t.members || []).length || 1
+        }))
       );
       return {
         currentUserId: mem.profile.user_id,
+        diagType: mem.profile.diag_type || "",
+        signalCount: Array.isArray(mem.aiSignals) ? mem.aiSignals.length : 0,
         threads,
         allRooms,
         makers: clone(mem.communityMakers),
@@ -1178,11 +1392,14 @@
     createDevRoomInThread(threadId, payload) {
       let target = mem.enlabThreads.find((t) => t.id === threadId);
       if (!target) {
+        target = mem.enlabThreads.find((t) => t.type === "solo");
+      }
+      if (!target) {
         target = {
           id: "demo-thr-solo-me",
           type: "solo",
-          title: "マイ開発メモ（1人準備室）",
-          subtitle: "パートナー招待前の下書き・アイデア整理",
+          title: "1人開発ルーム",
+          subtitle: "まずは1人で企画・試作準備",
           members: [{ id: mem.profile.user_id, name: mem.profile.display_name, roleLabel: "自分" }],
           messages: [],
           parentDmId: "",
@@ -1195,14 +1412,35 @@
       const newRoom = {
         id: "demo-dev-" + Date.now(),
         title: payload.title,
+        publicPreview: false,
         stepIdx: 0,
+        stepShort: "タネ",
         stepLabel: "STEP 1：タネ",
         progressPct: 15,
         nextAction: payload.nextAction || "材料・試作メモを書き出す",
         updatedAt: todayYmd(),
+        calendarEvents: [],
+        messages: [
+          {
+            id: "rm-" + Date.now(),
+            author: mem.profile.display_name,
+            body: payload.firstMemo || `「${payload.title}」の開発ルームを作成しました！`,
+            time: "たった今",
+            isMine: true
+          }
+        ],
+        polls: [],
+        todos: [],
+        decisionMemos: [],
+        marketPos: { target: "", competitors: "", reason: "", priceRange: "" },
+        treeGoals: [],
+        posPoints: [],
         boardNotes: payload.firstMemo
           ? [{ id: "bn-" + Date.now(), tone: "orange", text: payload.firstMemo }]
           : [],
+        whyList: [],
+        protoAB: [],
+        aiIdeas: [],
         cost: { materialYen: 120, packageYen: 45, processYen: 60, priceYen: 580 },
         checks: [
           { id: "chk_name", label: "名称（一般的名称）の決定", done: false },
@@ -1216,17 +1454,21 @@
         agreement: {
           rev: 1,
           text: "・試作サンプルの材料費は折半する\n・レシピや原価情報はルーム外へ公開しない",
+          agreedCount: 0,
+          totalMembers: (target.members || []).length || 1,
           agreed: false
         }
       };
       target.devRooms.unshift(newRoom);
-      target.messages.push({
-        id: "dm-" + Date.now(),
-        author: "システム",
-        body: `🧪 開発ルーム「${newRoom.title}」を作成しました！`,
-        time: "たった今",
-        isSystem: true
-      });
+      if (target.type !== "solo") {
+        target.messages.push({
+          id: "dm-" + Date.now(),
+          author: "システム",
+          body: `🧪 開発ルーム「${newRoom.title}」を作成しました！`,
+          time: "たった今",
+          isSystem: true
+        });
+      }
       mem.stats.activeLabs = mem.enlabThreads.reduce((acc, t) => acc + (t.devRooms?.length || 0), 0);
       return { ok: true, thread: clone(target), room: clone(newRoom) };
     },
@@ -1272,13 +1514,15 @@
         updatedAt: todayYmd()
       };
       src.devRooms = src.devRooms.filter((r) => r.id !== roomId);
-      src.messages.push({
-        id: "dm-" + (Date.now() + 1),
-        author: "システム",
-        body: `➡️ 開発ルーム「${room.title}」は${newMember.name}さんを加えたグループトークへ引き継がれました。`,
-        time: "たった今",
-        isSystem: true
-      });
+      if (src.type !== "solo") {
+        src.messages.push({
+          id: "dm-" + (Date.now() + 1),
+          author: "システム",
+          body: `➡️ 開発ルーム「${room.title}」は${newMember.name}さんを加えたグループトークへ引き継がれました。`,
+          time: "たった今",
+          isSystem: true
+        });
+      }
       mem.enlabThreads.unshift(groupThread);
       return { ok: true, thread: clone(groupThread), room: clone(room) };
     },
@@ -1287,34 +1531,156 @@
       if (!thread) return { ok: false, error: "トークルームが見つかりません" };
       const cur = (thread.devRooms || []).find((r) => r.id === roomId);
       if (!cur) return { ok: false, error: "開発ルームが見つかりません" };
-      const stepLabels = ["STEP 1：タネ", "STEP 2：企画・原価設計", "STEP 3：試作・表示確認", "STEP 4：巣立ち準備"];
-      const pctMap = [15, 35, 65, 90];
 
+      const steps = [
+        { short: "タネ",     label: "STEP 1：タネ",           pct: 15 },
+        { short: "企画原価", label: "STEP 2：企画・原価設計", pct: 35 },
+        { short: "試作",     label: "STEP 3：試作テスト",     pct: 60 },
+        { short: "表示法規", label: "STEP 4：表示・法規確認", pct: 80 },
+        { short: "巣立ち",   label: "STEP 5：巣立ち準備",     pct: 100 }
+      ];
       if (typeof patch?.stepIdx === "number") {
-        cur.stepIdx = Math.max(0, Math.min(3, patch.stepIdx));
-        cur.stepLabel = stepLabels[cur.stepIdx];
-        cur.progressPct = pctMap[cur.stepIdx];
+        const idx = Math.max(0, Math.min(4, patch.stepIdx));
+        cur.stepIdx = idx;
+        cur.stepShort = steps[idx].short;
+        cur.stepLabel = steps[idx].label;
+        cur.progressPct = steps[idx].pct;
       }
+      if (typeof patch?.publicPreview === "boolean") cur.publicPreview = patch.publicPreview;
       if (typeof patch?.nextAction === "string") cur.nextAction = patch.nextAction || cur.nextAction;
+      if (patch?.newRoomMessage) {
+        if (!Array.isArray(cur.messages)) cur.messages = [];
+        cur.messages.push({
+          id: "rm-" + Date.now(),
+          author: mem.profile.display_name,
+          body: patch.newRoomMessage,
+          time: "たった今",
+          isMine: true
+        });
+      }
+      if (patch?.addCalendarEvent?.title) {
+        if (!Array.isArray(cur.calendarEvents)) cur.calendarEvents = [];
+        cur.calendarEvents.push({
+          id: "ev-" + Date.now(),
+          date: patch.addCalendarEvent.date || todayYmd(),
+          title: patch.addCalendarEvent.title
+        });
+      }
+      if (patch?.removeCalendarEventId) {
+        cur.calendarEvents = (cur.calendarEvents || []).filter((e) => e.id !== patch.removeCalendarEventId);
+      }
+      if (patch?.addPoll?.title && patch.addPoll.optA && patch.addPoll.optB) {
+        if (!Array.isArray(cur.polls)) cur.polls = [];
+        cur.polls.unshift({
+          id: "pl-" + Date.now(),
+          title: patch.addPoll.title,
+          deadlineLabel: "あと3日",
+          options: [
+            { key: "A", label: patch.addPoll.optA, votes: 0 },
+            { key: "B", label: patch.addPoll.optB, votes: 0 }
+          ],
+          myVote: ""
+        });
+      }
+      if (patch?.votePoll) {
+        const pl = (cur.polls || []).find((p) => p.id === patch.votePoll.pollId);
+        if (pl) {
+          if (pl.myVote) {
+            const prev = pl.options.find((o) => o.key === pl.myVote);
+            if (prev) prev.votes = Math.max(0, Number(prev.votes || 0) - 1);
+          }
+          const nxt = pl.options.find((o) => o.key === patch.votePoll.key);
+          if (nxt) {
+            nxt.votes = Number(nxt.votes || 0) + 1;
+            pl.myVote = patch.votePoll.key;
+          }
+        }
+      }
+      if (patch?.removePollId) {
+        cur.polls = (cur.polls || []).filter((p) => p.id !== patch.removePollId);
+      }
+      if (patch?.addTodo?.text) {
+        if (!Array.isArray(cur.todos)) cur.todos = [];
+        cur.todos.unshift({
+          id: "td-" + Date.now(),
+          text: patch.addTodo.text,
+          assignee: patch.addTodo.assignee || mem.profile.display_name,
+          done: false
+        });
+      }
+      if (patch?.toggleTodoId) {
+        cur.todos = (cur.todos || []).map((t) => (t.id === patch.toggleTodoId ? { ...t, done: !t.done } : t));
+      }
+      if (patch?.addDecisionMemo) {
+        if (!Array.isArray(cur.decisionMemos)) cur.decisionMemos = [];
+        cur.decisionMemos.unshift({ id: "dm-" + Date.now(), text: patch.addDecisionMemo, date: todayYmd() });
+      }
+      if (patch?.removeDecisionMemoId) {
+        cur.decisionMemos = (cur.decisionMemos || []).filter((m) => m.id !== patch.removeDecisionMemoId);
+      }
+      if (patch?.marketPos) {
+        cur.marketPos = { ...(cur.marketPos || {}), ...patch.marketPos };
+      }
+      if (patch?.addTreeGoal?.goal && patch.addTreeGoal.action) {
+        if (!Array.isArray(cur.treeGoals)) cur.treeGoals = [];
+        cur.treeGoals.unshift({ id: "tg-" + Date.now(), goal: patch.addTreeGoal.goal, action: patch.addTreeGoal.action });
+      }
+      if (patch?.addWhy?.problem) {
+        if (!Array.isArray(cur.whyList)) cur.whyList = [];
+        cur.whyList.unshift({
+          id: "wy-" + Date.now(),
+          problem: patch.addWhy.problem,
+          whys: patch.addWhy.whys || [],
+          countermeasure: patch.addWhy.countermeasure || ""
+        });
+      }
+      if (patch?.addProtoAB?.recipe) {
+        if (!Array.isArray(cur.protoAB)) cur.protoAB = [];
+        cur.protoAB.unshift({
+          id: "ab-" + Date.now(),
+          label: patch.addProtoAB.label || "新案",
+          recipe: patch.addProtoAB.recipe,
+          costYen: Number(patch.addProtoAB.costYen || 0),
+          rating: patch.addProtoAB.rating || "評価待ち",
+          adopted: false
+        });
+      }
+      if (patch?.adoptProtoId) {
+        cur.protoAB = (cur.protoAB || []).map((p) => ({ ...p, adopted: p.id === patch.adoptProtoId }));
+      }
       if (patch?.addNote) {
+        if (!Array.isArray(cur.boardNotes)) cur.boardNotes = [];
         cur.boardNotes.unshift({ id: "bn-" + Date.now(), tone: patch.addNote.tone || "cream", text: patch.addNote.text });
       }
       if (patch?.removeNoteId) {
-        cur.boardNotes = cur.boardNotes.filter((n) => n.id !== patch.removeNoteId);
+        cur.boardNotes = (cur.boardNotes || []).filter((n) => n.id !== patch.removeNoteId);
       }
-      if (patch?.cost) {
-        cur.cost = { ...cur.cost, ...patch.cost };
-      }
+      if (patch?.cost) cur.cost = { ...cur.cost, ...patch.cost };
       if (patch?.toggleCheckId) {
-        cur.checks = cur.checks.map((c) => (c.id === patch.toggleCheckId ? { ...c, done: !c.done } : c));
+        cur.checks = (cur.checks || []).map((c) => (c.id === patch.toggleCheckId ? { ...c, done: !c.done } : c));
       }
       if (typeof patch?.agreementText === "string" && patch.agreementText !== cur.agreement.text) {
-        cur.agreement = { rev: Number(cur.agreement.rev || 1) + 1, text: patch.agreementText, agreed: false };
+        cur.agreement = {
+          rev: Number(cur.agreement.rev || 1) + 1,
+          text: patch.agreementText,
+          agreedCount: 0,
+          totalMembers: Number(cur.agreement.totalMembers || 2),
+          agreed: false
+        };
       }
       if (patch?.confirmAgreement) {
         cur.agreement.agreed = true;
+        cur.agreement.agreedCount = Math.min(
+          Number(cur.agreement.totalMembers || 2),
+          Number(cur.agreement.agreedCount || 0) + 1
+        );
+      }
+      if (patch?.addAiIdea) {
+        if (!Array.isArray(cur.aiIdeas)) cur.aiIdeas = [];
+        cur.aiIdeas.unshift({ id: "ai-" + Date.now(), ...patch.addAiIdea, createdAt: todayYmd() });
       }
       cur.updatedAt = todayYmd();
+      thread.updatedAt = todayYmd();
       return { ok: true, thread: clone(thread), room: clone(cur) };
     }
   });

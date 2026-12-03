@@ -1,10 +1,8 @@
 /* =========================================================
    EN•joy enLAB Main CSS (css/base_enlab_main.css)
-   ・1階層目：トークルーム ｜ 繋がり ｜ AIディア（3タブ）
-   ・トークルーム：LINE型1対1・グループ一覧 ＆ トーク画面 ＋ 複数開発ルームカード
-   ・開発ルームモーダル：トーク・ボード / 原価・利益 / 食品表示 / ゆる約束 / グループ発展
-   ・繋がり：2列リスト ⇄ 国土地理院淡色ワイドマップ（下部フロートカード）
-   ・AIディア：開発ルーム発展グループ限定解放 ＆ 3点掛け算発想
+   ・第1階層：トークルーム（全体タイムライン最新2件＋即返信 / 相手別一覧）｜ さがす（2列⇄淡色マップ）
+   ・第2階層：LINE風トーク画面（上部極簡ヘッダー・会話のみスクロール・下タブ直上固定入力・中央☰ポップアップ）
+   ・第3階層：本格フル画面「開発ルーム」（専用ヘッダー＋専用下5タブ：ホーム/トーク/進行/ボード/詳細）
    ========================================================= */
 
 .enlab-wrap {
@@ -15,70 +13,72 @@
   gap: 10px;
 }
 
-/* --- 1階層目：3つの下線タブ --- */
+/* =========================================================
+   第1階層：上タブ2つ（トークルーム ｜ さがす）＆ ツールバー
+   ========================================================= */
 .enlab-tabs {
   position: sticky;
-  top: var(--header-h);
+  top: var(--header-h, 54px);
   z-index: 25;
-  background: var(--bg);
+  background: var(--bg, #F6F3EE);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border-bottom: 1.5px solid var(--line);
+  grid-template-columns: repeat(2, 1fr);
+  border-bottom: 1.5px solid var(--line, #E5DDD0);
   margin: 0 -2px;
 }
 .enlab-tab {
   position: relative;
   border: none;
   background: transparent;
-  color: var(--ink-sub);
-  padding: 11px 4px;
-  font-size: calc(13.5px * var(--font-scale));
+  color: var(--ink-sub, #6E655B);
+  padding: 11px 6px;
+  font-size: calc(14px * var(--font-scale, 1));
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
 }
 .enlab-tab.active {
-  color: var(--ink);
+  color: var(--ink, #1F1C18);
 }
 .enlab-tab.active::after {
   content: "";
   position: absolute;
-  left: 14%;
-  right: 14%;
+  left: 18%;
+  right: 18%;
   bottom: -1.5px;
   height: 3px;
   border-radius: 99px;
-  background: var(--accent);
+  background: var(--accent, #E06D1F);
 }
 
-/* 共通ツールバー ＆ セグメント */
 .enlab-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
 }
 .enlab-seg {
   display: inline-flex;
   padding: 3px;
   border-radius: 999px;
-  background: var(--surface-soft);
-  border: 1px solid var(--line);
+  background: var(--surface-soft, #EFEAE1);
+  border: 1px solid var(--line, #E5DDD0);
 }
 .enlab-seg-btn {
   border: none;
   background: transparent;
-  color: var(--ink-sub);
+  color: var(--ink-sub, #6E655B);
   padding: 6px 12px;
   border-radius: 999px;
-  font-size: calc(12px * var(--font-scale));
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
 }
 .enlab-seg-btn.active {
-  background: var(--surface);
-  color: var(--accent);
+  background: var(--surface, #FFFFFF);
+  color: var(--accent, #E06D1F);
   box-shadow: 0 2px 6px rgba(31, 28, 24, 0.08);
 }
 
@@ -87,10 +87,10 @@
   height: 36px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1.5px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: calc(12px * var(--font-scale));
+  border: 1.5px solid var(--line-strong, #D6CBB8);
+  background: var(--surface, #FFFFFF);
+  color: var(--ink, #1F1C18);
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -98,16 +98,16 @@
   cursor: pointer;
 }
 .enlab-tool-icon-btn.is-active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: var(--accent, #E06D1F);
+  background: var(--accent-soft, #FFF1E6);
+  color: var(--accent, #E06D1F);
 }
 .enlab-tool-cnt {
   min-width: 17px;
   height: 17px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--accent, #E06D1F);
   color: #FFFFFF;
   font-size: 10.5px;
   font-weight: 900;
@@ -119,9 +119,9 @@
   padding: 0 13px;
   border-radius: 999px;
   border: none;
-  background: var(--accent);
+  background: var(--accent, #E06D1F);
   color: #FFFFFF;
-  font-size: calc(12px * var(--font-scale));
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 900;
   cursor: pointer;
   white-space: nowrap;
@@ -129,8 +129,135 @@
 }
 
 /* =========================================================
-   ① LINE型トークルーム一覧 ＆ トーク画面
+   第1階層①：親トーク（全体タイムラインIndex：最新2件＋即返信）
    ========================================================= */
+.enlab-tl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.enlab-tl-card {
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm, 0 2px 10px rgba(31, 28, 24, 0.05));
+  display: flex;
+  flex-direction: column;
+}
+.enlab-tl-card:hover {
+  border-color: rgba(224, 109, 31, 0.55);
+}
+.enlab-tl-head {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 12px 14px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+}
+.enlab-tl-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.enlab-tl-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.enlab-tl-title {
+  font-size: calc(15px * var(--font-scale, 1));
+  font-weight: 900;
+  color: var(--ink, #1F1C18);
+  line-height: 1.35;
+}
+.enlab-tl-enter {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--accent, #E06D1F);
+  white-space: nowrap;
+}
+.enlab-tl-msgs {
+  padding: 0 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+}
+.enlab-tl-msg-row {
+  background: #FAF7F2;
+  border: 1px solid #EFE8DC;
+  border-radius: 12px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.enlab-tl-msg-row.is-mine {
+  background: #FFF7EF;
+  border-color: rgba(224, 109, 31, 0.24);
+}
+.enlab-tl-msg-author {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-sub, #6E655B);
+}
+.enlab-tl-msg-body {
+  font-size: calc(12.5px * var(--font-scale, 1));
+  color: var(--ink, #1F1C18);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.enlab-tl-reply-bar {
+  padding: 8px 10px;
+  background: #FBF9F5;
+  border-top: 1px solid var(--line, #E5DDD0);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.enlab-tl-reply-in {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong, #D6CBB8);
+  background: #FFFDF0;
+  color: var(--ink, #1F1C18);
+  font-size: calc(12.5px * var(--font-scale, 1));
+}
+.enlab-tl-reply-in:focus {
+  outline: none;
+  border-color: var(--accent, #E06D1F);
+}
+.enlab-tl-reply-btn {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: none;
+  background: var(--accent, #E06D1F);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* 相手・グループ一覧（LINE風リスト） */
 .enlab-thread-list {
   display: flex;
   flex-direction: column;
@@ -139,39 +266,35 @@
 .enlab-thread-card {
   width: 100%;
   text-align: left;
-  background: var(--surface);
-  border: 1.5px solid var(--line);
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
   border-radius: 16px;
   padding: 12px 14px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(31, 28, 24, 0.05));
   display: flex;
   align-items: center;
   gap: 11px;
   cursor: pointer;
 }
 .enlab-thread-card:hover {
-  border-color: var(--accent);
+  border-color: var(--accent, #E06D1F);
 }
 .enlab-thread-ava {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--accent-soft, #FFF1E6);
+  color: var(--accent, #E06D1F);
   font-weight: 900;
   font-size: 15px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line, #E5DDD0);
 }
 .enlab-thread-ava.is-group {
   background: rgba(61, 82, 69, 0.14);
-  color: var(--green);
-}
-.enlab-thread-ava.is-solo {
-  background: var(--surface-soft);
-  color: var(--ink-sub);
+  color: var(--green, #3D5245);
 }
 .enlab-thread-main {
   flex: 1;
@@ -187,160 +310,138 @@
   gap: 6px;
 }
 .enlab-thread-name {
-  font-size: calc(14.5px * var(--font-scale));
+  font-size: calc(14.5px * var(--font-scale, 1));
   font-weight: 900;
-  color: var(--ink);
+  color: var(--ink, #1F1C18);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .enlab-thread-preview {
-  font-size: calc(12.5px * var(--font-scale));
-  color: var(--ink-sub);
+  font-size: calc(12.5px * var(--font-scale, 1));
+  color: var(--ink-sub, #6E655B);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.enlab-thread-badges {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
 }
 .enlab-type-badge {
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 10.5px;
   font-weight: 800;
-  background: var(--surface-soft);
-  color: var(--ink-sub);
+  background: var(--surface-soft, #EFEAE1);
+  color: var(--ink-sub, #6E655B);
 }
 .enlab-type-badge.is-group {
   background: rgba(61, 82, 69, 0.12);
-  color: var(--green);
+  color: var(--green, #3D5245);
+}
+.enlab-type-badge.is-solo {
+  background: #EDE9FE;
+  color: #6D28D9;
 }
 .enlab-dev-count-badge {
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 10.5px;
   font-weight: 800;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--accent-soft, #FFF1E6);
+  color: var(--accent, #E06D1F);
 }
 
-/* トーク詳細画面（LINE風ヘッダー＋開発ルーム棚＋吹き出し＋入力欄） */
-.enlab-chat-shell {
-  background: var(--surface);
-  border: 1.5px solid var(--line);
-  border-radius: 18px;
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
+/* =========================================================
+   第2階層：LINE風トーク画面（2人以上）
+   ・上タブ＆バナーなし／上にトーク名＋右に☰のみ
+   ・会話エリアだけスクロール／文字入力は下タブのすぐ上固定
+   ========================================================= */
+.enlab-line-stage {
+  position: fixed;
+  top: var(--header-h, 54px);
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bottom-nav-h, 62px) + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  background: #F4EFE6;
   display: flex;
   flex-direction: column;
 }
-.enlab-chat-head {
-  padding: 10px 12px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-  display: flex;
+@media (min-width: 960px) {
+  .enlab-line-stage {
+    left: var(--sidebar-w, 220px);
+    bottom: 0;
+  }
+  body.sidebar-collapsed .enlab-line-stage {
+    left: 0;
+  }
+}
+.enlab-line-head {
+  flex-shrink: 0;
+  height: 52px;
+  padding: 0 12px;
+  background: var(--surface, #FFFFFF);
+  border-bottom: 1.5px solid var(--line, #E5DDD0);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
-.enlab-back-btn {
-  height: 32px;
-  padding: 0 10px;
+.enlab-pill-back {
+  height: 34px;
+  padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface-soft);
-  color: var(--ink);
-  font-size: 12px;
+  border: 1px solid var(--line-strong, #D6CBB8);
+  background: var(--surface-soft, #EFEAE1);
+  color: var(--ink, #1F1C18);
+  font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
 }
-.enlab-dm-history-banner {
-  padding: 8px 12px;
-  background: #FFFBF5;
-  border-bottom: 1px solid var(--line);
-  display: flex;
+.enlab-line-title {
+  text-align: center;
+  font-size: calc(15px * var(--font-scale, 1));
+  font-weight: 900;
+  color: var(--ink, #1F1C18);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.enlab-line-burger {
+  position: relative;
+  height: 36px;
+  min-width: 38px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent, #E06D1F);
+  background: var(--accent-soft, #FFF1E6);
+  color: var(--accent, #E06D1F);
+  font-size: 16px;
+  font-weight: 900;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11.5px;
-  font-weight: 800;
-  color: var(--ink);
-}
-
-/* トーク内の「複数の開発ルーム」棚 */
-.enlab-dev-shelf {
-  padding: 10px 12px;
-  background: var(--surface-soft);
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.enlab-dev-shelf-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.enlab-dev-mini-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 7px;
-}
-@media (min-width: 600px) {
-  .enlab-dev-mini-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.enlab-dev-mini-card {
-  width: 100%;
-  text-align: left;
-  background: var(--surface);
-  border: 1.5px solid rgba(224, 109, 31, 0.28);
-  border-radius: 13px;
-  padding: 9px 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+  justify-content: center;
+  gap: 4px;
   cursor: pointer;
 }
-.enlab-dev-mini-card:hover {
-  border-color: var(--accent);
+.enlab-line-burger-cnt {
+  font-size: 11px;
+  font-weight: 900;
 }
-.enlab-prog-track {
-  height: 5px;
-  border-radius: 999px;
-  background: var(--surface-soft);
-  overflow: hidden;
-}
-.enlab-prog-track > i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), #F59E0B);
-}
-
-/* LINE風メッセージタイムライン */
-.enlab-line-feed {
-  padding: 12px;
-  background: #F6F2EA;
+.enlab-line-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  min-height: 220px;
-  max-height: 360px;
-  overflow-y: auto;
+  gap: 10px;
 }
 .enlab-bubble-row {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: 3px;
 }
 .enlab-bubble-row.is-mine {
   align-items: flex-end;
@@ -350,64 +451,565 @@
 }
 .enlab-bubble {
   max-width: 82%;
-  padding: 9px 12px;
+  padding: 10px 13px;
   border-radius: 16px 16px 16px 4px;
   background: #FFFFFF;
-  border: 1px solid var(--line);
-  color: var(--ink);
-  font-size: calc(13.5px * var(--font-scale));
-  line-height: 1.52;
+  border: 1px solid var(--line, #E5DDD0);
+  color: var(--ink, #1F1C18);
+  font-size: calc(13.5px * var(--font-scale, 1));
+  line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
+  box-shadow: 0 2px 6px rgba(31, 28, 24, 0.05);
 }
 .enlab-bubble-row.is-mine .enlab-bubble {
   border-radius: 16px 16px 4px 16px;
-  background: #FFEAD8;
-  border-color: rgba(224, 109, 31, 0.3);
+  background: var(--accent, #E06D1F);
+  border-color: var(--accent, #E06D1F);
+  color: #FFFFFF;
+}
+.enlab-bubble.is-tappable {
+  cursor: pointer;
 }
 .enlab-system-pill {
-  padding: 4px 11px;
+  padding: 5px 12px;
   border-radius: 999px;
   background: rgba(31, 28, 24, 0.08);
-  color: var(--ink-sub);
+  color: var(--ink-sub, #6E655B);
   font-size: 11px;
   font-weight: 800;
   text-align: center;
   line-height: 1.45;
 }
-.enlab-chat-composer {
-  padding: 9px 10px;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
+.enlab-line-composer {
+  flex-shrink: 0;
+  padding: 8px 10px;
+  background: var(--surface, #FFFFFF);
+  border-top: 1.5px solid var(--line, #E5DDD0);
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 7px;
+}
+.enlab-line-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong, #D6CBB8);
+  background: #FFFDF0;
+  color: var(--ink, #1F1C18);
+  font-size: calc(14px * var(--font-scale, 1));
+}
+.enlab-line-input:focus {
+  outline: none;
+  border-color: var(--accent, #E06D1F);
+}
+.enlab-send-circle {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent, #E06D1F);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+  line-height: 1.1;
+  display: grid;
+  place-items: center;
 }
 
-/* --- 開発ルーム専用モーダル内部 --- */
-.enlab-modal-tabs {
+/* 中央ポップアップ：開発ルーム一覧（☰タップ時） */
+.enlab-center-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  background: rgba(24, 21, 18, 0.52);
+  backdrop-filter: blur(3px);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--surface-soft);
-  border: 1px solid var(--line);
+  place-items: center;
+  padding: 16px;
 }
-.enlab-modal-tab {
-  border: none;
-  background: transparent;
-  color: var(--ink-sub);
-  padding: 7px 4px;
-  border-radius: 9px;
+.enlab-center-pop {
+  width: min(440px, 100%);
+  max-height: 78dvh;
+  background: var(--surface, #FFFFFF);
+  border-radius: 22px;
+  border: 1.5px solid var(--line, #E5DDD0);
+  box-shadow: 0 18px 46px rgba(20, 18, 15, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.enlab-center-pop-head {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line, #E5DDD0);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.enlab-center-pop-body {
+  padding: 12px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.enlab-center-pop-foot {
+  padding: 11px 14px;
+  border-top: 1px solid var(--line, #E5DDD0);
+  background: #FAF7F2;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.enlab-pop-room-item {
+  width: 100%;
+  text-align: left;
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line, #E5DDD0);
+  background: #FFFDF9;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+}
+.enlab-pop-room-item:hover {
+  border-color: var(--accent, #E06D1F);
+}
+
+/* =========================================================
+   第3階層：本格フル画面「開発ルーム」（スクショ4枚準拠）
+   ========================================================= */
+.enlab-ws-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: var(--bg, #F6F3EE);
+  display: flex;
+  flex-direction: column;
+}
+.enlab-ws-head {
+  flex-shrink: 0;
+  height: calc(54px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 12px 0;
+  background: var(--surface, #FFFFFF);
+  border-bottom: 1.5px solid var(--line, #E5DDD0);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.enlab-ws-title {
+  text-align: center;
+  font-size: calc(14.5px * var(--font-scale, 1));
+  font-weight: 900;
+  color: var(--ink, #1F1C18);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.enlab-ws-pill-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, #D6CBB8);
+  background: var(--surface-soft, #EFEAE1);
+  color: var(--ink, #1F1C18);
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
-.enlab-modal-tab.active {
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: 0 2px 6px rgba(31, 28, 24, 0.08);
+.enlab-ws-pill-btn.is-accent {
+  background: var(--accent, #E06D1F);
+  border-color: var(--accent, #E06D1F);
+  color: #FFFFFF;
 }
+
+.enlab-ws-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 12px 20px;
+}
+.enlab-ws-inner {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* トークタブ専用：会話スクロール＋入力欄固定レイアウト */
+.enlab-ws-main.is-chat-mode {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.enlab-ws-chat-feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+}
+.enlab-ws-chat-bar {
+  flex-shrink: 0;
+  background: var(--surface, #FFFFFF);
+  border-top: 1px solid var(--line, #E5DDD0);
+  padding: 8px 10px;
+}
+.enlab-ws-chat-bar-inner {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.enlab-ws-plus-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line, #E5DDD0);
+  background: var(--surface-soft, #EFEAE1);
+  color: var(--ink, #1F1C18);
+  font-size: 16px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* 開発ルーム専用 下5タブ（スクショそのまま） */
+.enlab-ws-nav {
+  flex-shrink: 0;
+  background: var(--surface, #FFFFFF);
+  border-top: 1.5px solid var(--line, #E5DDD0);
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+}
+.enlab-ws-nav-inner {
+  max-width: 680px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.enlab-ws-nav-btn {
+  border: none;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--ink-sub, #6E655B);
+  padding: 6px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+}
+.enlab-ws-nav-btn .ws-ic {
+  font-size: 17px;
+  line-height: 1.1;
+}
+.enlab-ws-nav-btn .ws-lb {
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.enlab-ws-nav-btn.active {
+  background: var(--accent, #E06D1F);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(224, 109, 31, 0.28);
+}
+
+/* --- 開発ルーム：ホーム（カレンダー＋2×2カード） --- */
+.enlab-ws-card {
+  background: var(--surface, #FFFFFF);
+  border: 1px solid var(--line, #E5DDD0);
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: var(--shadow-sm, 0 3px 12px rgba(31, 28, 24, 0.05));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.enlab-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.enlab-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  text-align: center;
+}
+.enlab-cal-dow {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-sub, #6E655B);
+  padding: 4px 0;
+}
+.enlab-cal-dow.is-sun { color: #DC2626; }
+.enlab-cal-dow.is-sat { color: #2563EB; }
+.enlab-cal-day {
+  position: relative;
+  height: 36px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--ink, #1F1C18);
+  font-size: 13px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.enlab-cal-day.is-out {
+  opacity: 0.32;
+}
+.enlab-cal-day.is-sun { color: #DC2626; }
+.enlab-cal-day.is-sat { color: #2563EB; }
+.enlab-cal-day.is-selected {
+  background: #FFF3E8;
+  border-color: var(--accent, #E06D1F);
+}
+.enlab-cal-day.is-today .cal-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent, #E06D1F);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+}
+.enlab-cal-dot {
+  position: absolute;
+  bottom: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent, #E06D1F);
+}
+.enlab-cal-bar {
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: var(--surface-soft, #EFEAE1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.enlab-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.enlab-quick-card {
+  width: 100%;
+  text-align: left;
+  background: var(--surface, #FFFFFF);
+  border: 1px solid var(--line, #E5DDD0);
+  border-radius: 18px;
+  padding: 13px;
+  box-shadow: var(--shadow-sm, 0 2px 10px rgba(31, 28, 24, 0.05));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+}
+.enlab-quick-card:hover {
+  border-color: var(--accent, #E06D1F);
+}
+.enlab-quick-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.enlab-quick-icon {
+  font-size: 20px;
+}
+.enlab-quick-badge {
+  padding: 2.5px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft, #FFF1E6);
+  color: var(--accent, #E06D1F);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+/* --- 開発ルーム：進行（5ステップ＋多数決＋やること） --- */
+.enlab-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  position: relative;
+}
+.enlab-step-node {
+  border: none;
+  background: transparent;
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.enlab-step-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #CBD5E1;
+  background: #F1F5F9;
+  color: #64748B;
+  font-size: 14px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+}
+.enlab-step-node.is-done .enlab-step-circle {
+  background: #10B981;
+  border-color: #10B981;
+  color: #FFFFFF;
+}
+.enlab-step-node.is-cur .enlab-step-circle {
+  background: var(--accent, #E06D1F);
+  border-color: var(--accent, #E06D1F);
+  color: #FFFFFF;
+  box-shadow: 0 0 0 4px rgba(224, 109, 31, 0.22);
+}
+.enlab-step-lb {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-sub, #6E655B);
+  white-space: nowrap;
+}
+.enlab-step-node.is-cur .enlab-step-lb {
+  color: var(--accent, #E06D1F);
+  font-weight: 900;
+}
+
+.enlab-step-focus {
+  border: 1.5px solid var(--accent, #E06D1F);
+  border-radius: 16px;
+  background: #FFFBF6;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.enlab-step-link-btn {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #E5DDD0);
+  background: var(--surface, #FFFFFF);
+  color: var(--ink, #1F1C18);
+  font-size: 13px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+/* 多数決投票バー */
+.enlab-poll-opt {
+  position: relative;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1.5px solid var(--line, #E5DDD0);
+  background: #FAF7F2;
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.enlab-poll-opt.is-voted {
+  border-color: var(--accent, #E06D1F);
+}
+.enlab-poll-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(224, 109, 31, 0.18);
+  pointer-events: none;
+}
+.enlab-poll-opt > span {
+  position: relative;
+  z-index: 1;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+/* --- 開発ルーム：ボード一覧（スクショ4枚目準拠） --- */
+.enlab-board-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 0;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink, #1F1C18);
+}
+.enlab-board-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.enlab-bcard {
+  width: 100%;
+  text-align: left;
+  background: var(--surface, #FFFFFF);
+  border: 1px solid var(--line, #E5DDD0);
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(31, 28, 24, 0.04));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+}
+.enlab-bcard.is-featured {
+  border: 1.5px solid var(--accent, #E06D1F);
+  background: #FFFBF6;
+}
+.enlab-bcard-title {
+  font-size: calc(13.5px * var(--font-scale, 1));
+  font-weight: 900;
+  color: var(--ink, #1F1C18);
+}
+.enlab-bcard-desc {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-sub, #6E655B);
+}
+
+/* ボード内部パーツ（付箋・原価・チェック・ポジショニング図・ゆる約束） */
 .enlab-board-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -416,13 +1018,13 @@
 .enlab-sticky {
   border-radius: 13px;
   padding: 10px 11px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line, #E5DDD0);
   background: #FFFDF7;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 6px;
-  min-height: 82px;
+  min-height: 80px;
 }
 .enlab-sticky.is-green {
   background: #F4F9F5;
@@ -438,8 +1040,8 @@
   gap: 8px;
 }
 .enlab-cost-summary {
-  background: var(--surface-soft);
-  border: 1px solid var(--line);
+  background: var(--surface-soft, #EFEAE1);
+  border: 1px solid var(--line, #E5DDD0);
   border-radius: 14px;
   padding: 11px 13px;
   display: grid;
@@ -448,23 +1050,54 @@
   text-align: center;
 }
 .enlab-check-row {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 9px 11px;
   border-radius: 11px;
-  border: 1px solid var(--line);
-  background: var(--surface);
+  border: 1px solid var(--line, #E5DDD0);
+  background: var(--surface, #FFFFFF);
   cursor: pointer;
 }
 .enlab-check-row.is-done {
   background: rgba(61, 82, 69, 0.07);
   border-color: rgba(61, 82, 69, 0.26);
 }
+.enlab-pos-canvas {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 14px;
+  border: 1.5px solid var(--line, #E5DDD0);
+  background:
+    linear-gradient(to right, transparent 49.6%, #D6CBB8 49.6%, #D6CBB8 50.4%, transparent 50.4%),
+    linear-gradient(to bottom, transparent 49.6%, #D6CBB8 49.6%, #D6CBB8 50.4%, transparent 50.4%),
+    #FFFDF9;
+  overflow: hidden;
+}
+.enlab-pos-dot {
+  position: absolute;
+  transform: translate(-50%, 50%);
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--ink-sub, #6E655B);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px rgba(31, 28, 24, 0.14);
+}
+.enlab-pos-dot.is-self {
+  background: var(--accent, #E06D1F);
+  border-color: #FFFFFF;
+  color: #FFFFFF;
+  z-index: 2;
+}
 .enlab-agree-box {
   background: #FFFDF9;
-  border: 1.5px solid var(--line-strong);
+  border: 1.5px solid var(--line-strong, #D6CBB8);
   border-radius: 14px;
   padding: 12px;
   display: flex;
@@ -474,32 +1107,44 @@
 .enlab-rev-badge {
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--accent-soft, #FFF1E6);
+  color: var(--accent, #E06D1F);
   font-size: 11px;
   font-weight: 900;
 }
-.enlab-group-promote-box {
-  padding: 11px 12px;
+.enlab-prog-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-soft, #EFEAE1);
+  overflow: hidden;
+}
+.enlab-prog-track > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #E06D1F), #F59E0B);
+}
+
+/* =========================================================
+   第1階層②：さがす（相性おすすめ＋2列リスト ⇄ 国土地理院淡色マップ）
+   ========================================================= */
+.enlab-ai-match-bar {
+  padding: 10px 12px;
   border-radius: 14px;
-  background: rgba(61, 82, 69, 0.08);
-  border: 1px solid rgba(61, 82, 69, 0.24);
+  background: linear-gradient(135deg, #FFFBF5, #FFF4E8);
+  border: 1.5px solid rgba(224, 109, 31, 0.3);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
+  font-size: 12px;
 }
-
-/* =========================================================
-   ② 繋がり（地域のつくり手：2列リスト ⇄ 国土地理院淡色マップ）
-   ========================================================= */
 .enlab-search-panel {
-  background: var(--surface);
-  border: 1.5px solid var(--line);
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
   border-radius: 16px;
   padding: 12px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(31, 28, 24, 0.05));
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -513,19 +1158,18 @@
   height: 30px;
   padding: 0 11px;
   border-radius: 999px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--ink-sub);
-  font-size: calc(12px * var(--font-scale));
+  border: 1px solid var(--line-strong, #D6CBB8);
+  background: var(--surface, #FFFFFF);
+  color: var(--ink-sub, #6E655B);
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 800;
   cursor: pointer;
 }
 .enlab-chip.active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent, #E06D1F);
+  border-color: var(--accent, #E06D1F);
   color: #FFFFFF;
 }
-
 .enlab-maker-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -537,23 +1181,23 @@
   }
 }
 .enlab-maker-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--surface, #FFFFFF);
+  border: 1px solid var(--line, #E5DDD0);
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(31, 28, 24, 0.05));
   display: flex;
   flex-direction: column;
   cursor: pointer;
 }
 .enlab-maker-card:hover {
-  border-color: var(--accent);
+  border-color: var(--accent, #E06D1F);
 }
 .enlab-maker-media {
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
-  background: var(--surface-soft);
+  background: var(--surface-soft, #EFEAE1);
   overflow: hidden;
 }
 .enlab-maker-media img {
@@ -561,6 +1205,17 @@
   height: 100%;
   object-fit: cover;
   display: block;
+}
+.enlab-match-pill {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 2.5px 8px;
+  border-radius: 999px;
+  background: rgba(224, 109, 31, 0.92);
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 900;
 }
 .enlab-maker-area-pill {
   position: absolute;
@@ -586,14 +1241,14 @@
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.7);
   background: rgba(255, 255, 255, 0.92);
-  color: var(--ink-sub);
+  color: var(--ink-sub, #6E655B);
   font-size: 14px;
   display: grid;
   place-items: center;
   cursor: pointer;
 }
 .enlab-maker-like-btn.is-liked {
-  color: var(--accent);
+  color: var(--accent, #E06D1F);
   background: #FFFFFF;
 }
 .enlab-maker-info {
@@ -604,28 +1259,28 @@
   flex: 1;
 }
 .enlab-maker-name {
-  font-size: calc(13.5px * var(--font-scale));
+  font-size: calc(13.5px * var(--font-scale, 1));
   font-weight: 900;
   line-height: 1.3;
-  color: var(--ink);
+  color: var(--ink, #1F1C18);
 }
 .enlab-maker-tag {
   padding: 1.5px 7px;
   border-radius: 999px;
-  background: var(--surface-soft);
-  color: var(--green);
+  background: var(--surface-soft, #EFEAE1);
+  color: var(--green, #3D5245);
   font-size: 10px;
   font-weight: 800;
 }
 .enlab-maker-tag.is-nomap {
   background: #F1ECE3;
-  color: var(--ink-sub);
+  color: var(--ink-sub, #6E655B);
 }
 .enlab-maker-bio {
   margin: 0;
   font-size: 11.5px;
   line-height: 1.45;
-  color: var(--ink-sub);
+  color: var(--ink-sub, #6E655B);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -638,9 +1293,9 @@
   height: clamp(410px, 64dvh, 580px);
   border-radius: 20px;
   overflow: hidden;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--line, #E5DDD0);
   background: #EFECE6;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(31, 28, 24, 0.05));
 }
 #enlabLeafletMap {
   width: 100%;
@@ -662,8 +1317,8 @@
   padding: 5px 11px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.94);
-  border: 1px solid var(--line);
-  color: var(--ink);
+  border: 1px solid var(--line, #E5DDD0);
+  color: var(--ink, #1F1C18);
   font-size: 11.5px;
   font-weight: 900;
   box-shadow: 0 4px 12px rgba(31, 28, 24, 0.14);
@@ -680,9 +1335,9 @@
 .enlab-map-ctrl-btn {
   padding: 6px 10px;
   border-radius: 999px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line, #E5DDD0);
   background: rgba(255, 255, 255, 0.95);
-  color: var(--ink);
+  color: var(--ink, #1F1C18);
   font-size: 11.5px;
   font-weight: 800;
   cursor: pointer;
@@ -721,7 +1376,7 @@
   bottom: 10px;
   z-index: 440;
   background: rgba(255, 255, 255, 0.97);
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--line, #E5DDD0);
   border-radius: 16px;
   padding: 10px;
   box-shadow: 0 12px 28px rgba(31, 28, 24, 0.22);
@@ -736,33 +1391,5 @@
   border-radius: 12px;
   object-fit: cover;
   flex-shrink: 0;
-  background: var(--surface-soft);
-}
-
-/* =========================================================
-   ③ AIディア（開発ルーム発展グループ限定）
-   ========================================================= */
-.enlab-aidea-box {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  padding: 14px;
-  box-shadow: var(--shadow-sm);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.enlab-slot-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.enlab-idea-result {
-  background: #FFFDF9;
-  border: 1.5px solid rgba(224, 109, 31, 0.35);
-  border-radius: 16px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
+  background: var(--surface-soft, #EFEAE1);
 }

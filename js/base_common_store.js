@@ -208,6 +208,7 @@ function createEmptyDraftStore() {
     return {
       marche_products: [],
       enlab_threads: [],
+      ai_behavior_signals: [],
       notifications: [],
       poll_votes: {},
       daily_stamps: {
@@ -1452,7 +1453,7 @@ return {
   }
   
   // ---------------------------------------------------------
-  // 7-C. enLAB（LINE型トークルーム ＆ 複数開発ルーム ＆ グループ化・AIディア解放）
+  // 7-C. enLAB（3階層：親タイムラインIndex / LINE風トーク / 本格5タブ開発ルーム＋PID行動ログ）
   // ---------------------------------------------------------
   const DEFAULT_LABEL_CHECKS = Object.freeze([
     { id: "chk_name",      label: "名称（一般的名称）の決定", done: false },
@@ -1464,24 +1465,49 @@ return {
     { id: "chk_license",   label: "製造施設の営業許可・委託OEM契約の確認", done: false }
   ]);
 
+  const ENLAB_STEPS = Object.freeze([
+    { key: "seed",   short: "タネ",     label: "STEP 1：タネ",           pct: 15 },
+    { key: "plan",   short: "企画原価", label: "STEP 2：企画・原価設計", pct: 35 },
+    { key: "proto",  short: "試作",     label: "STEP 3：試作テスト",     pct: 60 },
+    { key: "legal",  short: "表示法規", label: "STEP 4：表示・法規確認", pct: 80 },
+    { key: "launch", short: "巣立ち",   label: "STEP 5：巣立ち準備",     pct: 100 }
+  ]);
+
   function normalizeDevRoom(raw) {
-    const stepLabels = ["STEP 1：タネ", "STEP 2：企画・原価設計", "STEP 3：試作・表示確認", "STEP 4：巣立ち準備"];
-    const stepIdx = Math.max(0, Math.min(3, Number(raw?.stepIdx ?? 0)));
-    const pctMap = [15, 35, 65, 90];
+    const stepIdx = Math.max(0, Math.min(4, Number(raw?.stepIdx ?? 0)));
+    const st = ENLAB_STEPS[stepIdx] || ENLAB_STEPS[0];
     return {
       id: raw?.id ? String(raw.id) : "dev-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
       title: SEC.sanitizePlainText(raw?.title || "新しい商品企画", 80),
+      publicPreview: raw?.publicPreview !== false,
       stepIdx,
-      stepLabel: raw?.stepLabel || stepLabels[stepIdx],
-      progressPct: typeof raw?.progressPct === "number" ? raw.progressPct : pctMap[stepIdx],
+      stepShort: st.short,
+      stepLabel: raw?.stepLabel || st.label,
+      progressPct: typeof raw?.progressPct === "number" ? raw.progressPct : st.pct,
       nextAction: SEC.sanitizePlainText(raw?.nextAction || "アイディアメモを整理する", 80),
       updatedAt: raw?.updatedAt || todayYmd(),
+      calendarEvents: Array.isArray(raw?.calendarEvents) ? raw.calendarEvents : [],
+      messages: Array.isArray(raw?.messages) ? raw.messages : [],
+      polls: Array.isArray(raw?.polls) ? raw.polls : [],
+      todos: Array.isArray(raw?.todos) ? raw.todos : [],
+      decisionMemos: Array.isArray(raw?.decisionMemos) ? raw.decisionMemos : [],
+      marketPos: {
+        target: SEC.sanitizePlainText(raw?.marketPos?.target || "", 120),
+        competitors: SEC.sanitizePlainText(raw?.marketPos?.competitors || "", 120),
+        reason: SEC.sanitizePlainText(raw?.marketPos?.reason || "", 200),
+        priceRange: SEC.sanitizePlainText(raw?.marketPos?.priceRange || "", 60)
+      },
+      treeGoals: Array.isArray(raw?.treeGoals) ? raw.treeGoals : [],
+      posPoints: Array.isArray(raw?.posPoints) ? raw.posPoints : [],
       boardNotes: Array.isArray(raw?.boardNotes) ? raw.boardNotes : [],
+      whyList: Array.isArray(raw?.whyList) ? raw.whyList : [],
+      protoAB: Array.isArray(raw?.protoAB) ? raw.protoAB : [],
+      aiIdeas: Array.isArray(raw?.aiIdeas) ? raw.aiIdeas : [],
       cost: {
-        materialYen: Number(raw?.cost?.materialYen || 120),
-        packageYen: Number(raw?.cost?.packageYen || 45),
-        processYen: Number(raw?.cost?.processYen || 60),
-        priceYen: Number(raw?.cost?.priceYen || 580)
+        materialYen: Number(raw?.cost?.materialYen ?? 120),
+        packageYen: Number(raw?.cost?.packageYen ?? 45),
+        processYen: Number(raw?.cost?.processYen ?? 60),
+        priceYen: Number(raw?.cost?.priceYen ?? 580)
       },
       checks: Array.isArray(raw?.checks) && raw.checks.length
         ? raw.checks
@@ -1492,6 +1518,8 @@ return {
           raw?.agreement?.text || "・試作サンプルの材料費は折半する\n・レシピや原価情報はルーム外へ公開しない",
           800
         ),
+        agreedCount: Number(raw?.agreement?.agreedCount || 0),
+        totalMembers: Number(raw?.agreement?.totalMembers || 2),
         agreed: Boolean(raw?.agreement?.agreed)
       }
     };
@@ -1522,11 +1550,36 @@ return {
           ...rm,
           threadId: th.id,
           threadTitle: th.title,
-          threadType: th.type
+          threadType: th.type,
+          memberCount: (th.members || []).length || 1
         });
       });
     });
     return out;
+  }
+
+  // PID収束型・専属AIのための行動ログの器（Phase 1：TEAM_ONLY機密は含めず行動傾向のみ記録）
+  function recordUserSignal(eventType, meta = {}) {
+    const cleanType = SEC.sanitizePlainText(eventType || "", 40);
+    if (!cleanType) return { ok: false };
+    const entry = {
+      id: "sig-" + Date.now(),
+      type: cleanType,
+      tab: SEC.sanitizePlainText(meta?.tab || "", 20),
+      tag: SEC.sanitizePlainText(meta?.tag || "", 40),
+      at: new Date().toISOString()
+    };
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.recordUserSignal) {
+      return window.ENJOY_DEMO_DB.recordUserSignal(entry);
+    }
+    const draft = loadDraftStore();
+    if (!Array.isArray(draft.ai_behavior_signals)) draft.ai_behavior_signals = [];
+    draft.ai_behavior_signals.unshift(entry);
+    if (draft.ai_behavior_signals.length > 200) {
+      draft.ai_behavior_signals = draft.ai_behavior_signals.slice(0, 200);
+    }
+    saveDraftStoreNow();
+    return { ok: true, count: draft.ai_behavior_signals.length };
   }
 
   async function getEnlabData() {
@@ -1539,6 +1592,8 @@ return {
     const cloud = await fetchCloudTweetsAndMakers();
     return {
       currentUserId: _sessionUser?.id || "me",
+      diagType: _currentProfile?.diag_type || "",
+      signalCount: Array.isArray(draft.ai_behavior_signals) ? draft.ai_behavior_signals.length : 0,
       threads,
       allRooms: flattenAllDevRooms(threads),
       makers: cloud.makers,
@@ -1548,6 +1603,7 @@ return {
 
   function startDirectThread(maker) {
     if (!maker || !maker.id) return { ok: false, error: "相手が見つかりません" };
+    recordUserSignal("enlab_start_dm", { tab: "enlab", tag: maker.role || "" });
     if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.startDirectThread) {
       return window.ENJOY_DEMO_DB.startDirectThread(maker);
     }
@@ -1573,7 +1629,7 @@ return {
         {
           id: "msg-" + Date.now(),
           author: "システム",
-          body: `${maker.name}さんと繋がりました！まずは気軽に挨拶や雑談から始めてみましょう。`,
+          body: `${maker.name}さんと繋がりました！まずは気軽に雑談・相談から始めてみましょう。`,
           time: "たった今",
           isSystem: true
         }
@@ -1616,6 +1672,7 @@ return {
   function createDevRoomInThread(threadId, payload) {
     const cleanTitle = SEC.sanitizePlainText(payload?.title || "", 80);
     if (!cleanTitle) return { ok: false, error: "企画タイトルを入力してください" };
+    recordUserSignal("enlab_create_room", { tab: "enlab", tag: threadId ? "team" : "solo" });
     if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.createDevRoomInThread) {
       return window.ENJOY_DEMO_DB.createDevRoomInThread(threadId, payload);
     }
@@ -1625,40 +1682,57 @@ return {
     let targetIdx = draft.enlab_threads.findIndex((t) => t.id === threadId);
 
     if (targetIdx < 0) {
-      const myId = _sessionUser?.id || "me";
-      const solo = normalizeChatThread({
-        id: "thr-solo-me",
-        type: "solo",
-        title: "マイ開発メモ（1人準備室）",
-        subtitle: "パートナー招待前の下書き・アイデア整理",
-        members: [{ id: myId, name: _currentProfile?.display_name || "あなた", roleLabel: "自分" }],
-        messages: [],
-        dmViewerUserIds: [myId],
-        devRooms: []
-      });
-      draft.enlab_threads.unshift(solo);
-      targetIdx = 0;
+      const soloIdx = draft.enlab_threads.findIndex((t) => t.type === "solo");
+      if (soloIdx >= 0) {
+        targetIdx = soloIdx;
+      } else {
+        const myId = _sessionUser?.id || "me";
+        const solo = normalizeChatThread({
+          id: "thr-solo-me",
+          type: "solo",
+          title: "1人開発ルーム",
+          subtitle: "まずは1人で企画・試作準備",
+          members: [{ id: myId, name: _currentProfile?.display_name || "あなた", roleLabel: "自分" }],
+          messages: [],
+          dmViewerUserIds: [myId],
+          devRooms: []
+        });
+        draft.enlab_threads.unshift(solo);
+        targetIdx = 0;
+      }
     }
 
     const cur = normalizeChatThread(draft.enlab_threads[targetIdx]);
+    const myName = _currentProfile?.display_name || "あなた";
     const newRoom = normalizeDevRoom({
       id: "dev-" + Date.now(),
       title: cleanTitle,
       stepIdx: 0,
-      nextAction: payload?.nextAction || "材料・試作メモを書き出す",
+      nextAction: payload?.nextAction || "材料・ターゲット・想定価格をメモする",
+      messages: [
+        {
+          id: "rm-msg-" + Date.now(),
+          author: myName,
+          body: payload?.firstMemo || `「${cleanTitle}」の開発ルームをスタートしました！`,
+          time: "たった今",
+          isMine: true
+        }
+      ],
       boardNotes: payload?.firstMemo
         ? [{ id: "bn-" + Date.now(), tone: "orange", text: SEC.sanitizePlainText(payload.firstMemo, 140) }]
         : []
     });
 
     cur.devRooms.unshift(newRoom);
-    cur.messages.push({
-      id: "msg-" + Date.now(),
-      author: "システム",
-      body: `🧪 開発ルーム「${cleanTitle}」を作成しました！`,
-      time: "たった今",
-      isSystem: true
-    });
+    if (cur.type !== "solo") {
+      cur.messages.push({
+        id: "msg-" + Date.now(),
+        author: "システム",
+        body: `🧪 開発ルーム「${cleanTitle}」を作成しました！`,
+        time: "たった今",
+        isSystem: true
+      });
+    }
     cur.updatedAt = todayYmd();
     draft.enlab_threads[targetIdx] = cur;
 
@@ -1667,7 +1741,7 @@ return {
       kind: "enlab",
       kindLabel: "enLAB",
       title: cleanTitle,
-      body: `${cur.title} の中に新しい開発ルームを作成しました`,
+      body: "新しい開発ルームを作成しました",
       time: "たった今",
       likes: 0,
       comments: 0,
@@ -1679,6 +1753,7 @@ return {
 
   function promoteRoomToGroup(sourceThreadId, roomId, newMember, groupName) {
     if (!newMember || !newMember.id) return { ok: false, error: "追加するメンバーを選んでください" };
+    recordUserSignal("enlab_promote_group", { tab: "enlab", tag: newMember.role || "" });
     if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.promoteRoomToGroup) {
       return window.ENJOY_DEMO_DB.promoteRoomToGroup(sourceThreadId, roomId, newMember, groupName);
     }
@@ -1728,7 +1803,7 @@ return {
         {
           id: "msg-" + Date.now(),
           author: "システム",
-          body: `🎉 開発ルーム「${room.title}」に${newMember.name}さんが加わり、グループトークがスタートしました！（※以前の1対1トーク履歴は当事者のみ閲覧できます）`,
+          body: `🎉 開発ルーム「${room.title}」に${newMember.name}さんが加わり、グループトークがスタートしました！（※発展前の1対1トーク履歴は当事者本人のみ閲覧できます）`,
           time: "たった今",
           isSystem: true
         }
@@ -1740,13 +1815,15 @@ return {
     });
 
     src.devRooms = src.devRooms.filter((r) => r.id !== roomId);
-    src.messages.push({
-      id: "msg-" + (Date.now() + 1),
-      author: "システム",
-      body: `➡️ 開発ルーム「${room.title}」は${newMember.name}さんを加えたグループトークへ引き継がれました。`,
-      time: "たった今",
-      isSystem: true
-    });
+    if (src.type !== "solo") {
+      src.messages.push({
+        id: "msg-" + (Date.now() + 1),
+        author: "システム",
+        body: `➡️ 開発ルーム「${room.title}」は${newMember.name}さんを加えたグループトークへ引き継がれました。`,
+        time: "たった今",
+        isSystem: true
+      });
+    }
 
     draft.enlab_threads[srcIdx] = src;
     draft.enlab_threads.unshift(groupThread);
@@ -1754,32 +1831,152 @@ return {
     return { ok: true, thread: groupThread, room };
   }
 
-  function updateDevRoom(threadId, roomId, patch) {
-    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.updateDevRoom) {
-      return window.ENJOY_DEMO_DB.updateDevRoom(threadId, roomId, patch);
-    }
-    const draft = loadDraftStore();
-    const tIdx = (draft.enlab_threads || []).findIndex((t) => t.id === threadId);
-    if (tIdx < 0) return { ok: false, error: "トークルームが見つかりません" };
-
-    const thread = normalizeChatThread(draft.enlab_threads[tIdx]);
-    const rIdx = thread.devRooms.findIndex((r) => r.id === roomId);
-    if (rIdx < 0) return { ok: false, error: "開発ルームが見つかりません" };
-
-    const cur = normalizeDevRoom(thread.devRooms[rIdx]);
-    const stepLabels = ["STEP 1：タネ", "STEP 2：企画・原価設計", "STEP 3：試作・表示確認", "STEP 4：巣立ち準備"];
-    const pctMap = [15, 35, 65, 90];
-
+  function applyDevRoomPatch(cur, patch, authorName) {
     if (typeof patch?.stepIdx === "number") {
-      cur.stepIdx = Math.max(0, Math.min(3, patch.stepIdx));
-      cur.stepLabel = stepLabels[cur.stepIdx];
-      cur.progressPct = pctMap[cur.stepIdx];
+      const idx = Math.max(0, Math.min(4, patch.stepIdx));
+      const st = ENLAB_STEPS[idx] || ENLAB_STEPS[0];
+      cur.stepIdx = idx;
+      cur.stepShort = st.short;
+      cur.stepLabel = st.label;
+      cur.progressPct = st.pct;
+    }
+    if (typeof patch?.publicPreview === "boolean") {
+      cur.publicPreview = patch.publicPreview;
     }
     if (typeof patch?.nextAction === "string") {
       cur.nextAction = SEC.sanitizePlainText(patch.nextAction, 80) || cur.nextAction;
     }
+    if (patch?.newRoomMessage) {
+      const txt = SEC.sanitizePlainText(patch.newRoomMessage, 500);
+      if (txt) {
+        cur.messages.push({
+          id: "rm-" + Date.now(),
+          author: authorName,
+          body: txt,
+          time: "たった今",
+          isMine: true
+        });
+      }
+    }
+    if (patch?.addCalendarEvent) {
+      const evTitle = SEC.sanitizePlainText(patch.addCalendarEvent.title || "", 60);
+      const evDate = SEC.sanitizePlainText(patch.addCalendarEvent.date || todayYmd(), 16);
+      if (evTitle) {
+        cur.calendarEvents.push({
+          id: "ev-" + Date.now(),
+          date: evDate,
+          title: evTitle
+        });
+      }
+    }
+    if (patch?.removeCalendarEventId) {
+      cur.calendarEvents = cur.calendarEvents.filter((e) => e.id !== patch.removeCalendarEventId);
+    }
+    if (patch?.addPoll) {
+      const pTitle = SEC.sanitizePlainText(patch.addPoll.title || "", 60);
+      const optA = SEC.sanitizePlainText(patch.addPoll.optA || "", 50);
+      const optB = SEC.sanitizePlainText(patch.addPoll.optB || "", 50);
+      if (pTitle && optA && optB) {
+        cur.polls.unshift({
+          id: "pl-" + Date.now(),
+          title: pTitle,
+          deadlineLabel: "あと3日",
+          options: [
+            { key: "A", label: optA, votes: 0 },
+            { key: "B", label: optB, votes: 0 }
+          ],
+          myVote: ""
+        });
+      }
+    }
+    if (patch?.votePoll) {
+      const target = cur.polls.find((p) => p.id === patch.votePoll.pollId);
+      if (target) {
+        if (target.myVote) {
+          const prev = target.options.find((o) => o.key === target.myVote);
+          if (prev) prev.votes = Math.max(0, Number(prev.votes || 0) - 1);
+        }
+        const nextOpt = target.options.find((o) => o.key === patch.votePoll.key);
+        if (nextOpt) {
+          nextOpt.votes = Number(nextOpt.votes || 0) + 1;
+          target.myVote = patch.votePoll.key;
+        }
+      }
+    }
+    if (patch?.removePollId) {
+      cur.polls = cur.polls.filter((p) => p.id !== patch.removePollId);
+    }
+    if (patch?.addTodo) {
+      const tText = SEC.sanitizePlainText(patch.addTodo.text || "", 100);
+      if (tText) {
+        cur.todos.unshift({
+          id: "td-" + Date.now(),
+          text: tText,
+          assignee: SEC.sanitizePlainText(patch.addTodo.assignee || authorName, 30),
+          done: false
+        });
+      }
+    }
+    if (patch?.toggleTodoId) {
+      cur.todos = cur.todos.map((t) => (t.id === patch.toggleTodoId ? { ...t, done: !t.done } : t));
+    }
+    if (patch?.addDecisionMemo) {
+      const mText = SEC.sanitizePlainText(patch.addDecisionMemo, 180);
+      if (mText) {
+        cur.decisionMemos.unshift({ id: "dm-" + Date.now(), text: mText, date: todayYmd() });
+      }
+    }
+    if (patch?.removeDecisionMemoId) {
+      cur.decisionMemos = cur.decisionMemos.filter((m) => m.id !== patch.removeDecisionMemoId);
+    }
+    if (patch?.marketPos) {
+      cur.marketPos = {
+        target: SEC.sanitizePlainText(patch.marketPos.target || "", 120),
+        competitors: SEC.sanitizePlainText(patch.marketPos.competitors || "", 120),
+        reason: SEC.sanitizePlainText(patch.marketPos.reason || "", 200),
+        priceRange: SEC.sanitizePlainText(patch.marketPos.priceRange || "", 60)
+      };
+    }
+    if (patch?.addTreeGoal) {
+      const goal = SEC.sanitizePlainText(patch.addTreeGoal.goal || "", 60);
+      const action = SEC.sanitizePlainText(patch.addTreeGoal.action || "", 100);
+      if (goal && action) {
+        cur.treeGoals.unshift({ id: "tg-" + Date.now(), goal, action });
+      }
+    }
+    if (patch?.addWhy) {
+      const problem = SEC.sanitizePlainText(patch.addWhy.problem || "", 120);
+      const countermeasure = SEC.sanitizePlainText(patch.addWhy.countermeasure || "", 160);
+      if (problem) {
+        cur.whyList.unshift({
+          id: "wy-" + Date.now(),
+          problem,
+          whys: Array.isArray(patch.addWhy.whys)
+            ? patch.addWhy.whys.map((w) => SEC.sanitizePlainText(w, 100)).filter(Boolean)
+            : [],
+          countermeasure
+        });
+      }
+    }
+    if (patch?.addProtoAB) {
+      const label = SEC.sanitizePlainText(patch.addProtoAB.label || "新案", 30);
+      const recipe = SEC.sanitizePlainText(patch.addProtoAB.recipe || "", 140);
+      if (recipe) {
+        cur.protoAB.unshift({
+          id: "ab-" + Date.now(),
+          label,
+          recipe,
+          costYen: Math.max(0, Number(patch.addProtoAB.costYen || 0)),
+          rating: SEC.sanitizePlainText(patch.addProtoAB.rating || "評価待ち", 40),
+          adopted: false
+        });
+      }
+    }
+    if (patch?.adoptProtoId) {
+      cur.protoAB = cur.protoAB.map((p) => ({ ...p, adopted: p.id === patch.adoptProtoId }));
+    }
     if (patch?.addNote) {
-      const noteText = SEC.sanitizePlainText(patch.addNote.text || "", 140);
+      const noteText = SEC.sanitizePlainText(patch.addNote.text || "", 160);
       if (noteText) {
         cur.boardNotes.unshift({
           id: "bn-" + Date.now(),
@@ -1808,20 +2005,51 @@ return {
         cur.agreement = {
           rev: Number(cur.agreement.rev || 1) + 1,
           text: cleanAgree,
+          agreedCount: 0,
+          totalMembers: Number(cur.agreement.totalMembers || 2),
           agreed: false
         };
       }
     }
     if (patch?.confirmAgreement) {
       cur.agreement.agreed = true;
+      cur.agreement.agreedCount = Math.min(
+        Number(cur.agreement.totalMembers || 2),
+        Number(cur.agreement.agreedCount || 0) + 1
+      );
     }
-
+    if (patch?.addAiIdea) {
+      cur.aiIdeas.unshift({
+        id: "ai-" + Date.now(),
+        title: SEC.sanitizePlainText(patch.addAiIdea.title || "", 80),
+        summary: SEC.sanitizePlainText(patch.addAiIdea.summary || "", 240),
+        createdAt: todayYmd()
+      });
+    }
     cur.updatedAt = todayYmd();
-    thread.devRooms[rIdx] = cur;
+    return cur;
+  }
+
+  function updateDevRoom(threadId, roomId, patch) {
+    recordUserSignal("enlab_update_room", { tab: "enlab", tag: Object.keys(patch || {})[0] || "" });
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.updateDevRoom) {
+      return window.ENJOY_DEMO_DB.updateDevRoom(threadId, roomId, patch);
+    }
+    const draft = loadDraftStore();
+    const tIdx = (draft.enlab_threads || []).findIndex((t) => t.id === threadId);
+    if (tIdx < 0) return { ok: false, error: "トークルームが見つかりません" };
+
+    const thread = normalizeChatThread(draft.enlab_threads[tIdx]);
+    const rIdx = thread.devRooms.findIndex((r) => r.id === roomId);
+    if (rIdx < 0) return { ok: false, error: "開発ルームが見つかりません" };
+
+    const myName = _currentProfile?.display_name || "あなた";
+    const updated = applyDevRoomPatch(normalizeDevRoom(thread.devRooms[rIdx]), patch, myName);
+    thread.devRooms[rIdx] = updated;
     thread.updatedAt = todayYmd();
     draft.enlab_threads[tIdx] = thread;
     saveDraftStoreNow();
-    return { ok: true, thread, room: cur };
+    return { ok: true, thread, room: updated };
   }
 
   async function fetchLatestOfficialSeasonPhoto() {
@@ -2078,6 +2306,7 @@ return {
     toggleTweetReaction,
     addTweetComment,
     toggleMakerLike,
+    recordUserSignal,
     getEnlabData,
     startDirectThread,
     sendThreadMessage,

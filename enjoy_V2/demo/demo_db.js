@@ -1,0 +1,986 @@
+/* =========================================================
+   EN•joy Demo Virtual Memory DB (demo/demo_db.js)
+   ・光沢3面名刺（お散歩エンちゃん）＋完全版「マイ・エンちゃんの巣」
+   ・ダッシュボード（今日の2択＆スタンプ ＋ 2列×3行マイデータ ＋ 開発者マイラボ進捗）
+   ・メモリ上だけで動作し、リロードで綺麗な初期デモへ復帰
+   ========================================================= */
+
+(function () {
+  "use strict";
+
+  function makeSvgPhoto(bgTop, bgBottom, accent, title, sub) {
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${bgTop}"/>
+            <stop offset="100%" stop-color="${bgBottom}"/>
+          </linearGradient>
+        </defs>
+        <rect width="600" height="600" fill="url(#g)"/>
+        <circle cx="470" cy="130" r="140" fill="${accent}" opacity="0.28"/>
+        <circle cx="130" cy="480" r="160" fill="#FFFFFF" opacity="0.16"/>
+        <rect x="44" y="420" width="512" height="128" rx="24" fill="rgba(31,28,24,0.46)"/>
+        <text x="72" y="476" font-family="sans-serif" font-size="34" font-weight="800" fill="#FFFFFF">${title}</text>
+        <text x="72" y="518" font-family="sans-serif" font-size="22" font-weight="600" fill="#F6F3EE">${sub}</text>
+      </svg>
+    `.trim();
+    return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+  }
+
+  function todayYmd() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  const mem = {
+    prefs: {
+      font: "normal",
+      enchan: "lively"
+    },
+    userMode: "maker",
+    user: {
+      id: "demo-user-001",
+      email: "demo@enjoy-marche-lab.com"
+    },
+    profile: {
+      user_id: "demo-user-001",
+      display_name: "ねやがわ農園 佐藤",
+      public_area: "大阪府 枚方市・寝屋川市",
+      bio: "北河内で旬の果実と野菜を栽培中。規格外素材を活かした小ロット試作や、週末マルシェのコラボ仲間をゆるく募集中です！",
+      map_visible: true,
+      is_admin: true,
+      diag_type: "コツコツ計画派",
+      avatar_url: makeSvgPhoto("#D97706", "#78350F", "#FDE047", "SATO", "農園")
+    },
+    stats: {
+      connections: 12,
+      cheers: 48,
+      activeLabs: 2
+    },
+    favPhotos: [
+      {
+        id: "demo-fav-1",
+        caption: "朝採れ完熟トマト",
+        url: makeSvgPhoto("#DC2626", "#7F1D1D", "#FDBA74", "朝採れトマト", "糖度9度の完熟")
+      },
+      {
+        id: "demo-fav-2",
+        caption: "試作ドライトマト",
+        url: makeSvgPhoto("#E06D1F", "#7C2D12", "#FDE047", "低温乾燥テスト", "旨みぎゅっと凝縮")
+      },
+      {
+        id: "demo-fav-3",
+        caption: "枚方マルシェ出店",
+        url: makeSvgPhoto("#3D5245", "#1F2E25", "#86EFAC", "週末マルシェ", "お客さんと試食会")
+      }
+    ],
+    // 前のスクショ準拠のマイ・エンちゃん状態
+    enchan: {
+      name: "マイ・エンちゃん",
+      bondLv: 2,
+      bondExpPct: 75,
+      affectionRank: 1,
+      affectionPct: 66,
+      walksDone: 1,
+      walksMax: 3,
+      sleeping: true,
+      accessory: "none",
+      nestLabel: "Lv1〜2：あたたかい小枝の巣",
+      moodText: "すやすや居眠り中",
+      visitors: [
+        { id: "vis-1", name: "田中 誠", accessory: "leaf" },
+        { id: "vis-2", name: "山田農園のエンちゃん", accessory: "tomato" },
+        { id: "vis-3", name: "アトリエ木漏れ日", accessory: "flower" }
+      ]
+    },
+    // 開発者マイラボ進捗（たまご棚とも連動）
+    labProgress: [
+      {
+        id: "demo-lab-1",
+        title: "無添加・濃厚ドライトマトおつまみ開発",
+        stepLabel: "STEP 2：企画・原価設計",
+        progressPct: 25,
+        nextAction: "クラフト袋ラベル案の多数決を確定"
+      },
+      {
+        id: "demo-lab-2",
+        title: "地域柑橘のクラフトシロップ試作",
+        stepLabel: "STEP 2：企画・原価設計",
+        progressPct: 25,
+        nextAction: "糖度と皮の苦みバランスA/B比較"
+      }
+    ],
+    // 今週の波（7日間グラフ用）
+    weeklyWave: [
+      { label: "木", count: 2 },
+      { label: "金", count: 4 },
+      { label: "土", count: 5 },
+      { label: "日", count: 3 },
+      { label: "月", count: 1 },
+      { label: "火", count: 4 },
+      { label: "今日", count: 3 }
+    ],
+    tabDots: {
+      home: false,
+      community: true,
+      enlab: true,
+      season: false,
+      marche: true
+    },
+    notifications: [
+      {
+        id: "demo-n-1",
+        category: "マルシェ・レスキュー",
+        text: "枚方市から「キズあり完熟みかん 3kg」のご近所レスキュー便が届きました",
+        time: "10分前",
+        unread: true,
+        targetTab: "marche"
+      },
+      {
+        id: "demo-n-2",
+        category: "enLAB",
+        text: "『無添加・濃厚ドライトマトおつまみ開発』にラベル案2パターンが届きました",
+        time: "42分前",
+        unread: true,
+        targetTab: "enlab"
+      },
+      {
+        id: "demo-n-3",
+        category: "みんな",
+        text: "あなたのつぶやきに「応援」が4件つきました",
+        time: "2時間前",
+        unread: true,
+        targetTab: "community"
+      }
+    ],
+    myActivities: [
+      {
+        id: "demo-my-1",
+        kind: "tweet",
+        kindLabel: "つぶやき",
+        title: "規格外トマト30kg、乾燥テストに回します！",
+        body: "割れやすい大玉トマトを低温で10時間乾燥させてみました。ワインに合うおつまみになりそう。",
+        time: "1時間前",
+        likes: 14,
+        comments: 3,
+        targetTab: "community"
+      },
+      {
+        id: "demo-my-2",
+        kind: "enlab",
+        kindLabel: "enLAB",
+        title: "無添加・濃厚ドライトマトおつまみ開発",
+        body: "原価・販路別粗利シートを更新しました（マルシェ手残り率 58%）。次は試作B案へ進みます。",
+        time: "昨日",
+        likes: 6,
+        comments: 5,
+        targetTab: "enlab"
+      },
+      {
+        id: "demo-my-3",
+        kind: "recipe",
+        kindLabel: "レシピ・献立",
+        title: "皮ごと炊く冬みかんのほろ苦コンポート",
+        body: "白いワタを残して食物繊維アップ。ヨーグルトにもトーストにも合う10分レシピを投稿しました。",
+        time: "3日前",
+        likes: 19,
+        comments: 4,
+        targetTab: "season"
+      },
+      {
+        id: "demo-my-4",
+        kind: "marche",
+        kindLabel: "マルシェ",
+        title: "週末の枚方マルシェ出店メモを登録",
+        body: "試食カップ50個用意済み。50:50応援シェア用URLも紐づけ完了！",
+        time: "5日前",
+        likes: 9,
+        comments: 1,
+        targetTab: "marche"
+      }
+    ],
+    otherActivities: [
+      {
+        id: "demo-oth-1",
+        kind: "enlab",
+        kindLabel: "enLAB 更新",
+        actor: "アトリエ木漏れ日",
+        text: "『無添加・濃厚ドライトマトおつまみ開発』にクラフト袋のラベル案2パターンを投稿しました",
+        time: "18分前",
+        unread: true,
+        targetTab: "enlab"
+      },
+      {
+        id: "demo-oth-2",
+        kind: "comment",
+        kindLabel: "コメント",
+        actor: "菓子工房ハレ",
+        text: "「規格外トマト30kg」に返信：低温乾燥すごく気になります！来週サンプル見せてもらえますか？",
+        time: "45分前",
+        unread: true,
+        targetTab: "community"
+      },
+      {
+        id: "demo-oth-3",
+        kind: "like",
+        kindLabel: "応援・いいね",
+        actor: "高槻みかん農園 ほか3人",
+        text: "あなたのレシピ「皮ごと炊く冬みかんのほろ苦コンポート」を応援しました",
+        time: "3時間前",
+        unread: false,
+        targetTab: "season"
+      },
+      {
+        id: "demo-oth-4",
+        kind: "marche",
+        kindLabel: "50:50 応援",
+        actor: "応援シェア経由",
+        text: "あなたの紹介リンクからマルシェ商品ページが6回閲覧されました",
+        time: "昨日",
+        unread: false,
+        targetTab: "marche"
+      }
+    ],
+    poll: {
+      id: "demo-poll-today",
+      question: "冬のマルシェで手土産にするなら、どちらが気になりますか？",
+      options: [
+        { key: "A", label: "皮ごと炊いた無添加みかんジャム", count: 18 },
+        { key: "B", label: "完熟トマトのサクサク乾燥チップス", count: 14 }
+      ],
+      myChoice: null
+    },
+    pollAnswersCount: 13,
+    pollHistory: [
+      { id: "12/1 冬の定番鍋具材", choice: "春菊たっぷり派" },
+      { id: "11/30 試食で嬉しいサイズ", choice: "ひと口カップ" },
+      { id: "11/29 ラベルの雰囲気", choice: "クラフト紙×手書き風" }
+    ],
+    stamp: {
+      current: 6,
+      goal: 7,
+      totalCount: 13,
+      lastStampDate: "",
+      rewards: [
+        {
+          id: "demo-rw-1",
+          title: "7スタンプ達成特典（枚方マルシェ試食チケット）",
+          date: "2026-11-24",
+          status: "利用可能"
+        }
+      ]
+    },
+    affiliate50: {
+      rakutenId: "demo-rakuten-001",
+      amazonTag: "enjoy-demo-22",
+      totalClicks: 28,
+      totalEarnedYen: 1420
+    },
+    drafts: [
+      {
+        id: "demo-dr-1",
+        kind: "tweet",
+        kindLabel: "つぶやき",
+        title: "春菊の根元まで美味しい食べ方メモ",
+        body: "明日の朝市に出す春菊、茎を斜め薄切りにしてごま油で和えると最高なので写真撮ってから投稿する。",
+        updatedAt: "2026-12-02"
+      },
+      {
+        id: "demo-dr-2",
+        kind: "recipe",
+        kindLabel: "レシピ・献立",
+        title: "冬大根の皮きんぴら（八訂栄養メモ待ち）",
+        body: "材料：大根の皮100g、ごま油小さじ1、みりん大さじ1。仕上げの白ごま量を測ってから公開。",
+        updatedAt: "2026-12-01"
+      },
+      {
+        id: "demo-dr-3",
+        kind: "marche",
+        kindLabel: "マルシェ出品",
+        title: "お試しドライトマト小袋（40g）",
+        body: "予定価格480円。食品表示の賞味期限テスト結果が出たらそのまま出品へ切り替え。",
+        updatedAt: "2026-11-30"
+      }
+    ],
+    // みんな（community）デモデータ（リロードで初期化・座標は小数第3位丸め）
+    composerAutosave: null,
+    likedTweetIds: ["demo-tw-2"],
+    seededTweetIds: [],
+    likedMakerIds: ["demo-mk-1"],
+    communityBlogs: [
+      {
+        id: "demo-blg-1",
+        authorName: "枚方フルーツラボ（さちこ）",
+        authorArea: "大阪府 枚方市",
+        authorAvatar: makeSvgPhoto("#F59E0B", "#B45309", "#FEF08A", "LAB", "枚方"),
+        category: "開発レポ",
+        title: "規格外みかん50kgが「皮ごとクラフトシロップ」になるまで",
+        body: "## きっかけは強風でキズがついた完熟みかん\n味も香りも一級品なのに、皮に小さな枝キズがあるだけで出荷できない冬みかん。もったいない気持ちから試作がスタートしました。\n\n## 白いワタを活かした3回目の試作\n最初は苦みが強すぎたため、皮を薄くスライスしてきび砂糖と国産レモンでじっくり煮詰める配合に変更。炭酸割りもお湯割りも評判の1本になりました。\n\n## 次の週末マルシェで試飲会します\n感想をもらえたら嬉しいです！ #冬みかん #小ロット #北河内",
+        tags: ["冬みかん", "小ロット", "北河内"],
+        coverUrl: makeSvgPhoto("#EA580C", "#7C2D12", "#FDE047", "クラフトシロップ", "規格外みかんの挑戦"),
+        time: "2026-12-02",
+        likes: 18
+      },
+      {
+        id: "demo-blg-2",
+        authorName: "古民家カフェ en.茶寮",
+        authorArea: "京都府 宇治市",
+        authorAvatar: makeSvgPhoto("#3D5245", "#1F2E25", "#BBF7D0", "en.", "茶寮"),
+        category: "マルシェ日記",
+        title: "宇治の週末マルシェで喜ばれた「ひと口試食」の工夫",
+        body: "## 立ち止まってもらう一番のコツ\n商品説明のPOPを長く書くより、香りの立つ温かな試食をひと口お渡しする方が会話が弾みました。\n\n## お客さんの声はそのまま次の試作ヒントに\n「甘さ控えめで手土産にほしい」という声が多かったので、次回の小瓶ラベルに反映します！ #マルシェ #京都 #試食",
+        tags: ["マルシェ", "京都", "試食"],
+        coverUrl: makeSvgPhoto("#3D5245", "#1E293B", "#FDBA74", "古民家マルシェ", "宇治・試食レポート"),
+        time: "2026-11-30",
+        likes: 12
+      }
+    ],
+    communityAffItems: [
+      {
+        id: "demo-aff-1",
+        authorName: "カワチ乾燥加工所",
+        authorArea: "大阪府 東大阪市",
+        category: "小ロット包材",
+        platform: "楽天",
+        title: "窓付きクラフトスタンド袋（チャック付・50枚小ロット）",
+        body: "ドライフルーツや焼き菓子のマルシェテスト販売に愛用中。シーラーで熱圧着もでき、中身が見えるので試食後の購入率が上がりました。 #クラフト袋 #小ロット #マルシェ",
+        productUrl: "https://search.rakuten.co.jp/search/mall/%E7%AA%93%E4%BB%98%E3%81%8D+%E3%82%AF%E3%83%A9%E3%83%95%E3%83%88+%E3%82%B9%E3%82%BF%E3%83%B3%E3%83%89%E8%A2%8B/",
+        tags: ["クラフト袋", "小ロット", "マルシェ"],
+        time: "2026-12-01"
+      },
+      {
+        id: "demo-aff-2",
+        authorName: "枚方フルーツラボ（さちこ）",
+        authorArea: "大阪府 枚方市",
+        category: "調味料・瓶資材",
+        platform: "Amazon",
+        title: "耐熱ガラス スイングボトル 200ml（シロップ・ドレッシング用）",
+        body: "クラフトシロップの試作ロットで使用。煮沸消毒しやすく、手書きラベルを貼るだけでギフト感が出ます。 #シロップ #パッケージ #試作",
+        productUrl: "https://www.amazon.co.jp/s?k=%E8%80%90%E7%86%B1%E3%82%AC%E3%83%A9%E3%82%B9+%E3%82%B7%E3%83%AD%E3%83%83%E3%83%97+%E7%93%B6+200ml",
+        tags: ["シロップ", "パッケージ", "試作"],
+        time: "2026-11-29"
+      },
+      {
+        id: "demo-aff-3",
+        authorName: "寝屋川ベジ農園（けんじ）",
+        authorArea: "大阪府 寝屋川市",
+        category: "計測・品質管理",
+        platform: "Amazon",
+        title: "デジタル糖度計（Brix 0〜55%・自動温度補正）",
+        body: "朝採れトマトや冬みかんの糖度を数値で共有するために導入。加工工房さんへ原料の甘さを正確に伝えられるので重宝しています。 #糖度計 #完熟トマト #北河内",
+        productUrl: "https://www.amazon.co.jp/s?k=%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E7%B3%96%E5%BA%A6%E8%A8%88",
+        tags: ["糖度計", "完熟トマト", "北河内"],
+        time: "2026-11-27"
+      }
+    ],
+    communityTweets: [
+      {
+        id: "demo-tw-1",
+        authorName: "カワチ乾燥加工所",
+        authorArea: "大阪府 東大阪市",
+        authorAvatar: makeSvgPhoto("#EA580C", "#7C2D12", "#FED7AA", "加工", "東大阪"),
+        category: "idea",
+        categoryLabel: "ひらめき",
+        body: "来週の火・水、低温乾燥機（1回50kg対応）に空きが出ました！果物や野菜のチップスを試作してみたい農家さん、小ロットから一緒に試しませんか？ #低温乾燥 #小ロット #北河内",
+        tags: ["低温乾燥", "小ロット", "北河内"],
+        photoUrl: makeSvgPhoto("#B45309", "#451A03", "#FDE68A", "低温乾燥テスト", "小ロット試作OK"),
+        time: "1時間前",
+        likes: 11,
+        seeds: 4,
+        comments: [
+          { id: "c-1", author: "ねやがわ農園 佐藤", body: "割れやすい大玉トマト30kgで相談したいです！", time: "30分前" }
+        ],
+        linkedBlogId: "",
+        linkedBlogTitle: "",
+        linkedBlogThumb: ""
+      },
+      {
+        id: "demo-tw-2",
+        authorName: "枚方フルーツラボ（さちこ）",
+        authorArea: "大阪府 枚方市",
+        authorAvatar: makeSvgPhoto("#F59E0B", "#B45309", "#FEF08A", "LAB", "枚方"),
+        category: "blog",
+        categoryLabel: "ブログ",
+        body: "ブログを更新しました！試作3回目までの失敗談もまとめています #冬みかん #小ロット #北河内",
+        tags: ["冬みかん", "小ロット", "北河内"],
+        photoUrl: "",
+        time: "3時間前",
+        likes: 16,
+        seeds: 3,
+        comments: [],
+        linkedBlogId: "demo-blg-1",
+        linkedBlogTitle: "規格外みかん50kgが「皮ごとクラフトシロップ」になるまで",
+        linkedBlogThumb: makeSvgPhoto("#EA580C", "#7C2D12", "#FDE047", "シロップ", "開発レポ")
+      },
+      {
+        id: "demo-tw-3",
+        authorName: "アトリエ木漏れ日",
+        authorArea: "京都府 京田辺市",
+        authorAvatar: makeSvgPhoto("#9333EA", "#581C87", "#E9D5FF", "木漏れ", "デザイン"),
+        category: "none",
+        categoryLabel: "",
+        body: "クラフト袋に押す消しゴムはんこを彫ってみました。小ロット50袋なら印刷より温かみが出てコストも抑えられますね。 #クラフト袋 #マルシェ #パッケージ",
+        tags: ["クラフト袋", "マルシェ", "パッケージ"],
+        photoUrl: "",
+        time: "昨日",
+        likes: 9,
+        seeds: 2,
+        comments: [],
+        linkedBlogId: "",
+        linkedBlogTitle: "",
+        linkedBlogThumb: ""
+      },
+      {
+        id: "demo-tw-4",
+        authorName: "寝屋川ベジ農園（けんじ）",
+        authorArea: "大阪府 寝屋川市",
+        authorAvatar: makeSvgPhoto("#16A34A", "#14532D", "#BBF7D0", "ベジ", "寝屋川"),
+        category: "trouble",
+        categoryLabel: "困りごと",
+        body: "霜にあたって甘くなった冬大根が豊作すぎています…！ピクルスや切り干し大根に加工できる工房さんご存知ないでしょうか？ #冬大根 #規格外 #北河内",
+        tags: ["冬大根", "規格外", "北河内"],
+        photoUrl: "",
+        time: "2日前",
+        likes: 14,
+        seeds: 6,
+        comments: [],
+        linkedBlogId: "",
+        linkedBlogTitle: "",
+        linkedBlogThumb: ""
+      }
+    ],
+    communityMakers: [
+      {
+        id: "demo-mk-1",
+        name: "枚方フルーツラボ（さちこ）",
+        area: "大阪府 枚方市",
+        role: "farm",
+        roleLabel: "農家・一次加工",
+        tags: ["小ロット試作", "規格外OK", "シロップ"],
+        bio: "完熟みかん・いちごの規格外を活かした無添加シロップを研究中。デザインや販路で組める仲間募集中です！",
+        lookingFor: "パッケージ印刷・マルシェ共同出店",
+        avatarUrl: makeSvgPhoto("#F59E0B", "#B45309", "#FEF08A", "LAB", "枚方"),
+        coverUrl: makeSvgPhoto("#EA580C", "#9A3412", "#FDE047", "完熟みかん", "枚方フルーツラボ"),
+        mapVisible: true,
+        lat: 34.814,
+        lng: 135.650
+      },
+      {
+        id: "demo-mk-2",
+        name: "寝屋川ベジ農園（けんじ）",
+        area: "大阪府 寝屋川市",
+        role: "farm",
+        roleLabel: "露地野菜農家",
+        tags: ["冬大根", "規格外OK", "朝採れ"],
+        bio: "冬大根・春菊・れんこんを露地栽培。規格外野菜を活かした漬物や乾燥チップスに挑戦したいです。",
+        lookingFor: "乾燥加工・共同出荷",
+        avatarUrl: makeSvgPhoto("#16A34A", "#14532D", "#BBF7D0", "ベジ", "寝屋川"),
+        coverUrl: makeSvgPhoto("#15803D", "#14532D", "#86EFAC", "冬大根・春菊", "寝屋川ベジ農園"),
+        mapVisible: true,
+        lat: 34.766,
+        lng: 135.628
+      },
+      {
+        id: "demo-mk-3",
+        name: "カワチ乾燥加工所",
+        area: "大阪府 東大阪市",
+        role: "factory",
+        roleLabel: "乾燥・加工工房",
+        tags: ["低温乾燥", "小ロット試作", "OEM"],
+        bio: "1回30kg〜50kgの小ロット低温乾燥・粉末加工に対応。農家さんの規格外素材を日持ちする商品へ変えます。",
+        lookingFor: "果物・野菜の持ち込み試作",
+        avatarUrl: makeSvgPhoto("#EA580C", "#7C2D12", "#FED7AA", "加工", "東大阪"),
+        coverUrl: makeSvgPhoto("#C2410C", "#7C2D12", "#FDBA74", "低温乾燥工房", "小ロット50kg〜"),
+        mapVisible: true,
+        lat: 34.679,
+        lng: 135.601
+      },
+      {
+        id: "demo-mk-4",
+        name: "アトリエ木漏れ日",
+        area: "京都府 京田辺市",
+        role: "design",
+        roleLabel: "デザイン・印刷",
+        tags: ["ラベル制作", "クラフト袋", "小ロット印刷"],
+        bio: "50枚からの耐水シール印刷と手描き風パッケージ設計が得意。食品表示レイアウトの整理もお手伝いします。",
+        lookingFor: "初回の小ロット商品づくり",
+        avatarUrl: makeSvgPhoto("#9333EA", "#581C87", "#E9D5FF", "木漏れ", "京田辺"),
+        coverUrl: makeSvgPhoto("#7E22CE", "#3B0764", "#D8B4FE", "パッケージ設計", "小ロット50枚〜"),
+        mapVisible: true,
+        lat: 34.815,
+        lng: 135.768
+      },
+      {
+        id: "demo-mk-5",
+        name: "古民家カフェ en.茶寮",
+        area: "京都府 宇治市",
+        role: "shop",
+        roleLabel: "カフェ・マルシェ",
+        tags: ["試食会", "テスト販売棚", "古民家"],
+        bio: "週末の店頭テスト販売棚と試食モニター会を開催中。作りたての試作品をお客さんの声に繋げます。",
+        lookingFor: "週末マルシェ出店者",
+        avatarUrl: makeSvgPhoto("#3D5245", "#1F2E25", "#BBF7D0", "en.", "宇治"),
+        coverUrl: makeSvgPhoto("#2D4A3A", "#14261C", "#A7F3D0", "古民家カフェ", "テスト販売＆試食"),
+        mapVisible: true,
+        lat: 34.884,
+        lng: 135.800
+      },
+      {
+        id: "demo-mk-6",
+        name: "交野こめこ菓子工房（非公開拠点）",
+        area: "大阪府 交野市",
+        role: "factory",
+        roleLabel: "焼き菓子・米粉",
+        tags: ["グルテンフリー", "小ロット試作", "地図非掲載"],
+        bio: "自宅併設の小さな菓子製造許可キッチンで米粉焼き菓子を製造中。（※プライバシー保護のため地図非掲載設定）",
+        lookingFor: "地元フルーツの仕入れコラボ",
+        avatarUrl: makeSvgPhoto("#B45309", "#78350F", "#FDE68A", "米粉", "交野"),
+        coverUrl: makeSvgPhoto("#A16207", "#451A03", "#FEF08A", "米粉焼き菓子", "地図非掲載・リストのみ"),
+        mapVisible: false,
+        lat: 34.788,
+        lng: 135.680
+      }
+    ]
+  };
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function buildEventSnapshot() {
+    return {
+      poll: clone(mem.poll),
+      stamp: {
+        current: mem.stamp.current,
+        goal: mem.stamp.goal,
+        totalCount: mem.stamp.totalCount,
+        stampedToday: mem.stamp.lastStampDate === todayYmd(),
+        rewards: clone(mem.stamp.rewards)
+      }
+    };
+  }
+
+  function buildEnchanSnapshot() {
+    return {
+      ...clone(mem.enchan),
+      labEggs: mem.labProgress.map((l) => ({
+        id: l.id,
+        title: l.title,
+        progressPct: l.progressPct
+      }))
+    };
+  }
+
+  window.ENJOY_DEMO_DB = Object.freeze({
+    getPreferences() {
+      return clone(mem.prefs);
+    },
+    setFontSize(size) {
+      mem.prefs.font = size === "large" ? "large" : "normal";
+      return mem.prefs.font;
+    },
+    setEnchanMode(mode) {
+      mem.prefs.enchan = ["lively", "nest_only", "simple"].includes(mode) ? mode : "lively";
+      return mem.prefs.enchan;
+    },
+    getTabDots() {
+      return { ...clone(mem.tabDots), home: false };
+    },
+    clearTabDot(tabId) {
+      if (tabId && tabId !== "home" && Object.prototype.hasOwnProperty.call(mem.tabDots, tabId)) {
+        mem.tabDots[tabId] = false;
+      }
+      return { ...clone(mem.tabDots), home: false };
+    },
+    getSessionUser() {
+      return clone(mem.user);
+    },
+    getProfile() {
+      return clone(mem.profile);
+    },
+    getUserMode() {
+      return mem.userMode;
+    },
+    updateProfile(patch) {
+      if (patch && typeof patch === "object") {
+        if (typeof patch.map_visible === "boolean") mem.profile.map_visible = patch.map_visible;
+        if (typeof patch.display_name === "string") mem.profile.display_name = patch.display_name;
+        if (typeof patch.public_area === "string") mem.profile.public_area = patch.public_area;
+        if (typeof patch.bio === "string") mem.profile.bio = patch.bio;
+        if (patch.user_mode === "buyer" || patch.user_mode === "maker") mem.userMode = patch.user_mode;
+      }
+      return clone(mem.profile);
+    },
+    getEnchanState() {
+      return buildEnchanSnapshot();
+    },
+    updateEnchanAction(action, payload) {
+      let walkLimitReached = false;
+      const addBond = (delta) => {
+        mem.enchan.bondExpPct += delta;
+        while (mem.enchan.bondExpPct >= 100) {
+          mem.enchan.bondExpPct -= 100;
+          mem.enchan.bondLv += 1;
+        }
+        mem.enchan.nestLabel =
+          mem.enchan.bondLv >= 3 ? `Lv.${mem.enchan.bondLv}：木漏れ日の丸太の巣` : "Lv1〜2：あたたかい小枝の巣";
+      };
+      const addAffection = (delta) => {
+        mem.enchan.affectionPct += delta;
+        while (mem.enchan.affectionPct >= 100) {
+          mem.enchan.affectionPct -= 100;
+          mem.enchan.affectionRank += 1;
+        }
+      };
+
+      if (action === "pet") {
+        mem.enchan.sleeping = false;
+        addAffection(8);
+        addBond(4);
+        mem.enchan.moodText = "なでてもらってごきげん！";
+      } else if (action === "walk") {
+        if (mem.enchan.walksDone >= mem.enchan.walksMax) {
+          walkLimitReached = true;
+        } else {
+          mem.enchan.sleeping = false;
+          mem.enchan.walksDone += 1;
+          addAffection(15);
+          addBond(10);
+          mem.enchan.moodText = `お散歩で新しいご縁を見つけたよ！（${mem.enchan.walksDone}/${mem.enchan.walksMax}）`;
+        }
+      } else if (action === "toggle_sleep") {
+        mem.enchan.sleeping = !mem.enchan.sleeping;
+        mem.enchan.moodText = mem.enchan.sleeping ? "すやすや居眠り中" : "おはよう！今日もいっしょに進めよ♪";
+      } else if (action === "set_accessory") {
+        const valid = ["none", "leaf", "tomato", "flower"];
+        mem.enchan.accessory = valid.includes(payload) ? payload : "none";
+        mem.enchan.moodText = "小物がお似合いでうれしいな♪";
+      }
+      return { ...buildEnchanSnapshot(), walkLimitReached };
+    },
+    async getHomeData() {
+      const isMakerMode = mem.userMode !== "buyer";
+      const postBreakdown = {
+        tweet: mem.myActivities.filter((a) => a.kind === "tweet").length,
+        enlab: mem.myActivities.filter((a) => a.kind === "enlab").length,
+        recipe: mem.myActivities.filter((a) => a.kind === "recipe").length,
+        marche: mem.myActivities.filter((a) => a.kind === "marche").length
+      };
+      return {
+        event: buildEventSnapshot(),
+        hero: {
+          displayName: mem.profile.display_name,
+          diagType: mem.profile.diag_type,
+          publicArea: mem.profile.public_area,
+          roleLabel: isMakerMode ? "つくり手" : "買い手・応援",
+          avatarUrl: mem.profile.avatar_url,
+          stats: clone(mem.stats),
+          bio: mem.profile.bio,
+          favPhotos: clone(mem.favPhotos),
+          enchan: buildEnchanSnapshot()
+        },
+        myActivities: clone(mem.myActivities),
+        otherActivities: clone(mem.otherActivities),
+        dashboard: {
+          isMakerMode,
+          weeklyWave: clone(mem.weeklyWave),
+          pollAnswersCount: mem.pollAnswersCount,
+          pollHistory: clone(mem.pollHistory),
+          totalPostsCount: mem.myActivities.length,
+          postBreakdown,
+          totalCheersReceived: mem.stats.cheers,
+          weeklyCheersDelta: 11,
+          aff50Clicks: mem.affiliate50.totalClicks,
+          aff50EarnedYen: mem.affiliate50.totalEarnedYen,
+          aff50Configured: Boolean(mem.affiliate50.rakutenId || mem.affiliate50.amazonTag),
+          labProgress: clone(mem.labProgress)
+        },
+        drafts: clone(mem.drafts)
+      };
+    },
+    async voteDailyPoll(pollId, choiceKey) {
+      if (mem.poll.id === pollId && !mem.poll.myChoice) {
+        mem.poll.myChoice = choiceKey;
+        const opt = mem.poll.options.find((o) => o.key === choiceKey);
+        if (opt) {
+          opt.count += 1;
+          mem.pollHistory.unshift({ id: "今日の手土産アンケート", choice: opt.label });
+        }
+        mem.pollAnswersCount += 1;
+        mem.weeklyWave[mem.weeklyWave.length - 1].count += 1;
+        mem.enchan.bondExpPct = Math.min(99, mem.enchan.bondExpPct + 5);
+      }
+
+      const today = todayYmd();
+      let rewardedNow = false;
+      if (mem.stamp.lastStampDate !== today) {
+        mem.stamp.lastStampDate = today;
+        mem.stamp.totalCount += 1;
+        mem.stamp.current += 1;
+        if (mem.stamp.current >= mem.stamp.goal) {
+          mem.stamp.current = 0;
+          mem.stamp.rewards.unshift({
+            id: "demo-rw-" + Date.now(),
+            title: "7スタンプ達成特典（新商品・優先試食枠）",
+            date: today,
+            status: "たった今獲得"
+          });
+          rewardedNow = true;
+        }
+      }
+      return { ok: true, rewardedNow, event: buildEventSnapshot() };
+    },
+    addFavPhoto(url, caption) {
+      if (mem.favPhotos.length >= 5) {
+        return { ok: false, error: "好きな写真は最大5枚まで登録できます" };
+      }
+      mem.favPhotos.push({ id: "demo-fav-" + Date.now(), url, caption });
+      return { ok: true, favPhotos: clone(mem.favPhotos) };
+    },
+    removeFavPhoto(photoId) {
+      mem.favPhotos = mem.favPhotos.filter((p) => p.id !== photoId);
+      return { ok: true, favPhotos: clone(mem.favPhotos) };
+    },
+    markOtherActivityRead(id) {
+      const t = mem.otherActivities.find((a) => a.id === id);
+      if (t) t.unread = false;
+      return clone(mem.otherActivities);
+    },
+    saveDraft(clean) {
+      const idx = mem.drafts.findIndex((d) => d.id === clean.id);
+      if (idx >= 0) mem.drafts[idx] = clean;
+      else mem.drafts.unshift(clean);
+      return { ok: true, draft: clone(clean) };
+    },
+    deleteDraft(id) {
+      mem.drafts = mem.drafts.filter((d) => d.id !== id);
+      return { ok: true };
+    },
+    async publishDraft(id) {
+      const target = mem.drafts.find((d) => d.id === id);
+      if (!target) return { ok: false, error: "下書きが見つかりません" };
+
+      if (target.kind === "blog") {
+        const blogId = "demo-blg-" + Date.now();
+        const tags = (String(`${target.title} ${target.body}`).match(/#([^\s#、。,.!！?？]+)/g) || []).map((s) => s.slice(1));
+        const newBlog = {
+          id: blogId,
+          authorName: mem.profile.display_name,
+          authorArea: mem.profile.public_area,
+          authorAvatar: mem.profile.avatar_url,
+          category: target.category || "ブログ",
+          title: target.title || "無題のブログ",
+          body: target.body || "",
+          tags,
+          coverUrl: target.photoUrl || "",
+          time: todayYmd(),
+          likes: 0
+        };
+        const linkedTweet = {
+          id: "demo-tw-" + Date.now(),
+          authorName: mem.profile.display_name,
+          authorArea: mem.profile.public_area,
+          authorAvatar: mem.profile.avatar_url,
+          category: "blog",
+          categoryLabel: "ブログ",
+          body: `ブログを更新しました！${tags.length ? " " + tags.slice(0, 3).map((t) => `#${t}`).join(" ") : ""}`,
+          tags,
+          photoUrl: "",
+          time: "たった今",
+          likes: 0,
+          seeds: 0,
+          comments: [],
+          linkedBlogId: blogId,
+          linkedBlogTitle: newBlog.title,
+          linkedBlogThumb: newBlog.coverUrl
+        };
+        mem.communityBlogs.unshift(newBlog);
+        mem.communityTweets.unshift(linkedTweet);
+      } else if (target.kind === "tweet") {
+        const bodyText = target.title ? `${target.title}\n${target.body}` : target.body;
+        const tags = (String(bodyText).match(/#([^\s#、。,.!！?？]+)/g) || []).map((s) => s.slice(1));
+        mem.communityTweets.unshift({
+          id: "demo-tw-" + Date.now(),
+          authorName: mem.profile.display_name,
+          authorArea: mem.profile.public_area,
+          authorAvatar: mem.profile.avatar_url,
+          category: target.category || "none",
+          categoryLabel: "",
+          body: bodyText,
+          tags,
+          photoUrl: target.photoUrl || "",
+          time: "たった今",
+          likes: 0,
+          seeds: 0,
+          comments: [],
+          linkedBlogId: "",
+          linkedBlogTitle: "",
+          linkedBlogThumb: ""
+        });
+      }
+
+      const tabMap = { tweet: "community", blog: "community", recipe: "season", enlab: "enlab", marche: "marche" };
+      const posted = {
+        id: "demo-my-" + Date.now(),
+        kind: target.kind === "blog" ? "tweet" : target.kind,
+        kindLabel: target.kindLabel,
+        title: target.title,
+        body: target.body,
+        time: "たった今",
+        likes: 0,
+        comments: 0,
+        targetTab: tabMap[target.kind] || "home"
+      };
+      mem.myActivities.unshift(posted);
+      mem.weeklyWave[mem.weeklyWave.length - 1].count += 1;
+      mem.drafts = mem.drafts.filter((d) => d.id !== id);
+      return { ok: true, posted };
+    },
+    getNotifications() {
+      return clone(mem.notifications);
+    },
+    markNotificationRead(id) {
+      const t = mem.notifications.find((n) => n.id === id);
+      if (t) t.unread = false;
+      return clone(mem.notifications);
+    },
+    markAllNotificationsRead() {
+      mem.notifications.forEach((n) => {
+        n.unread = false;
+      });
+      return clone(mem.notifications);
+    },
+    getAffiliate50() {
+      return clone(mem.affiliate50);
+    },
+    saveAffiliate50(clean) {
+      mem.affiliate50.rakutenId = clean.rakutenId || "";
+      mem.affiliate50.amazonTag = clean.amazonTag || "";
+      return clone(mem.affiliate50);
+    },
+    saveComposerBackup(data) {
+      mem.composerAutosave = data ? clone(data) : null;
+      return clone(mem.composerAutosave);
+    },
+    getComposerBackup() {
+      return clone(mem.composerAutosave);
+    },
+    async getCommunityData() {
+      return {
+        tweets: clone(mem.communityTweets),
+        blogs: clone(mem.communityBlogs),
+        affItems: clone(mem.communityAffItems),
+        makers: clone(mem.communityMakers),
+        likedTweetIds: clone(mem.likedTweetIds),
+        seededTweetIds: clone(mem.seededTweetIds),
+        likedMakerIds: clone(mem.likedMakerIds)
+      };
+    },
+    async postCommunityTweet(newTweet) {
+      const item = {
+        ...clone(newTweet),
+        authorName: mem.profile.display_name,
+        authorArea: mem.profile.public_area,
+        authorAvatar: mem.profile.avatar_url
+      };
+      mem.communityTweets.unshift(item);
+      mem.myActivities.unshift({
+        id: "demo-my-" + Date.now(),
+        kind: "tweet",
+        kindLabel: item.categoryLabel ? `つぶやき・${item.categoryLabel}` : "つぶやき",
+        title: item.linkedBlogTitle || "",
+        body: item.body,
+        time: "たった今",
+        likes: 0,
+        comments: 0,
+        targetTab: "community"
+      });
+      mem.weeklyWave[mem.weeklyWave.length - 1].count += 1;
+      return { ok: true, tweet: clone(item) };
+    },
+    async postCommunityBlog(newBlog, linkedTweet) {
+      const b = {
+        ...clone(newBlog),
+        authorName: mem.profile.display_name,
+        authorArea: mem.profile.public_area,
+        authorAvatar: mem.profile.avatar_url
+      };
+      const t = {
+        ...clone(linkedTweet),
+        authorName: mem.profile.display_name,
+        authorArea: mem.profile.public_area,
+        authorAvatar: mem.profile.avatar_url
+      };
+      mem.communityBlogs.unshift(b);
+      mem.communityTweets.unshift(t);
+      mem.myActivities.unshift({
+        id: "demo-my-" + Date.now(),
+        kind: "tweet",
+        kindLabel: "ブログ",
+        title: b.title,
+        body: b.body.slice(0, 120),
+        time: "たった今",
+        likes: 0,
+        comments: 0,
+        targetTab: "community"
+      });
+      mem.weeklyWave[mem.weeklyWave.length - 1].count += 1;
+      return { ok: true, blog: clone(b), tweet: clone(t) };
+    },
+    async postCommunityAffItem(newItem) {
+      const item = {
+        ...clone(newItem),
+        authorName: mem.profile.display_name,
+        authorArea: mem.profile.public_area
+      };
+      mem.communityAffItems.unshift(item);
+      mem.myActivities.unshift({
+        id: "demo-my-" + Date.now(),
+        kind: "tweet",
+        kindLabel: "50:50紹介",
+        title: item.title,
+        body: item.body.slice(0, 120),
+        time: "たった今",
+        likes: 0,
+        comments: 0,
+        targetTab: "community"
+      });
+      mem.weeklyWave[mem.weeklyWave.length - 1].count += 1;
+      return { ok: true, item: clone(item) };
+    },
+    toggleTweetReaction(tweetId, type) {
+      const list = type === "seed" ? mem.seededTweetIds : mem.likedTweetIds;
+      const idx = list.indexOf(tweetId);
+      const active = idx < 0;
+      if (active) list.push(tweetId);
+      else list.splice(idx, 1);
+      const target = mem.communityTweets.find((t) => t.id === tweetId);
+      if (target) {
+        const field = type === "seed" ? "seeds" : "likes";
+        target[field] = Math.max(0, Number(target[field] || 0) + (active ? 1 : -1));
+      }
+      return { ok: true, active };
+    },
+    addTweetComment(tweetId, text) {
+      const target = mem.communityTweets.find((t) => t.id === tweetId);
+      if (target) {
+        if (!Array.isArray(target.comments)) target.comments = [];
+        target.comments.push({
+          id: "demo-cm-" + Date.now(),
+          author: mem.profile.display_name,
+          body: text,
+          time: "たった今"
+        });
+      }
+      return { ok: true };
+    },
+    toggleMakerLike(makerId) {
+      const idx = mem.likedMakerIds.indexOf(makerId);
+      const active = idx < 0;
+      if (active) mem.likedMakerIds.push(makerId);
+      else mem.likedMakerIds.splice(idx, 1);
+      return { ok: true, active };
+    }
+  });
+})();

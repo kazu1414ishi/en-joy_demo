@@ -1,0 +1,26 @@
+{
+  "name": "EN•joy — 縁から商品が生まれる開発ラボ",
+  "short_name": "EN•joy",
+  "description": "農家・加工所・デザイナー・買い手の縁を繋ぎ、新しい商品を生み出す開発ラボ",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F3EE",
+  "theme_color": "#F6F3EE",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

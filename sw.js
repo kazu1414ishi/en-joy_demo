@@ -16,6 +16,12 @@ const SHELL_ASSETS = [
   "./js/base_home_main.js"
   "./css/base_community_main.css",
   "./js/base_community_main.js",
+  "./css/base_season_main.css",
+  "./js/base_season_main.js",
+  "./css/base_marche_main.css",
+  "./js/base_marche_main.js",
+  "./css/base_enlab_main.css",
+  "./js/base_enlab_main.js",
 ];
 
 self.addEventListener("install", (event) => {

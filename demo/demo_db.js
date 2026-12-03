@@ -95,20 +95,157 @@
       ]
     },
     // 開発者マイラボ進捗（たまご棚とも連動）
-    labProgress: [
+    enlabThreads: [
       {
-        id: "demo-lab-1",
-        title: "無添加・濃厚ドライトマトおつまみ開発",
-        stepLabel: "STEP 2：企画・原価設計",
-        progressPct: 25,
-        nextAction: "クラフト袋ラベル案の多数決を確定"
+        id: "demo-thr-grp-1",
+        type: "group",
+        title: "無添加ドライトマト開発チーム",
+        subtitle: "ねやがわ農園 佐藤・カワチ乾燥加工所・アトリエ木漏れ日",
+        members: [
+          { id: "demo-user-001", name: "ねやがわ農園 佐藤", roleLabel: "トマト農家" },
+          { id: "demo-mk-3", name: "カワチ乾燥加工所", roleLabel: "乾燥・加工工房" },
+          { id: "demo-mk-4", name: "アトリエ木漏れ日", roleLabel: "デザイン・印刷" }
+        ],
+        messages: [
+          {
+            id: "gm-1",
+            author: "システム",
+            body: "🎉 開発ルーム「無添加・濃厚ドライトマトおつまみ開発」にアトリエ木漏れ日さんが加わり、グループトークがスタートしました！",
+            time: "昨日 10:00",
+            isSystem: true
+          },
+          {
+            id: "gm-2",
+            author: "アトリエ木漏れ日",
+            body: "はじめまして！窓付きクラフト袋に貼る耐水シールのラフ2案を作りました。次回マルシェの30袋テストから試せます。",
+            time: "昨日 14:15",
+            isMine: false
+          },
+          {
+            id: "gm-3",
+            author: "ねやがわ農園 佐藤",
+            body: "ありがとうございます！原価計算もぴったり収まりそうです。",
+            time: "今日 08:45",
+            isMine: true
+          }
+        ],
+        parentDmId: "demo-thr-dm-1",
+        dmViewerUserIds: ["demo-user-001", "demo-mk-3"],
+        devRooms: [
+          {
+            id: "demo-dev-1",
+            title: "無添加・濃厚ドライトマトおつまみ開発",
+            stepIdx: 1,
+            stepLabel: "STEP 2：企画・原価設計",
+            progressPct: 35,
+            nextAction: "クラフト袋ラベル案の多数決を確定",
+            updatedAt: "2026-12-03",
+            boardNotes: [
+              { id: "bn-1", tone: "orange", text: "ターゲット：週末マルシェでワイン・クラフトビール好き層へ" },
+              { id: "bn-2", tone: "green", text: "原材料は「完熟トマト（大阪府産）・天日塩」のみの無添加" },
+              { id: "bn-3", tone: "cream", text: "内容量40g／窓付きクラフト袋で中身の色を見せる" }
+            ],
+            cost: { materialYen: 130, packageYen: 48, processYen: 75, priceYen: 550 },
+            checks: [
+              { id: "chk_name", label: "名称（乾燥トマト加工品）の決定", done: true },
+              { id: "chk_ingred", label: "原材料名（重量順）＆アレルゲン確認", done: true },
+              { id: "chk_weight", label: "内容量（40g）の記載", done: true },
+              { id: "chk_expiry", label: "賞味期限（製造日から90日目安）＆保存方法", done: false },
+              { id: "chk_maker", label: "製造者・販売者表記の確定", done: true },
+              { id: "chk_nutrition", label: "栄養成分表示（八訂計算）", done: false },
+              { id: "chk_license", label: "乾燥加工施設の営業許可確認", done: true }
+            ],
+            agreement: {
+              rev: 1,
+              text: "・初回テスト30袋の売上から資材・加工実費を精算し残りを3者で均等分配\n・レシピ配合と原価シートは参加メンバー限定の秘密情報とする",
+              agreed: true
+            }
+          }
+        ],
+        updatedAt: "2026-12-03"
       },
       {
-        id: "demo-lab-2",
-        title: "地域柑橘のクラフトシロップ試作",
-        stepLabel: "STEP 2：企画・原価設計",
-        progressPct: 25,
-        nextAction: "糖度と皮の苦みバランスA/B比較"
+        id: "demo-thr-dm-1",
+        type: "dm",
+        title: "カワチ乾燥加工所",
+        subtitle: "大阪府 東大阪市 ・ 乾燥・加工工房",
+        partnerId: "demo-mk-3",
+        members: [
+          { id: "demo-user-001", name: "ねやがわ農園 佐藤", roleLabel: "トマト農家" },
+          { id: "demo-mk-3", name: "カワチ乾燥加工所", roleLabel: "乾燥・加工工房" }
+        ],
+        messages: [
+          {
+            id: "dm-1",
+            author: "ねやがわ農園 佐藤",
+            body: "はじめまして！つぶやきで低温乾燥機の空きを見てご連絡しました。割れやすい大玉トマトの活用を相談させてください。",
+            time: "3日前",
+            isMine: true
+          },
+          {
+            id: "dm-2",
+            author: "カワチ乾燥加工所",
+            body: "ご連絡ありがとうございます！まずは30kgからテスト乾燥できますよ。他にもトマトパウダー企画も面白そうですね。",
+            time: "3日前",
+            isMine: false
+          }
+        ],
+        parentDmId: "",
+        dmViewerUserIds: ["demo-user-001", "demo-mk-3"],
+        devRooms: [
+          {
+            id: "demo-dev-2",
+            title: "完熟トマトの無添加スープパウダー企画",
+            stepIdx: 0,
+            stepLabel: "STEP 1：タネ",
+            progressPct: 15,
+            nextAction: "乾燥トマトの粉末化歩留まりテスト",
+            updatedAt: "2026-12-02",
+            boardNotes: [
+              { id: "bn-21", tone: "green", text: "お湯を注ぐだけで飲める無添加トマトスープの素" }
+            ],
+            cost: { materialYen: 95, packageYen: 35, processYen: 65, priceYen: 420 },
+            checks: [
+              { id: "chk_name", label: "名称（乾燥スープの素）の決定", done: true },
+              { id: "chk_ingred", label: "原材料名（重量順）＆アレルゲン確認", done: false },
+              { id: "chk_weight", label: "内容量の記載", done: false },
+              { id: "chk_expiry", label: "賞味期限＆保存方法", done: false },
+              { id: "chk_maker", label: "製造者・販売者表記", done: false },
+              { id: "chk_nutrition", label: "栄養成分表示", done: false },
+              { id: "chk_license", label: "加工施設の営業許可確認", done: true }
+            ],
+            agreement: {
+              rev: 1,
+              text: "・試作サンプルの乾燥加工費は初回テスト特別枠で相談",
+              agreed: false
+            }
+          }
+        ],
+        updatedAt: "2026-12-02"
+      },
+      {
+        id: "demo-thr-dm-2",
+        type: "dm",
+        title: "枚方フルーツラボ（さちこ）",
+        subtitle: "大阪府 枚方市 ・ 農家・一次加工",
+        partnerId: "demo-mk-1",
+        members: [
+          { id: "demo-user-001", name: "ねやがわ農園 佐藤", roleLabel: "トマト農家" },
+          { id: "demo-mk-1", name: "枚方フルーツラボ（さちこ）", roleLabel: "農家・一次加工" }
+        ],
+        messages: [
+          {
+            id: "dm-31",
+            author: "枚方フルーツラボ（さちこ）",
+            body: "応援ありがとうございます！今度の週末マルシェ、ブースがお隣になりそうですね。ぜひ情報交換しましょう♪",
+            time: "昨日",
+            isMine: false
+          }
+        ],
+        parentDmId: "",
+        dmViewerUserIds: ["demo-user-001", "demo-mk-1"],
+        devRooms: [],
+        updatedAt: "2026-12-02"
       }
     ],
     // 今週の波（7日間グラフ用）
@@ -564,7 +701,7 @@
   function buildEnchanSnapshot() {
     return {
       ...clone(mem.enchan),
-      labEggs: mem.labProgress.map((l) => ({
+      labEggs: mem.enlabThreads.flatMap((t) => t.devRooms || []).map((l) => ({
         id: l.id,
         title: l.title,
         progressPct: l.progressPct
@@ -694,7 +831,7 @@
           aff50Clicks: mem.affiliate50.totalClicks,
           aff50EarnedYen: mem.affiliate50.totalEarnedYen,
           aff50Configured: Boolean(mem.affiliate50.rakutenId || mem.affiliate50.amazonTag),
-          labProgress: clone(mem.labProgress)
+          labProgress: clone(mem.enlabThreads.flatMap((t) => (t.devRooms || []).map((r) => ({ ...r, threadId: t.id, threadTitle: t.title }))))
         },
         drafts: clone(mem.drafts)
       };
@@ -981,6 +1118,204 @@
       if (active) mem.likedMakerIds.push(makerId);
       else mem.likedMakerIds.splice(idx, 1);
       return { ok: true, active };
+    },
+    async getEnlabData() {
+      const threads = clone(mem.enlabThreads);
+      const allRooms = threads.flatMap((t) =>
+        (t.devRooms || []).map((r) => ({ ...r, threadId: t.id, threadTitle: t.title, threadType: t.type }))
+      );
+      return {
+        currentUserId: mem.profile.user_id,
+        threads,
+        allRooms,
+        makers: clone(mem.communityMakers),
+        likedMakerIds: clone(mem.likedMakerIds)
+      };
+    },
+    startDirectThread(maker) {
+      const existing = mem.enlabThreads.find((t) => t.type === "dm" && t.partnerId === maker.id);
+      if (existing) return { ok: true, thread: clone(existing), isNew: false };
+      const created = {
+        id: "demo-thr-dm-" + Date.now(),
+        type: "dm",
+        title: maker.name,
+        subtitle: `${maker.area || ""} ・ ${maker.roleLabel || ""}`.trim(),
+        partnerId: maker.id,
+        members: [
+          { id: mem.profile.user_id, name: mem.profile.display_name, roleLabel: "自分" },
+          { id: maker.id, name: maker.name, roleLabel: maker.roleLabel || "つくり手" }
+        ],
+        messages: [
+          {
+            id: "dm-" + Date.now(),
+            author: "システム",
+            body: `${maker.name}さんと繋がりました！まずは気軽に雑談・相談から始めてみましょう。`,
+            time: "たった今",
+            isSystem: true
+          }
+        ],
+        parentDmId: "",
+        dmViewerUserIds: [mem.profile.user_id, maker.id],
+        devRooms: [],
+        updatedAt: todayYmd()
+      };
+      mem.enlabThreads.unshift(created);
+      return { ok: true, thread: clone(created), isNew: true };
+    },
+    sendThreadMessage(threadId, text) {
+      const target = mem.enlabThreads.find((t) => t.id === threadId);
+      if (!target) return { ok: false, error: "トークルームが見つかりません" };
+      target.messages.push({
+        id: "dm-" + Date.now(),
+        author: mem.profile.display_name,
+        body: text,
+        time: "たった今",
+        isMine: true
+      });
+      target.updatedAt = todayYmd();
+      return { ok: true, thread: clone(target) };
+    },
+    createDevRoomInThread(threadId, payload) {
+      let target = mem.enlabThreads.find((t) => t.id === threadId);
+      if (!target) {
+        target = {
+          id: "demo-thr-solo-me",
+          type: "solo",
+          title: "マイ開発メモ（1人準備室）",
+          subtitle: "パートナー招待前の下書き・アイデア整理",
+          members: [{ id: mem.profile.user_id, name: mem.profile.display_name, roleLabel: "自分" }],
+          messages: [],
+          parentDmId: "",
+          dmViewerUserIds: [mem.profile.user_id],
+          devRooms: [],
+          updatedAt: todayYmd()
+        };
+        mem.enlabThreads.unshift(target);
+      }
+      const newRoom = {
+        id: "demo-dev-" + Date.now(),
+        title: payload.title,
+        stepIdx: 0,
+        stepLabel: "STEP 1：タネ",
+        progressPct: 15,
+        nextAction: payload.nextAction || "材料・試作メモを書き出す",
+        updatedAt: todayYmd(),
+        boardNotes: payload.firstMemo
+          ? [{ id: "bn-" + Date.now(), tone: "orange", text: payload.firstMemo }]
+          : [],
+        cost: { materialYen: 120, packageYen: 45, processYen: 60, priceYen: 580 },
+        checks: [
+          { id: "chk_name", label: "名称（一般的名称）の決定", done: false },
+          { id: "chk_ingred", label: "原材料名（重量順）＆アレルゲン確認", done: false },
+          { id: "chk_weight", label: "内容量・固形量の記載", done: false },
+          { id: "chk_expiry", label: "賞味期限＆保存方法", done: false },
+          { id: "chk_maker", label: "製造者・販売者表記", done: false },
+          { id: "chk_nutrition", label: "栄養成分表示", done: false },
+          { id: "chk_license", label: "製造施設の営業許可確認", done: false }
+        ],
+        agreement: {
+          rev: 1,
+          text: "・試作サンプルの材料費は折半する\n・レシピや原価情報はルーム外へ公開しない",
+          agreed: false
+        }
+      };
+      target.devRooms.unshift(newRoom);
+      target.messages.push({
+        id: "dm-" + Date.now(),
+        author: "システム",
+        body: `🧪 開発ルーム「${newRoom.title}」を作成しました！`,
+        time: "たった今",
+        isSystem: true
+      });
+      mem.stats.activeLabs = mem.enlabThreads.reduce((acc, t) => acc + (t.devRooms?.length || 0), 0);
+      return { ok: true, thread: clone(target), room: clone(newRoom) };
+    },
+    promoteRoomToGroup(sourceThreadId, roomId, newMember, groupName) {
+      const src = mem.enlabThreads.find((t) => t.id === sourceThreadId);
+      if (!src) return { ok: false, error: "元のトークルームが見つかりません" };
+      const room = (src.devRooms || []).find((r) => r.id === roomId);
+      if (!room) return { ok: false, error: "対象の開発ルームが見つかりません" };
+
+      if (src.type === "group") {
+        if (!src.members.some((m) => m.id === newMember.id)) {
+          src.members.push({ id: newMember.id, name: newMember.name, roleLabel: newMember.roleLabel || "つくり手" });
+          src.messages.push({
+            id: "gm-" + Date.now(),
+            author: "システム",
+            body: `🤝 ${newMember.name}さんがグループに参加しました！`,
+            time: "たった今",
+            isSystem: true
+          });
+        }
+        return { ok: true, thread: clone(src), room: clone(room) };
+      }
+
+      const members = [...src.members, { id: newMember.id, name: newMember.name, roleLabel: newMember.roleLabel || "つくり手" }];
+      const groupThread = {
+        id: "demo-thr-grp-" + Date.now(),
+        type: "group",
+        title: groupName || `${room.title}（${members.length}人チーム）`,
+        subtitle: members.map((m) => m.name).join("・"),
+        members,
+        messages: [
+          {
+            id: "gm-" + Date.now(),
+            author: "システム",
+            body: `🎉 開発ルーム「${room.title}」に${newMember.name}さんが加わり、グループトークがスタートしました！`,
+            time: "たった今",
+            isSystem: true
+          }
+        ],
+        parentDmId: src.type === "dm" ? src.id : "",
+        dmViewerUserIds: src.type === "dm" ? [...src.dmViewerUserIds] : [mem.profile.user_id],
+        devRooms: [clone(room)],
+        updatedAt: todayYmd()
+      };
+      src.devRooms = src.devRooms.filter((r) => r.id !== roomId);
+      src.messages.push({
+        id: "dm-" + (Date.now() + 1),
+        author: "システム",
+        body: `➡️ 開発ルーム「${room.title}」は${newMember.name}さんを加えたグループトークへ引き継がれました。`,
+        time: "たった今",
+        isSystem: true
+      });
+      mem.enlabThreads.unshift(groupThread);
+      return { ok: true, thread: clone(groupThread), room: clone(room) };
+    },
+    updateDevRoom(threadId, roomId, patch) {
+      const thread = mem.enlabThreads.find((t) => t.id === threadId);
+      if (!thread) return { ok: false, error: "トークルームが見つかりません" };
+      const cur = (thread.devRooms || []).find((r) => r.id === roomId);
+      if (!cur) return { ok: false, error: "開発ルームが見つかりません" };
+      const stepLabels = ["STEP 1：タネ", "STEP 2：企画・原価設計", "STEP 3：試作・表示確認", "STEP 4：巣立ち準備"];
+      const pctMap = [15, 35, 65, 90];
+
+      if (typeof patch?.stepIdx === "number") {
+        cur.stepIdx = Math.max(0, Math.min(3, patch.stepIdx));
+        cur.stepLabel = stepLabels[cur.stepIdx];
+        cur.progressPct = pctMap[cur.stepIdx];
+      }
+      if (typeof patch?.nextAction === "string") cur.nextAction = patch.nextAction || cur.nextAction;
+      if (patch?.addNote) {
+        cur.boardNotes.unshift({ id: "bn-" + Date.now(), tone: patch.addNote.tone || "cream", text: patch.addNote.text });
+      }
+      if (patch?.removeNoteId) {
+        cur.boardNotes = cur.boardNotes.filter((n) => n.id !== patch.removeNoteId);
+      }
+      if (patch?.cost) {
+        cur.cost = { ...cur.cost, ...patch.cost };
+      }
+      if (patch?.toggleCheckId) {
+        cur.checks = cur.checks.map((c) => (c.id === patch.toggleCheckId ? { ...c, done: !c.done } : c));
+      }
+      if (typeof patch?.agreementText === "string" && patch.agreementText !== cur.agreement.text) {
+        cur.agreement = { rev: Number(cur.agreement.rev || 1) + 1, text: patch.agreementText, agreed: false };
+      }
+      if (patch?.confirmAgreement) {
+        cur.agreement.agreed = true;
+      }
+      cur.updatedAt = todayYmd();
+      return { ok: true, thread: clone(thread), room: clone(cur) };
     }
   });
 })();

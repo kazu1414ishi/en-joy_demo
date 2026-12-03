@@ -207,7 +207,7 @@
 function createEmptyDraftStore() {
     return {
       marche_products: [],
-      enlab_rooms: [],
+      enlab_threads: [],
       notifications: [],
       poll_votes: {},
       daily_stamps: {
@@ -689,13 +689,7 @@ function buildWeeklyWaveFromActivities(activities) {
       marche: myActivities.filter((a) => a.kind === "marche").length
     };
 
-    const labProgress = (draft.enlab_rooms || []).map((r) => ({
-      id: r.id,
-      title: r.title || "進行中プロジェクト",
-      stepLabel: r.stepLabel || "タネ",
-      progressPct: Number(r.progressPct || 0),
-      nextAction: r.nextAction || "次のステップを確認"
-    }));
+    const labProgress = flattenAllDevRooms((draft.enlab_threads || []).map(normalizeChatThread));
 
     return {
       event: { poll, stamp },
@@ -915,7 +909,7 @@ function saveDraft(payload) {
       en.walksDone = 0;
       saveDraftStoreNow();
     }
-    const labEggs = (draft.enlab_rooms || []).map((r) => ({
+    const labEggs = flattenAllDevRooms((draft.enlab_threads || []).map(normalizeChatThread)).map((r) => ({
       id: r.id,
       title: r.title || "企画のたまご",
       progressPct: Number(r.progressPct || 0)
@@ -1457,6 +1451,379 @@ return {
     return { ok: true, item: newItem };
   }
   
+  // ---------------------------------------------------------
+  // 7-C. enLAB（LINE型トークルーム ＆ 複数開発ルーム ＆ グループ化・AIディア解放）
+  // ---------------------------------------------------------
+  const DEFAULT_LABEL_CHECKS = Object.freeze([
+    { id: "chk_name",      label: "名称（一般的名称）の決定", done: false },
+    { id: "chk_ingred",    label: "原材料名（重量順）＆特定原材料アレルゲン確認", done: false },
+    { id: "chk_weight",    label: "内容量・固形量の記載", done: false },
+    { id: "chk_expiry",    label: "賞味期限（保存試験目安）＆保存方法", done: false },
+    { id: "chk_maker",     label: "製造者または販売者の氏名・住所表記", done: false },
+    { id: "chk_nutrition", label: "栄養成分表示（熱量・たんぱく質・脂質・炭水化物・食塩相当量）", done: false },
+    { id: "chk_license",   label: "製造施設の営業許可・委託OEM契約の確認", done: false }
+  ]);
+
+  function normalizeDevRoom(raw) {
+    const stepLabels = ["STEP 1：タネ", "STEP 2：企画・原価設計", "STEP 3：試作・表示確認", "STEP 4：巣立ち準備"];
+    const stepIdx = Math.max(0, Math.min(3, Number(raw?.stepIdx ?? 0)));
+    const pctMap = [15, 35, 65, 90];
+    return {
+      id: raw?.id ? String(raw.id) : "dev-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+      title: SEC.sanitizePlainText(raw?.title || "新しい商品企画", 80),
+      stepIdx,
+      stepLabel: raw?.stepLabel || stepLabels[stepIdx],
+      progressPct: typeof raw?.progressPct === "number" ? raw.progressPct : pctMap[stepIdx],
+      nextAction: SEC.sanitizePlainText(raw?.nextAction || "アイディアメモを整理する", 80),
+      updatedAt: raw?.updatedAt || todayYmd(),
+      boardNotes: Array.isArray(raw?.boardNotes) ? raw.boardNotes : [],
+      cost: {
+        materialYen: Number(raw?.cost?.materialYen || 120),
+        packageYen: Number(raw?.cost?.packageYen || 45),
+        processYen: Number(raw?.cost?.processYen || 60),
+        priceYen: Number(raw?.cost?.priceYen || 580)
+      },
+      checks: Array.isArray(raw?.checks) && raw.checks.length
+        ? raw.checks
+        : DEFAULT_LABEL_CHECKS.map((c) => ({ ...c })),
+      agreement: {
+        rev: Number(raw?.agreement?.rev || 1),
+        text: SEC.sanitizePlainText(
+          raw?.agreement?.text || "・試作サンプルの材料費は折半する\n・レシピや原価情報はルーム外へ公開しない",
+          800
+        ),
+        agreed: Boolean(raw?.agreement?.agreed)
+      }
+    };
+  }
+
+  function normalizeChatThread(raw) {
+    const type = ["dm", "group", "solo"].includes(raw?.type) ? raw.type : "dm";
+    return {
+      id: raw?.id ? String(raw.id) : "thr-" + Date.now(),
+      type,
+      title: SEC.sanitizePlainText(raw?.title || "トークルーム", 60),
+      subtitle: SEC.sanitizePlainText(raw?.subtitle || "", 60),
+      partnerId: raw?.partnerId ? String(raw.partnerId) : "",
+      members: Array.isArray(raw?.members) ? raw.members : [],
+      messages: Array.isArray(raw?.messages) ? raw.messages : [],
+      parentDmId: raw?.parentDmId ? String(raw.parentDmId) : "",
+      dmViewerUserIds: Array.isArray(raw?.dmViewerUserIds) ? raw.dmViewerUserIds : ["me"],
+      devRooms: Array.isArray(raw?.devRooms) ? raw.devRooms.map(normalizeDevRoom) : [],
+      updatedAt: raw?.updatedAt || todayYmd()
+    };
+  }
+
+  function flattenAllDevRooms(threads) {
+    const out = [];
+    (threads || []).forEach((th) => {
+      (th.devRooms || []).forEach((rm) => {
+        out.push({
+          ...rm,
+          threadId: th.id,
+          threadTitle: th.title,
+          threadType: th.type
+        });
+      });
+    });
+    return out;
+  }
+
+  async function getEnlabData() {
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.getEnlabData) {
+      return window.ENJOY_DEMO_DB.getEnlabData();
+    }
+    const draft = loadDraftStore();
+    if (!Array.isArray(draft.enlab_threads)) draft.enlab_threads = [];
+    const threads = draft.enlab_threads.map(normalizeChatThread);
+    const cloud = await fetchCloudTweetsAndMakers();
+    return {
+      currentUserId: _sessionUser?.id || "me",
+      threads,
+      allRooms: flattenAllDevRooms(threads),
+      makers: cloud.makers,
+      likedMakerIds: Array.isArray(draft.liked_maker_ids) ? draft.liked_maker_ids : []
+    };
+  }
+
+  function startDirectThread(maker) {
+    if (!maker || !maker.id) return { ok: false, error: "相手が見つかりません" };
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.startDirectThread) {
+      return window.ENJOY_DEMO_DB.startDirectThread(maker);
+    }
+    const draft = loadDraftStore();
+    if (!Array.isArray(draft.enlab_threads)) draft.enlab_threads = [];
+    const existing = draft.enlab_threads.find((t) => t.type === "dm" && t.partnerId === maker.id);
+    if (existing) {
+      return { ok: true, thread: normalizeChatThread(existing), isNew: false };
+    }
+
+    const myId = _sessionUser?.id || "me";
+    const created = normalizeChatThread({
+      id: "thr-dm-" + Date.now(),
+      type: "dm",
+      title: maker.name,
+      subtitle: `${maker.area || ""} ・ ${maker.roleLabel || ""}`.trim(),
+      partnerId: maker.id,
+      members: [
+        { id: myId, name: _currentProfile?.display_name || "あなた", roleLabel: "自分" },
+        { id: maker.id, name: maker.name, roleLabel: maker.roleLabel || "つくり手" }
+      ],
+      messages: [
+        {
+          id: "msg-" + Date.now(),
+          author: "システム",
+          body: `${maker.name}さんと繋がりました！まずは気軽に挨拶や雑談から始めてみましょう。`,
+          time: "たった今",
+          isSystem: true
+        }
+      ],
+      parentDmId: "",
+      dmViewerUserIds: [myId, maker.id],
+      devRooms: [],
+      updatedAt: todayYmd()
+    });
+
+    draft.enlab_threads.unshift(created);
+    saveDraftStoreNow();
+    return { ok: true, thread: created, isNew: true };
+  }
+
+  function sendThreadMessage(threadId, text) {
+    const clean = SEC.sanitizePlainText(text || "", 500);
+    if (!clean) return { ok: false, error: "メッセージを入力してください" };
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.sendThreadMessage) {
+      return window.ENJOY_DEMO_DB.sendThreadMessage(threadId, clean);
+    }
+    const draft = loadDraftStore();
+    const idx = (draft.enlab_threads || []).findIndex((t) => t.id === threadId);
+    if (idx < 0) return { ok: false, error: "トークルームが見つかりません" };
+
+    const cur = normalizeChatThread(draft.enlab_threads[idx]);
+    cur.messages.push({
+      id: "msg-" + Date.now(),
+      author: _currentProfile?.display_name || "あなた",
+      body: clean,
+      time: "たった今",
+      isMine: true
+    });
+    cur.updatedAt = todayYmd();
+    draft.enlab_threads[idx] = cur;
+    saveDraftStoreNow();
+    return { ok: true, thread: cur };
+  }
+
+  function createDevRoomInThread(threadId, payload) {
+    const cleanTitle = SEC.sanitizePlainText(payload?.title || "", 80);
+    if (!cleanTitle) return { ok: false, error: "企画タイトルを入力してください" };
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.createDevRoomInThread) {
+      return window.ENJOY_DEMO_DB.createDevRoomInThread(threadId, payload);
+    }
+
+    const draft = loadDraftStore();
+    if (!Array.isArray(draft.enlab_threads)) draft.enlab_threads = [];
+    let targetIdx = draft.enlab_threads.findIndex((t) => t.id === threadId);
+
+    if (targetIdx < 0) {
+      const myId = _sessionUser?.id || "me";
+      const solo = normalizeChatThread({
+        id: "thr-solo-me",
+        type: "solo",
+        title: "マイ開発メモ（1人準備室）",
+        subtitle: "パートナー招待前の下書き・アイデア整理",
+        members: [{ id: myId, name: _currentProfile?.display_name || "あなた", roleLabel: "自分" }],
+        messages: [],
+        dmViewerUserIds: [myId],
+        devRooms: []
+      });
+      draft.enlab_threads.unshift(solo);
+      targetIdx = 0;
+    }
+
+    const cur = normalizeChatThread(draft.enlab_threads[targetIdx]);
+    const newRoom = normalizeDevRoom({
+      id: "dev-" + Date.now(),
+      title: cleanTitle,
+      stepIdx: 0,
+      nextAction: payload?.nextAction || "材料・試作メモを書き出す",
+      boardNotes: payload?.firstMemo
+        ? [{ id: "bn-" + Date.now(), tone: "orange", text: SEC.sanitizePlainText(payload.firstMemo, 140) }]
+        : []
+    });
+
+    cur.devRooms.unshift(newRoom);
+    cur.messages.push({
+      id: "msg-" + Date.now(),
+      author: "システム",
+      body: `🧪 開発ルーム「${cleanTitle}」を作成しました！`,
+      time: "たった今",
+      isSystem: true
+    });
+    cur.updatedAt = todayYmd();
+    draft.enlab_threads[targetIdx] = cur;
+
+    draft.my_activities.unshift({
+      id: "act-" + Date.now(),
+      kind: "enlab",
+      kindLabel: "enLAB",
+      title: cleanTitle,
+      body: `${cur.title} の中に新しい開発ルームを作成しました`,
+      time: "たった今",
+      likes: 0,
+      comments: 0,
+      targetTab: "enlab"
+    });
+    saveDraftStoreNow();
+    return { ok: true, thread: cur, room: newRoom };
+  }
+
+  function promoteRoomToGroup(sourceThreadId, roomId, newMember, groupName) {
+    if (!newMember || !newMember.id) return { ok: false, error: "追加するメンバーを選んでください" };
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.promoteRoomToGroup) {
+      return window.ENJOY_DEMO_DB.promoteRoomToGroup(sourceThreadId, roomId, newMember, groupName);
+    }
+
+    const draft = loadDraftStore();
+    const srcIdx = (draft.enlab_threads || []).findIndex((t) => t.id === sourceThreadId);
+    if (srcIdx < 0) return { ok: false, error: "元のトークルームが見つかりません" };
+
+    const src = normalizeChatThread(draft.enlab_threads[srcIdx]);
+    const room = src.devRooms.find((r) => r.id === roomId);
+    if (!room) return { ok: false, error: "対象の開発ルームが見つかりません" };
+
+    if (src.type === "group") {
+      if (!src.members.some((m) => m.id === newMember.id)) {
+        src.members.push({ id: newMember.id, name: newMember.name, roleLabel: newMember.roleLabel || "つくり手" });
+        src.messages.push({
+          id: "msg-" + Date.now(),
+          author: "システム",
+          body: `🤝 ${newMember.name}さんがグループに参加しました！`,
+          time: "たった今",
+          isSystem: true
+        });
+      }
+      draft.enlab_threads[srcIdx] = src;
+      saveDraftStoreNow();
+      return { ok: true, thread: src, room };
+    }
+
+    const myId = _sessionUser?.id || "me";
+    const baseMembers = src.members.length
+      ? [...src.members]
+      : [{ id: myId, name: _currentProfile?.display_name || "あなた", roleLabel: "自分" }];
+    if (!baseMembers.some((m) => m.id === newMember.id)) {
+      baseMembers.push({ id: newMember.id, name: newMember.name, roleLabel: newMember.roleLabel || "つくり手" });
+    }
+
+    const cleanGroupTitle =
+      SEC.sanitizePlainText(groupName || "", 60) || `${room.title}（${baseMembers.length}人チーム）`;
+
+    const groupThread = normalizeChatThread({
+      id: "thr-grp-" + Date.now(),
+      type: "group",
+      title: cleanGroupTitle,
+      subtitle: baseMembers.map((m) => m.name).join("・"),
+      members: baseMembers,
+      messages: [
+        {
+          id: "msg-" + Date.now(),
+          author: "システム",
+          body: `🎉 開発ルーム「${room.title}」に${newMember.name}さんが加わり、グループトークがスタートしました！（※以前の1対1トーク履歴は当事者のみ閲覧できます）`,
+          time: "たった今",
+          isSystem: true
+        }
+      ],
+      parentDmId: src.type === "dm" ? src.id : "",
+      dmViewerUserIds: src.type === "dm" ? [...src.dmViewerUserIds] : [myId],
+      devRooms: [normalizeDevRoom(room)],
+      updatedAt: todayYmd()
+    });
+
+    src.devRooms = src.devRooms.filter((r) => r.id !== roomId);
+    src.messages.push({
+      id: "msg-" + (Date.now() + 1),
+      author: "システム",
+      body: `➡️ 開発ルーム「${room.title}」は${newMember.name}さんを加えたグループトークへ引き継がれました。`,
+      time: "たった今",
+      isSystem: true
+    });
+
+    draft.enlab_threads[srcIdx] = src;
+    draft.enlab_threads.unshift(groupThread);
+    saveDraftStoreNow();
+    return { ok: true, thread: groupThread, room };
+  }
+
+  function updateDevRoom(threadId, roomId, patch) {
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.updateDevRoom) {
+      return window.ENJOY_DEMO_DB.updateDevRoom(threadId, roomId, patch);
+    }
+    const draft = loadDraftStore();
+    const tIdx = (draft.enlab_threads || []).findIndex((t) => t.id === threadId);
+    if (tIdx < 0) return { ok: false, error: "トークルームが見つかりません" };
+
+    const thread = normalizeChatThread(draft.enlab_threads[tIdx]);
+    const rIdx = thread.devRooms.findIndex((r) => r.id === roomId);
+    if (rIdx < 0) return { ok: false, error: "開発ルームが見つかりません" };
+
+    const cur = normalizeDevRoom(thread.devRooms[rIdx]);
+    const stepLabels = ["STEP 1：タネ", "STEP 2：企画・原価設計", "STEP 3：試作・表示確認", "STEP 4：巣立ち準備"];
+    const pctMap = [15, 35, 65, 90];
+
+    if (typeof patch?.stepIdx === "number") {
+      cur.stepIdx = Math.max(0, Math.min(3, patch.stepIdx));
+      cur.stepLabel = stepLabels[cur.stepIdx];
+      cur.progressPct = pctMap[cur.stepIdx];
+    }
+    if (typeof patch?.nextAction === "string") {
+      cur.nextAction = SEC.sanitizePlainText(patch.nextAction, 80) || cur.nextAction;
+    }
+    if (patch?.addNote) {
+      const noteText = SEC.sanitizePlainText(patch.addNote.text || "", 140);
+      if (noteText) {
+        cur.boardNotes.unshift({
+          id: "bn-" + Date.now(),
+          tone: ["orange", "green", "cream"].includes(patch.addNote.tone) ? patch.addNote.tone : "cream",
+          text: noteText
+        });
+      }
+    }
+    if (patch?.removeNoteId) {
+      cur.boardNotes = cur.boardNotes.filter((n) => n.id !== patch.removeNoteId);
+    }
+    if (patch?.cost) {
+      cur.cost = {
+        materialYen: Math.max(0, Number(patch.cost.materialYen || 0)),
+        packageYen: Math.max(0, Number(patch.cost.packageYen || 0)),
+        processYen: Math.max(0, Number(patch.cost.processYen || 0)),
+        priceYen: Math.max(0, Number(patch.cost.priceYen || 0))
+      };
+    }
+    if (patch?.toggleCheckId) {
+      cur.checks = cur.checks.map((c) => (c.id === patch.toggleCheckId ? { ...c, done: !c.done } : c));
+    }
+    if (typeof patch?.agreementText === "string") {
+      const cleanAgree = SEC.sanitizePlainText(patch.agreementText, 800);
+      if (cleanAgree && cleanAgree !== cur.agreement.text) {
+        cur.agreement = {
+          rev: Number(cur.agreement.rev || 1) + 1,
+          text: cleanAgree,
+          agreed: false
+        };
+      }
+    }
+    if (patch?.confirmAgreement) {
+      cur.agreement.agreed = true;
+    }
+
+    cur.updatedAt = todayYmd();
+    thread.devRooms[rIdx] = cur;
+    thread.updatedAt = todayYmd();
+    draft.enlab_threads[tIdx] = thread;
+    saveDraftStoreNow();
+    return { ok: true, thread, room: cur };
+  }
+
   async function fetchLatestOfficialSeasonPhoto() {
     const sb = getSupabase();
     if (!sb || !navigator.onLine) return null;
@@ -1711,6 +2078,12 @@ return {
     toggleTweetReaction,
     addTweetComment,
     toggleMakerLike,
+    getEnlabData,
+    startDirectThread,
+    sendThreadMessage,
+    createDevRoomInThread,
+    promoteRoomToGroup,
+    updateDevRoom,
     getPreferences,
     setFontSize,
     setEnchanMode,

@@ -1453,7 +1453,7 @@ return {
   }
   
   // ---------------------------------------------------------
-  // 7-C. enLAB（3階層：親タイムラインIndex / LINE風トーク / 本格5タブ開発ルーム＋PID行動ログ）
+  // 7-C. enLAB（3階層：トーク・開発ルーム・ともだち / LINE風トーク / 攻略マップ＆アトリエ工房＋公開合意ガード）
   // ---------------------------------------------------------
   const DEFAULT_LABEL_CHECKS = Object.freeze([
     { id: "chk_name",      label: "名称（一般的名称）の決定", done: false },
@@ -1473,19 +1473,158 @@ return {
     { key: "launch", short: "巣立ち",   label: "STEP 5：巣立ち準備",     pct: 100 }
   ]);
 
+  const TEAM_ONLY_FORBIDDEN_KEYS = Object.freeze([
+    "cost", "materialyen", "packageyen", "processyen", "priceyen", "costyen",
+    "recipe", "agreement", "agreementtext", "messages", "body", "secret",
+    "secret_pride", "phone", "legal_name", "address", "whylist"
+  ]);
+
+  function sanitizeSignalPayload(rawPayload) {
+    if (!rawPayload || typeof rawPayload !== "object" || Array.isArray(rawPayload)) return {};
+    const out = {};
+    Object.keys(rawPayload).slice(0, 12).forEach((k) => {
+      const lk = String(k).toLowerCase();
+      if (TEAM_ONLY_FORBIDDEN_KEYS.some((bad) => lk.includes(bad))) return;
+      const v = rawPayload[k];
+      if (typeof v === "number" || typeof v === "boolean") out[k] = v;
+      else if (typeof v === "string") out[k] = SEC.sanitizePlainText(v, 48);
+    });
+    return out;
+  }
+
+  function shiftYmd(baseYmd, deltaDays) {
+    const m = String(baseYmd || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return todayYmd();
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    d.setDate(d.getDate() + deltaDays);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function normalizeImageBoard(rawBoard, fallbackTitle) {
+    const b = rawBoard && typeof rawBoard === "object" ? rawBoard : {};
+    const album = Array.isArray(b.album)
+      ? b.album.slice(0, 12).map((a, idx) => ({
+          id: a?.id ? String(a.id) : `alb-${idx}-${Date.now()}`,
+          stage: SEC.sanitizePlainText(a?.stage || "試作", 20),
+          caption: SEC.sanitizePlainText(a?.caption || "", 80),
+          url: typeof a?.url === "string" ? a.url : "",
+          visible: a?.visible !== false,
+          date: SEC.sanitizePlainText(a?.date || todayYmd(), 16)
+        }))
+      : [];
+    const cards = Array.isArray(b.cards)
+      ? b.cards.slice(0, 12).map((c, idx) => ({
+          id: c?.id ? String(c.id) : `ibc-${idx}-${Date.now()}`,
+          kind: SEC.sanitizePlainText(c?.kind || "こだわり", 20),
+          title: SEC.sanitizePlainText(c?.title || "", 60),
+          body: SEC.sanitizePlainText(c?.body || "", 240),
+          visible: c?.visible !== false
+        }))
+      : [];
+    return {
+      catchcopy: SEC.sanitizePlainText(b.catchcopy || "", 90),
+      intro: SEC.sanitizePlainText(b.intro || "", 300),
+      displayTitle: SEC.sanitizePlainText(b.displayTitle || fallbackTitle || "", 80),
+      album,
+      cards
+    };
+  }
+
+  function normalizeMenuBoard(rawMenu) {
+    const m = rawMenu && typeof rawMenu === "object" ? rawMenu : {};
+    const style = ["kraft", "chalk", "washi"].includes(m.style) ? m.style : "kraft";
+    const items = Array.isArray(m.items)
+      ? m.items.slice(0, 20).map((it, idx) => ({
+          id: it?.id ? String(it.id) : `mb-${idx}-${Date.now()}`,
+          name: SEC.sanitizePlainText(it?.name || "", 60),
+          spec: SEC.sanitizePlainText(it?.spec || "", 40),
+          priceYen: Math.max(0, Number(it?.priceYen ?? 0)),
+          tag: SEC.sanitizePlainText(it?.tag || "", 24),
+          note: SEC.sanitizePlainText(it?.note || "", 120),
+          visible: it?.visible !== false
+        }))
+      : [];
+    return {
+      style,
+      headerNote: SEC.sanitizePlainText(m.headerNote || "", 120),
+      items
+    };
+  }
+
+  function normalizePublicShare(rawShare) {
+    const ps = rawShare && typeof rawShare === "object" ? rawShare : {};
+    const thoughtLogs = Array.isArray(ps.thoughtLogs)
+      ? ps.thoughtLogs.slice(0, 24).map((lg, idx) => ({
+          id: lg?.id ? String(lg.id) : `tl-${idx}-${Date.now()}`,
+          area: SEC.sanitizePlainText(lg?.area || "開発記録", 24),
+          title: SEC.sanitizePlainText(lg?.title || "", 70),
+          body: SEC.sanitizePlainText(lg?.body || "", 220),
+          visible: Boolean(lg?.visible),
+          date: SEC.sanitizePlainText(lg?.date || todayYmd(), 16)
+        }))
+      : [];
+    return {
+      showRoadmap: Boolean(ps.showRoadmap),
+      showMedals: Boolean(ps.showMedals),
+      showThoughtLogs: Boolean(ps.showThoughtLogs),
+      thoughtLogs
+    };
+  }
+
+  function normalizePublishRequests(rawReqs) {
+    if (!Array.isArray(rawReqs)) return [];
+    return rawReqs.slice(0, 20).map((r, idx) => ({
+      id: r?.id ? String(r.id) : `preq-${idx}-${Date.now()}`,
+      targetType: SEC.sanitizePlainText(r?.targetType || "", 30),
+      targetLabel: SEC.sanitizePlainText(r?.targetLabel || "", 80),
+      targetId: SEC.sanitizePlainText(r?.targetId || "", 60),
+      proposedBy: SEC.sanitizePlainText(r?.proposedBy || "メンバー", 40),
+      approvedIds: Array.isArray(r?.approvedIds) ? r.approvedIds.map(String) : [],
+      needCount: Math.max(1, Number(r?.needCount || 1)),
+      vetoedBy: SEC.sanitizePlainText(r?.vetoedBy || "", 40),
+      status: ["pending", "approved", "vetoed"].includes(r?.status) ? r.status : "pending",
+      createdAt: SEC.sanitizePlainText(r?.createdAt || todayYmd(), 24)
+    }));
+  }
+
+  function normalizeOptIn(rawOpt) {
+    const o = rawOpt && typeof rawOpt === "object" ? rawOpt : {};
+    return {
+      processShare: Boolean(o.processShare),
+      processConsents: Array.isArray(o.processConsents) ? o.processConsents.map(String) : [],
+      step5Agreed: Boolean(o.step5Agreed),
+      step5Scopes: Array.isArray(o.step5Scopes)
+        ? o.step5Scopes.filter((s) => ["cost_range", "proto_improve", "recipe_knowhow"].includes(s))
+        : [],
+      step5NoThirdPartySecret: Boolean(o.step5NoThirdPartySecret),
+      step5MemberAgreedIds: Array.isArray(o.step5MemberAgreedIds) ? o.step5MemberAgreedIds.map(String) : []
+    };
+  }
+
   function normalizeDevRoom(raw) {
     const stepIdx = Math.max(0, Math.min(4, Number(raw?.stepIdx ?? 0)));
     const st = ENLAB_STEPS[stepIdx] || ENLAB_STEPS[0];
+    const cleanTitle = SEC.sanitizePlainText(raw?.title || "新しい商品企画", 80);
     return {
       id: raw?.id ? String(raw.id) : "dev-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
-      title: SEC.sanitizePlainText(raw?.title || "新しい商品企画", 80),
-      publicPreview: raw?.publicPreview !== false,
+      title: cleanTitle,
+      genre: SEC.sanitizePlainText(raw?.genre || "加工食品", 30),
+      targetDate: SEC.sanitizePlainText(raw?.targetDate || "", 16),
+      parentRoomId: raw?.parentRoomId ? String(raw.parentRoomId) : "",
+      publicPreview: Boolean(raw?.publicPreview),
       stepIdx,
       stepShort: st.short,
       stepLabel: raw?.stepLabel || st.label,
       progressPct: typeof raw?.progressPct === "number" ? raw.progressPct : st.pct,
       nextAction: SEC.sanitizePlainText(raw?.nextAction || "アイディアメモを整理する", 80),
       updatedAt: raw?.updatedAt || todayYmd(),
+      optIn: normalizeOptIn(raw?.optIn),
+      imageBoard: normalizeImageBoard(raw?.imageBoard, cleanTitle),
+      menuBoard: normalizeMenuBoard(raw?.menuBoard),
+      publicShare: normalizePublicShare(raw?.publicShare),
+      publishRequests: normalizePublishRequests(raw?.publishRequests),
+      biteQuests: Array.isArray(raw?.biteQuests) ? raw.biteQuests : [],
+      voiceCounts: Array.isArray(raw?.voiceCounts) ? raw.voiceCounts : [],
       calendarEvents: Array.isArray(raw?.calendarEvents) ? raw.calendarEvents : [],
       messages: Array.isArray(raw?.messages) ? raw.messages : [],
       polls: Array.isArray(raw?.polls) ? raw.polls : [],
@@ -1527,13 +1666,21 @@ return {
 
   function normalizeChatThread(raw) {
     const type = ["dm", "group", "solo"].includes(raw?.type) ? raw.type : "dm";
+    const members = Array.isArray(raw?.members)
+      ? raw.members.map((m) => ({
+          id: String(m?.id || ""),
+          name: SEC.sanitizePlainText(m?.name || "メンバー", 40),
+          roleLabel: SEC.sanitizePlainText(m?.roleLabel || "メンバー", 30),
+          isWatcher: Boolean(m?.isWatcher)
+        }))
+      : [];
     return {
       id: raw?.id ? String(raw.id) : "thr-" + Date.now(),
       type,
       title: SEC.sanitizePlainText(raw?.title || "トークルーム", 60),
       subtitle: SEC.sanitizePlainText(raw?.subtitle || "", 60),
       partnerId: raw?.partnerId ? String(raw.partnerId) : "",
-      members: Array.isArray(raw?.members) ? raw.members : [],
+      members,
       messages: Array.isArray(raw?.messages) ? raw.messages : [],
       parentDmId: raw?.parentDmId ? String(raw.parentDmId) : "",
       dmViewerUserIds: Array.isArray(raw?.dmViewerUserIds) ? raw.dmViewerUserIds : ["me"],
@@ -1558,7 +1705,31 @@ return {
     return out;
   }
 
-  // PID収束型・専属AIのための行動ログの器（Phase 1：TEAM_ONLY機密は含めず行動傾向のみ記録）
+  function buildFriendsList(makers, threads, likedMakerIds) {
+    const likedSet = new Set(Array.isArray(likedMakerIds) ? likedMakerIds : []);
+    const dmPartnerMap = new Map();
+    (threads || []).forEach((th) => {
+      if (th.type === "dm" && th.partnerId) dmPartnerMap.set(th.partnerId, th);
+    });
+    const out = [];
+    const seen = new Set();
+    (makers || []).forEach((m) => {
+      const dm = dmPartnerMap.get(m.id);
+      const isLiked = likedSet.has(m.id);
+      if (!dm && !isLiked) return;
+      if (seen.has(m.id)) return;
+      seen.add(m.id);
+      out.push({
+        ...m,
+        hasTalk: Boolean(dm),
+        threadId: dm ? dm.id : "",
+        isLiked,
+        relationLabel: dm && isLiked ? "トーク中・応援済" : dm ? "トーク中" : "応援済み"
+      });
+    });
+    return out;
+  }
+
   function recordUserSignal(eventType, meta = {}) {
     const cleanType = SEC.sanitizePlainText(eventType || "", 40);
     if (!cleanType) return { ok: false };
@@ -1566,7 +1737,9 @@ return {
       id: "sig-" + Date.now(),
       type: cleanType,
       tab: SEC.sanitizePlainText(meta?.tab || "", 20),
+      targetId: SEC.sanitizePlainText(meta?.targetId || "", 48),
       tag: SEC.sanitizePlainText(meta?.tag || "", 40),
+      payload: sanitizeSignalPayload(meta?.payload),
       at: new Date().toISOString()
     };
     if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.recordUserSignal) {
@@ -1590,20 +1763,23 @@ return {
     if (!Array.isArray(draft.enlab_threads)) draft.enlab_threads = [];
     const threads = draft.enlab_threads.map(normalizeChatThread);
     const cloud = await fetchCloudTweetsAndMakers();
+    const likedMakerIds = Array.isArray(draft.liked_maker_ids) ? draft.liked_maker_ids : [];
     return {
       currentUserId: _sessionUser?.id || "me",
+      myArea: _currentProfile?.public_area || "",
       diagType: _currentProfile?.diag_type || "",
       signalCount: Array.isArray(draft.ai_behavior_signals) ? draft.ai_behavior_signals.length : 0,
       threads,
       allRooms: flattenAllDevRooms(threads),
+      friends: buildFriendsList(cloud.makers, threads, likedMakerIds),
       makers: cloud.makers,
-      likedMakerIds: Array.isArray(draft.liked_maker_ids) ? draft.liked_maker_ids : []
+      likedMakerIds
     };
   }
 
   function startDirectThread(maker) {
     if (!maker || !maker.id) return { ok: false, error: "相手が見つかりません" };
-    recordUserSignal("enlab_start_dm", { tab: "enlab", tag: maker.role || "" });
+    recordUserSignal("enlab_start_dm", { tab: "enlab", targetId: maker.id, tag: maker.role || "" });
     if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.startDirectThread) {
       return window.ENJOY_DEMO_DB.startDirectThread(maker);
     }
@@ -1622,8 +1798,8 @@ return {
       subtitle: `${maker.area || ""} ・ ${maker.roleLabel || ""}`.trim(),
       partnerId: maker.id,
       members: [
-        { id: myId, name: _currentProfile?.display_name || "あなた", roleLabel: "自分" },
-        { id: maker.id, name: maker.name, roleLabel: maker.roleLabel || "つくり手" }
+        { id: myId, name: _currentProfile?.display_name || "あなた", roleLabel: "自分", isWatcher: false },
+        { id: maker.id, name: maker.name, roleLabel: maker.roleLabel || "つくり手", isWatcher: false }
       ],
       messages: [
         {
@@ -1669,10 +1845,34 @@ return {
     return { ok: true, thread: cur };
   }
 
+  function toggleThreadMemberWatcher(threadId, memberId) {
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.toggleThreadMemberWatcher) {
+      return window.ENJOY_DEMO_DB.toggleThreadMemberWatcher(threadId, memberId);
+    }
+    const draft = loadDraftStore();
+    const idx = (draft.enlab_threads || []).findIndex((t) => t.id === threadId);
+    if (idx < 0) return { ok: false, error: "トークルームが見つかりません" };
+    const thread = normalizeChatThread(draft.enlab_threads[idx]);
+    const target = thread.members.find((m) => m.id === memberId);
+    if (!target) return { ok: false, error: "メンバーが見つかりません" };
+    const activeCount = thread.members.filter((m) => !m.isWatcher).length;
+    if (!target.isWatcher && activeCount <= 1) {
+      return { ok: false, error: "開発メンバーは最低1人必要です" };
+    }
+    target.isWatcher = !target.isWatcher;
+    draft.enlab_threads[idx] = thread;
+    saveDraftStoreNow();
+    return { ok: true, thread, isWatcher: target.isWatcher };
+  }
+
   function createDevRoomInThread(threadId, payload) {
     const cleanTitle = SEC.sanitizePlainText(payload?.title || "", 80);
     if (!cleanTitle) return { ok: false, error: "企画タイトルを入力してください" };
-    recordUserSignal("enlab_create_room", { tab: "enlab", tag: threadId ? "team" : "solo" });
+    recordUserSignal("enlab_create_room", {
+      tab: "enlab",
+      tag: threadId ? "team" : "solo",
+      payload: { genre: payload?.genre || "加工食品", processShare: Boolean(payload?.processShare) }
+    });
     if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.createDevRoomInThread) {
       return window.ENJOY_DEMO_DB.createDevRoomInThread(threadId, payload);
     }
@@ -1692,7 +1892,7 @@ return {
           type: "solo",
           title: "1人開発ルーム",
           subtitle: "まずは1人で企画・試作準備",
-          members: [{ id: myId, name: _currentProfile?.display_name || "あなた", roleLabel: "自分" }],
+          members: [{ id: myId, name: _currentProfile?.display_name || "あなた", roleLabel: "自分", isWatcher: false }],
           messages: [],
           dmViewerUserIds: [myId],
           devRooms: []
@@ -1703,12 +1903,44 @@ return {
     }
 
     const cur = normalizeChatThread(draft.enlab_threads[targetIdx]);
+    const myId = _sessionUser?.id || "me";
     const myName = _currentProfile?.display_name || "あなた";
+    const targetDate = SEC.sanitizePlainText(payload?.targetDate || "", 16);
+    const processShare = Boolean(payload?.processShare);
+    const initEvents = targetDate
+      ? [{ id: "ev-goal-" + Date.now(), date: targetDate, title: "🎯 販売目標日（マルシェ出品）" }]
+      : [];
+
     const newRoom = normalizeDevRoom({
       id: "dev-" + Date.now(),
       title: cleanTitle,
+      genre: payload?.genre || "加工食品",
+      targetDate,
+      parentRoomId: payload?.parentRoomId || "",
+      publicPreview: false,
       stepIdx: 0,
       nextAction: payload?.nextAction || "材料・ターゲット・想定価格をメモする",
+      optIn: {
+        processShare,
+        processConsents: processShare ? [myId] : [],
+        step5Agreed: false,
+        step5Scopes: [],
+        step5NoThirdPartySecret: false,
+        step5MemberAgreedIds: []
+      },
+      calendarEvents: initEvents,
+      imageBoard: {
+        displayTitle: cleanTitle,
+        catchcopy: "",
+        intro: payload?.firstMemo ? SEC.sanitizePlainText(payload.firstMemo, 200) : "",
+        album: [],
+        cards: payload?.firstMemo
+          ? [{ id: "ibc-" + Date.now(), kind: "開発のきっかけ", title: "スタートメモ", body: SEC.sanitizePlainText(payload.firstMemo, 180), visible: true }]
+          : []
+      },
+      menuBoard: { style: "kraft", headerNote: "", items: [] },
+      publicShare: { showRoadmap: false, showMedals: false, showThoughtLogs: false, thoughtLogs: [] },
+      publishRequests: [],
       messages: [
         {
           id: "rm-msg-" + Date.now(),
@@ -1751,9 +1983,90 @@ return {
     return { ok: true, thread: cur, room: newRoom };
   }
 
+  function cloneRoomAsNextGen(threadId, roomId, newTitle) {
+    const cleanTitle = SEC.sanitizePlainText(newTitle || "", 80);
+    if (!cleanTitle) return { ok: false, error: "2代目の商品タイトルを入力してください" };
+    recordUserSignal("enlab_clone_nextgen", { tab: "enlab", targetId: roomId });
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.cloneRoomAsNextGen) {
+      return window.ENJOY_DEMO_DB.cloneRoomAsNextGen(threadId, roomId, cleanTitle);
+    }
+
+    const draft = loadDraftStore();
+    const tIdx = (draft.enlab_threads || []).findIndex((t) => t.id === threadId);
+    if (tIdx < 0) return { ok: false, error: "トークルームが見つかりません" };
+    const thread = normalizeChatThread(draft.enlab_threads[tIdx]);
+    const srcRoom = thread.devRooms.find((r) => r.id === roomId);
+    if (!srcRoom) return { ok: false, error: "引き継ぎ元の開発ルームが見つかりません" };
+
+    const cloned = normalizeDevRoom({
+      id: "dev-" + Date.now(),
+      title: cleanTitle,
+      genre: srcRoom.genre,
+      parentRoomId: srcRoom.id,
+      publicPreview: false,
+      stepIdx: 1,
+      nextAction: "季節アレンジの配合・原価差分を確認する",
+      optIn: {
+        ...srcRoom.optIn,
+        step5Agreed: false,
+        step5MemberAgreedIds: []
+      },
+      marketPos: { ...srcRoom.marketPos },
+      cost: { ...srcRoom.cost },
+      checks: (srcRoom.checks || []).map((c) => ({ ...c, done: c.id === "chk_license" || c.id === "chk_maker" ? c.done : false })),
+      imageBoard: {
+        displayTitle: cleanTitle,
+        catchcopy: srcRoom.imageBoard?.catchcopy || "",
+        intro: `${srcRoom.title} のノウハウを引き継いだ2代目・季節アレンジ企画です。`,
+        album: [],
+        cards: [
+          { id: "ibc-" + Date.now(), kind: "引き継ぎ", title: "初代からの進化ポイント", body: `${srcRoom.title}の原価・法規ベースを引き継いで改良中`, visible: true }
+        ]
+      },
+      menuBoard: normalizeMenuBoard(srcRoom.menuBoard),
+      publicShare: { showRoadmap: false, showMedals: false, showThoughtLogs: false, thoughtLogs: [] },
+      publishRequests: [],
+      messages: [
+        {
+          id: "rm-" + Date.now(),
+          author: _currentProfile?.display_name || "あなた",
+          body: `🔄 「${srcRoom.title}」から2代目企画「${cleanTitle}」を引き継ぎ作成しました！`,
+          time: "たった今",
+          isMine: true
+        }
+      ]
+    });
+    thread.devRooms.unshift(cloned);
+    thread.updatedAt = todayYmd();
+    draft.enlab_threads[tIdx] = thread;
+    saveDraftStoreNow();
+    return { ok: true, thread, room: cloned };
+  }
+
+  async function addDevRoomAlbumPhoto(threadId, roomId, file, stage, caption) {
+    if (!file) return { ok: false, error: "写真ファイルを選択してください" };
+    const cleanStage = SEC.sanitizePlainText(stage || "試作", 20);
+    const cleanCaption = SEC.sanitizePlainText(caption || "", 80);
+    const { blob } = await SEC.convertImageToSafeWebP(file);
+    const dataUrl = await blobToDataUrl(blob);
+
+    let finalUrl = dataUrl;
+    if (!ENV.isDemoMode() && _sessionUser) {
+      const path = `${_sessionUser.id}/enlab/${roomId}_${Date.now()}.webp`;
+      const up = await uploadSafeWebP(file, path);
+      if (up.ok && up.url) finalUrl = up.url;
+    }
+
+    return updateDevRoom(threadId, roomId, {
+      imageBoard: {
+        addAlbum: { stage: cleanStage, caption: cleanCaption, url: finalUrl }
+      }
+    });
+  }
+
   function promoteRoomToGroup(sourceThreadId, roomId, newMember, groupName) {
     if (!newMember || !newMember.id) return { ok: false, error: "追加するメンバーを選んでください" };
-    recordUserSignal("enlab_promote_group", { tab: "enlab", tag: newMember.role || "" });
+    recordUserSignal("enlab_promote_group", { tab: "enlab", targetId: roomId, tag: newMember.role || "" });
     if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.promoteRoomToGroup) {
       return window.ENJOY_DEMO_DB.promoteRoomToGroup(sourceThreadId, roomId, newMember, groupName);
     }
@@ -1766,13 +2079,20 @@ return {
     const room = src.devRooms.find((r) => r.id === roomId);
     if (!room) return { ok: false, error: "対象の開発ルームが見つかりません" };
 
+    room.optIn = {
+      ...normalizeOptIn(room.optIn),
+      processShare: false,
+      step5Agreed: false
+    };
+
     if (src.type === "group") {
       if (!src.members.some((m) => m.id === newMember.id)) {
-        src.members.push({ id: newMember.id, name: newMember.name, roleLabel: newMember.roleLabel || "つくり手" });
+        src.members.push({ id: newMember.id, name: newMember.name, roleLabel: newMember.roleLabel || "つくり手", isWatcher: false });
+        room.agreement.totalMembers = src.members.length;
         src.messages.push({
           id: "msg-" + Date.now(),
           author: "システム",
-          body: `🤝 ${newMember.name}さんがグループに参加しました！`,
+          body: `🤝 ${newMember.name}さんがグループに参加しました！（※情報共有設定は新メンバーの確認後にONにできます）`,
           time: "たった今",
           isSystem: true
         });
@@ -1785,10 +2105,11 @@ return {
     const myId = _sessionUser?.id || "me";
     const baseMembers = src.members.length
       ? [...src.members]
-      : [{ id: myId, name: _currentProfile?.display_name || "あなた", roleLabel: "自分" }];
+      : [{ id: myId, name: _currentProfile?.display_name || "あなた", roleLabel: "自分", isWatcher: false }];
     if (!baseMembers.some((m) => m.id === newMember.id)) {
-      baseMembers.push({ id: newMember.id, name: newMember.name, roleLabel: newMember.roleLabel || "つくり手" });
+      baseMembers.push({ id: newMember.id, name: newMember.name, roleLabel: newMember.roleLabel || "つくり手", isWatcher: false });
     }
+    room.agreement.totalMembers = baseMembers.length;
 
     const cleanGroupTitle =
       SEC.sanitizePlainText(groupName || "", 60) || `${room.title}（${baseMembers.length}人チーム）`;
@@ -1831,7 +2152,60 @@ return {
     return { ok: true, thread: groupThread, room };
   }
 
-  function applyDevRoomPatch(cur, patch, authorName) {
+  function applyApprovedPublishTarget(cur, targetType, targetId) {
+    cur.publicShare = normalizePublicShare(cur.publicShare);
+    if (targetType === "publicPreview") {
+      cur.publicPreview = true;
+    } else if (targetType === "showRoadmap") {
+      cur.publicShare.showRoadmap = true;
+    } else if (targetType === "showMedals") {
+      cur.publicShare.showMedals = true;
+    } else if (targetType === "showThoughtLogs") {
+      cur.publicShare.showThoughtLogs = true;
+    } else if (targetType === "thoughtLog" && targetId) {
+      cur.publicShare.showThoughtLogs = true;
+      cur.publicShare.thoughtLogs = cur.publicShare.thoughtLogs.map((lg) =>
+        lg.id === targetId ? { ...lg, visible: true } : lg
+      );
+    } else if (targetType === "publicPoll" && targetId) {
+      cur.polls = (cur.polls || []).map((pl) =>
+        pl.id === targetId ? { ...pl, isPublicBranch: true } : pl
+      );
+    }
+  }
+
+  function applyDevRoomPatch(cur, patch, authorName, currentUserId, activeDevCount) {
+    const devCount = Math.max(1, Number(activeDevCount || 1));
+    const needMajority = devCount <= 1 ? 1 : Math.floor(devCount / 2) + 1;
+
+    if (typeof patch?.title === "string") {
+      const cleanT = SEC.sanitizePlainText(patch.title, 80);
+      if (cleanT) {
+        cur.title = cleanT;
+        if (cur.imageBoard && !cur.imageBoard.displayTitle) cur.imageBoard.displayTitle = cleanT;
+      }
+    }
+    if (typeof patch?.genre === "string") {
+      cur.genre = SEC.sanitizePlainText(patch.genre, 30) || cur.genre;
+    }
+    if (typeof patch?.targetDate === "string") {
+      cur.targetDate = SEC.sanitizePlainText(patch.targetDate, 16);
+    }
+    if (patch?.autoReverseSchedule && cur.targetDate) {
+      const milestones = [
+        { offset: -28, title: "💰 原価・想定売価の仮確定" },
+        { offset: -21, title: "🧪 試作A/Bレビュー＆採用案決定" },
+        { offset: -14, title: "📋 食品表示・アレルゲン・法規最終確認" },
+        { offset: -7,  title: "🏷️ ラベル入稿・包材と試食資材の準備" },
+        { offset: 0,   title: "🚀 販売目標日（マルシェ出品・巣立ち）" }
+      ];
+      milestones.forEach((m, idx) => {
+        const d = shiftYmd(cur.targetDate, m.offset);
+        if (!cur.calendarEvents.some((ev) => ev.title === m.title)) {
+          cur.calendarEvents.push({ id: `ev-rev-${idx}-${Date.now()}`, date: d, title: m.title });
+        }
+      });
+    }
     if (typeof patch?.stepIdx === "number") {
       const idx = Math.max(0, Math.min(4, patch.stepIdx));
       const st = ENLAB_STEPS[idx] || ENLAB_STEPS[0];
@@ -1845,6 +2219,305 @@ return {
     }
     if (typeof patch?.nextAction === "string") {
       cur.nextAction = SEC.sanitizePlainText(patch.nextAction, 80) || cur.nextAction;
+    }
+    if (patch?.emergencyUnpublish) {
+      cur.publicPreview = false;
+      cur.publicShare = {
+        ...normalizePublicShare(cur.publicShare),
+        showRoadmap: false,
+        showMedals: false,
+        showThoughtLogs: false,
+        thoughtLogs: (cur.publicShare?.thoughtLogs || []).map((lg) => ({ ...lg, visible: false }))
+      };
+      cur.polls = (cur.polls || []).map((pl) => ({ ...pl, isPublicBranch: false }));
+      cur.publishRequests = normalizePublishRequests(cur.publishRequests).map((rq) =>
+        rq.status === "pending" ? { ...rq, status: "vetoed", vetoedBy: authorName } : rq
+      );
+      cur.messages.push({
+        id: "rm-emg-" + Date.now(),
+        author: "システム",
+        body: `✋ ${authorName}さんが「緊急非公開」を実行しました（外見え・公開ルート・思考の軌跡をすべて非公開に戻しました）。`,
+        time: "たった今",
+        isSystem: true
+      });
+    }
+    if (patch?.proposePublish && patch.proposePublish.targetType) {
+      const pr = patch.proposePublish;
+      const tType = SEC.sanitizePlainText(pr.targetType, 30);
+      const tLabel = SEC.sanitizePlainText(pr.targetLabel || "外見え公開", 80);
+      const tId = SEC.sanitizePlainText(pr.targetId || "", 60);
+      const uid = String(currentUserId || "me");
+      cur.publishRequests = normalizePublishRequests(cur.publishRequests);
+
+      if (needMajority <= 1) {
+        applyApprovedPublishTarget(cur, tType, tId);
+      } else {
+        const req = {
+          id: "preq-" + Date.now(),
+          targetType: tType,
+          targetLabel: tLabel,
+          targetId: tId,
+          proposedBy: authorName,
+          approvedIds: [uid],
+          needCount: needMajority,
+          vetoedBy: "",
+          status: "pending",
+          createdAt: todayYmd()
+        };
+        cur.publishRequests.unshift(req);
+        cur.messages.push({
+          id: "rm-pub-" + Date.now(),
+          author: "システム",
+          body: `📣 【公開確認】${authorName}さんが「${tLabel}」の公開を提案しました（過半数 ${needMajority}人のOKで即反映／24h「待った！」なしで公開目安）。`,
+          time: "たった今",
+          isSystem: true
+        });
+      }
+    }
+    if (patch?.approvePublishId) {
+      const uid = String(currentUserId || "me");
+      cur.publishRequests = normalizePublishRequests(cur.publishRequests);
+      const req = cur.publishRequests.find((r) => r.id === patch.approvePublishId && r.status === "pending");
+      if (req) {
+        if (!req.approvedIds.includes(uid)) req.approvedIds.push(uid);
+        if (req.approvedIds.length >= Math.min(req.needCount, needMajority)) {
+          req.status = "approved";
+          applyApprovedPublishTarget(cur, req.targetType, req.targetId);
+          cur.messages.push({
+            id: "rm-pubok-" + Date.now(),
+            author: "システム",
+            body: `✅ 【公開確定】「${req.targetLabel}」が開発メンバーの合意で公開ONになりました！（※いつでも「緊急非公開」で戻せます）`,
+            time: "たった今",
+            isSystem: true
+          });
+        }
+      }
+    }
+    if (patch?.vetoPublishId) {
+      cur.publishRequests = normalizePublishRequests(cur.publishRequests);
+      const req = cur.publishRequests.find((r) => r.id === patch.vetoPublishId && r.status === "pending");
+      if (req) {
+        req.status = "vetoed";
+        req.vetoedBy = authorName;
+        cur.messages.push({
+          id: "rm-pubno-" + Date.now(),
+          author: "システム",
+          body: `✋ 【公開保留】${authorName}さんが「${req.targetLabel}」の公開に「待った！」を入れました（非公開のまま継続）。`,
+          time: "たった今",
+          isSystem: true
+        });
+      }
+    }
+    if (patch?.menuBoard && typeof patch.menuBoard === "object") {
+      const mb = normalizeMenuBoard(cur.menuBoard);
+      const p = patch.menuBoard;
+      if (["kraft", "chalk", "washi"].includes(p.style)) mb.style = p.style;
+      if (typeof p.headerNote === "string") mb.headerNote = SEC.sanitizePlainText(p.headerNote, 120);
+      if (p.addItem && p.addItem.name) {
+        mb.items.push({
+          id: "mb-" + Date.now(),
+          name: SEC.sanitizePlainText(p.addItem.name, 60),
+          spec: SEC.sanitizePlainText(p.addItem.spec || "", 40),
+          priceYen: Math.max(0, Number(p.addItem.priceYen ?? 0)),
+          tag: SEC.sanitizePlainText(p.addItem.tag || "", 24),
+          note: SEC.sanitizePlainText(p.addItem.note || "", 120),
+          visible: true
+        });
+      }
+      if (p.updateItem && p.updateItem.id) {
+        mb.items = mb.items.map((it) =>
+          it.id === p.updateItem.id
+            ? {
+                ...it,
+                name: SEC.sanitizePlainText(p.updateItem.name ?? it.name, 60),
+                spec: SEC.sanitizePlainText(p.updateItem.spec ?? it.spec, 40),
+                priceYen: Math.max(0, Number(p.updateItem.priceYen ?? it.priceYen)),
+                tag: SEC.sanitizePlainText(p.updateItem.tag ?? it.tag, 24),
+                note: SEC.sanitizePlainText(p.updateItem.note ?? it.note, 120)
+              }
+            : it
+        );
+      }
+      if (p.toggleItemVisibleId) {
+        mb.items = mb.items.map((it) => (it.id === p.toggleItemVisibleId ? { ...it, visible: !it.visible } : it));
+      }
+      if (p.removeItemId) {
+        mb.items = mb.items.filter((it) => it.id !== p.removeItemId);
+      }
+      cur.menuBoard = mb;
+    }
+    if (patch?.publicShare && typeof patch.publicShare === "object") {
+      const ps = normalizePublicShare(cur.publicShare);
+      const p = patch.publicShare;
+      if (typeof p.showRoadmap === "boolean") ps.showRoadmap = p.showRoadmap;
+      if (typeof p.showMedals === "boolean") ps.showMedals = p.showMedals;
+      if (typeof p.showThoughtLogs === "boolean") ps.showThoughtLogs = p.showThoughtLogs;
+      if (p.addThoughtLog && (p.addThoughtLog.title || p.addThoughtLog.body)) {
+        ps.thoughtLogs.unshift({
+          id: "tl-" + Date.now(),
+          area: SEC.sanitizePlainText(p.addThoughtLog.area || "攻略ログ", 24),
+          title: SEC.sanitizePlainText(p.addThoughtLog.title || "思考の記録", 70),
+          body: SEC.sanitizePlainText(p.addThoughtLog.body || "", 220),
+          visible: Boolean(p.addThoughtLog.visible),
+          date: todayYmd()
+        });
+      }
+      if (p.toggleThoughtLogVisibleId) {
+        ps.thoughtLogs = ps.thoughtLogs.map((lg) =>
+          lg.id === p.toggleThoughtLogVisibleId ? { ...lg, visible: !lg.visible } : lg
+        );
+      }
+      if (p.updateThoughtLog && p.updateThoughtLog.id) {
+        ps.thoughtLogs = ps.thoughtLogs.map((lg) =>
+          lg.id === p.updateThoughtLog.id
+            ? {
+                ...lg,
+                area: SEC.sanitizePlainText(p.updateThoughtLog.area ?? lg.area, 24),
+                title: SEC.sanitizePlainText(p.updateThoughtLog.title ?? lg.title, 70),
+                body: SEC.sanitizePlainText(p.updateThoughtLog.body ?? lg.body, 220)
+              }
+            : lg
+        );
+      }
+      if (p.removeThoughtLogId) {
+        ps.thoughtLogs = ps.thoughtLogs.filter((lg) => lg.id !== p.removeThoughtLogId);
+      }
+      cur.publicShare = ps;
+    }
+    if (patch?.optIn && typeof patch.optIn === "object") {
+      const o = normalizeOptIn(cur.optIn);
+      const uid = String(currentUserId || "me");
+      if (typeof patch.optIn.processShare === "boolean") {
+        o.processShare = patch.optIn.processShare;
+        if (o.processShare && !o.processConsents.includes(uid)) o.processConsents.push(uid);
+        if (!o.processShare) o.processConsents = o.processConsents.filter((id) => id !== uid);
+      }
+      if (patch.optIn.toggleStep5Scope) {
+        const sc = String(patch.optIn.toggleStep5Scope);
+        if (["cost_range", "proto_improve", "recipe_knowhow"].includes(sc)) {
+          if (o.step5Scopes.includes(sc)) o.step5Scopes = o.step5Scopes.filter((x) => x !== sc);
+          else o.step5Scopes.push(sc);
+          o.step5Agreed = false;
+        }
+      }
+      if (typeof patch.optIn.step5NoThirdPartySecret === "boolean") {
+        o.step5NoThirdPartySecret = patch.optIn.step5NoThirdPartySecret;
+        if (!o.step5NoThirdPartySecret) o.step5Agreed = false;
+      }
+      if (patch.optIn.confirmStep5) {
+        if (o.step5Scopes.length > 0 && o.step5NoThirdPartySecret) {
+          if (!o.step5MemberAgreedIds.includes(uid)) o.step5MemberAgreedIds.push(uid);
+          o.step5Agreed = o.step5MemberAgreedIds.length >= devCount;
+        }
+      }
+      if (patch.optIn.revokeStep5) {
+        o.step5Agreed = false;
+        o.step5MemberAgreedIds = o.step5MemberAgreedIds.filter((id) => id !== uid);
+      }
+      cur.optIn = o;
+    }
+    if (patch?.imageBoard && typeof patch.imageBoard === "object") {
+      const ib = normalizeImageBoard(cur.imageBoard, cur.title);
+      const p = patch.imageBoard;
+      if (typeof p.displayTitle === "string") ib.displayTitle = SEC.sanitizePlainText(p.displayTitle, 80);
+      if (typeof p.catchcopy === "string") ib.catchcopy = SEC.sanitizePlainText(p.catchcopy, 90);
+      if (typeof p.intro === "string") ib.intro = SEC.sanitizePlainText(p.intro, 300);
+      if (p.addAlbum && p.addAlbum.url) {
+        ib.album.push({
+          id: "alb-" + Date.now(),
+          stage: SEC.sanitizePlainText(p.addAlbum.stage || "試作", 20),
+          caption: SEC.sanitizePlainText(p.addAlbum.caption || "", 80),
+          url: p.addAlbum.url,
+          visible: true,
+          date: todayYmd()
+        });
+      }
+      if (p.toggleAlbumVisibleId) {
+        ib.album = ib.album.map((a) => (a.id === p.toggleAlbumVisibleId ? { ...a, visible: !a.visible } : a));
+      }
+      if (p.updateAlbum && p.updateAlbum.id) {
+        ib.album = ib.album.map((a) =>
+          a.id === p.updateAlbum.id
+            ? {
+                ...a,
+                stage: SEC.sanitizePlainText(p.updateAlbum.stage ?? a.stage, 20),
+                caption: SEC.sanitizePlainText(p.updateAlbum.caption ?? a.caption, 80)
+              }
+            : a
+        );
+      }
+      if (p.removeAlbumId) {
+        ib.album = ib.album.filter((a) => a.id !== p.removeAlbumId);
+      }
+      if (p.addCard && (p.addCard.title || p.addCard.body)) {
+        ib.cards.unshift({
+          id: "ibc-" + Date.now(),
+          kind: SEC.sanitizePlainText(p.addCard.kind || "こだわり", 20),
+          title: SEC.sanitizePlainText(p.addCard.title || "紹介ポイント", 60),
+          body: SEC.sanitizePlainText(p.addCard.body || "", 240),
+          visible: true
+        });
+      }
+      if (p.updateCard && p.updateCard.id) {
+        ib.cards = ib.cards.map((c) =>
+          c.id === p.updateCard.id
+            ? {
+                ...c,
+                kind: SEC.sanitizePlainText(p.updateCard.kind ?? c.kind, 20),
+                title: SEC.sanitizePlainText(p.updateCard.title ?? c.title, 60),
+                body: SEC.sanitizePlainText(p.updateCard.body ?? c.body, 240)
+              }
+            : c
+        );
+      }
+      if (p.toggleCardVisibleId) {
+        ib.cards = ib.cards.map((c) => (c.id === p.toggleCardVisibleId ? { ...c, visible: !c.visible } : c));
+      }
+      if (p.removeCardId) {
+        ib.cards = ib.cards.filter((c) => c.id !== p.removeCardId);
+      }
+      cur.imageBoard = ib;
+    }
+    if (patch?.answerBiteQuest && patch.answerBiteQuest.id) {
+      const q = patch.answerBiteQuest;
+      cur.biteQuests = (cur.biteQuests || []).filter((x) => x.id !== q.id);
+      cur.biteQuests.unshift({
+        id: SEC.sanitizePlainText(q.id, 40),
+        question: SEC.sanitizePlainText(q.question || "", 100),
+        answer: SEC.sanitizePlainText(q.answer || "", 60),
+        param: SEC.sanitizePlainText(q.param || "taste", 20),
+        at: todayYmd()
+      });
+      if (q.autoMemo) {
+        cur.decisionMemos.unshift({
+          id: "dm-bq-" + Date.now(),
+          text: SEC.sanitizePlainText(q.autoMemo, 180),
+          date: todayYmd()
+        });
+      }
+    }
+    if (patch?.addVoiceFeedback) {
+      const lbl = SEC.sanitizePlainText(patch.addVoiceFeedback.label || "", 40);
+      if (lbl) {
+        const hit = (cur.voiceCounts || []).find((v) => v.label === lbl);
+        if (hit) hit.count = Number(hit.count || 0) + 1;
+        else cur.voiceCounts.push({ id: "vc-" + Date.now(), label: lbl, count: 1, tone: patch.addVoiceFeedback.tone || "improve" });
+      }
+    }
+    if (patch?.addPosPoint) {
+      const nm = SEC.sanitizePlainText(patch.addPosPoint.name || "", 40);
+      if (nm) {
+        cur.posPoints.push({
+          id: "pp-" + Date.now(),
+          name: nm,
+          x: Math.max(8, Math.min(92, Number(patch.addPosPoint.x ?? 50))),
+          y: Math.max(8, Math.min(92, Number(patch.addPosPoint.y ?? 50))),
+          isSelf: Boolean(patch.addPosPoint.isSelf)
+        });
+      }
+    }
+    if (patch?.removePosPointId) {
+      cur.posPoints = cur.posPoints.filter((p) => p.id !== patch.removePosPointId);
     }
     if (patch?.newRoomMessage) {
       const txt = SEC.sanitizePlainText(patch.newRoomMessage, 500);
@@ -1862,11 +2535,7 @@ return {
       const evTitle = SEC.sanitizePlainText(patch.addCalendarEvent.title || "", 60);
       const evDate = SEC.sanitizePlainText(patch.addCalendarEvent.date || todayYmd(), 16);
       if (evTitle) {
-        cur.calendarEvents.push({
-          id: "ev-" + Date.now(),
-          date: evDate,
-          title: evTitle
-        });
+        cur.calendarEvents.push({ id: "ev-" + Date.now(), date: evDate, title: evTitle });
       }
     }
     if (patch?.removeCalendarEventId) {
@@ -1881,6 +2550,7 @@ return {
           id: "pl-" + Date.now(),
           title: pTitle,
           deadlineLabel: "あと3日",
+          isPublicBranch: false,
           options: [
             { key: "A", label: optA, votes: 0 },
             { key: "B", label: optB, votes: 0 }
@@ -1888,6 +2558,9 @@ return {
           myVote: ""
         });
       }
+    }
+    if (patch?.closePollPublicId) {
+      cur.polls = (cur.polls || []).map((p) => (p.id === patch.closePollPublicId ? { ...p, isPublicBranch: false } : p));
     }
     if (patch?.votePoll) {
       const target = cur.polls.find((p) => p.id === patch.votePoll.pollId);
@@ -1920,6 +2593,9 @@ return {
     if (patch?.toggleTodoId) {
       cur.todos = cur.todos.map((t) => (t.id === patch.toggleTodoId ? { ...t, done: !t.done } : t));
     }
+    if (patch?.removeTodoId) {
+      cur.todos = cur.todos.filter((t) => t.id !== patch.removeTodoId);
+    }
     if (patch?.addDecisionMemo) {
       const mText = SEC.sanitizePlainText(patch.addDecisionMemo, 180);
       if (mText) {
@@ -1944,6 +2620,9 @@ return {
         cur.treeGoals.unshift({ id: "tg-" + Date.now(), goal, action });
       }
     }
+    if (patch?.removeTreeGoalId) {
+      cur.treeGoals = cur.treeGoals.filter((t) => t.id !== patch.removeTreeGoalId);
+    }
     if (patch?.addWhy) {
       const problem = SEC.sanitizePlainText(patch.addWhy.problem || "", 120);
       const countermeasure = SEC.sanitizePlainText(patch.addWhy.countermeasure || "", 160);
@@ -1957,6 +2636,9 @@ return {
           countermeasure
         });
       }
+    }
+    if (patch?.removeWhyId) {
+      cur.whyList = cur.whyList.filter((w) => w.id !== patch.removeWhyId);
     }
     if (patch?.addProtoAB) {
       const label = SEC.sanitizePlainText(patch.addProtoAB.label || "新案", 30);
@@ -2006,17 +2688,14 @@ return {
           rev: Number(cur.agreement.rev || 1) + 1,
           text: cleanAgree,
           agreedCount: 0,
-          totalMembers: Number(cur.agreement.totalMembers || 2),
+          totalMembers: devCount,
           agreed: false
         };
       }
     }
     if (patch?.confirmAgreement) {
       cur.agreement.agreed = true;
-      cur.agreement.agreedCount = Math.min(
-        Number(cur.agreement.totalMembers || 2),
-        Number(cur.agreement.agreedCount || 0) + 1
-      );
+      cur.agreement.agreedCount = Math.min(devCount, Number(cur.agreement.agreedCount || 0) + 1);
     }
     if (patch?.addAiIdea) {
       cur.aiIdeas.unshift({
@@ -2031,7 +2710,8 @@ return {
   }
 
   function updateDevRoom(threadId, roomId, patch) {
-    recordUserSignal("enlab_update_room", { tab: "enlab", tag: Object.keys(patch || {})[0] || "" });
+    const firstKey = Object.keys(patch || {})[0] || "";
+    recordUserSignal("enlab_update_room", { tab: "enlab", targetId: roomId, tag: firstKey });
     if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.updateDevRoom) {
       return window.ENJOY_DEMO_DB.updateDevRoom(threadId, roomId, patch);
     }
@@ -2044,7 +2724,15 @@ return {
     if (rIdx < 0) return { ok: false, error: "開発ルームが見つかりません" };
 
     const myName = _currentProfile?.display_name || "あなた";
-    const updated = applyDevRoomPatch(normalizeDevRoom(thread.devRooms[rIdx]), patch, myName);
+    const myId = _sessionUser?.id || "me";
+    const activeDevCount = Math.max(1, (thread.members || []).filter((m) => !m.isWatcher).length);
+    const updated = applyDevRoomPatch(
+      normalizeDevRoom(thread.devRooms[rIdx]),
+      patch,
+      myName,
+      myId,
+      activeDevCount
+    );
     thread.devRooms[rIdx] = updated;
     thread.updatedAt = todayYmd();
     draft.enlab_threads[tIdx] = thread;
@@ -2274,7 +2962,741 @@ return {
     };
   }
 
+
+  // ---------------------------------------------------------
+  // 7-D. 役立ち（season v2.5：12ヶ月旬図鑑19品＋R2互換・旬写真投票・24レシピ＆朝昼夜5スロット献立・買物・ニュース・マルシェ）
+  // ---------------------------------------------------------
+
+  const SEASON_MASTER_SEED = [
+    { id: "daikon", cat: "veg", catLabel: "野菜", name: "冬大根", months: [11,12,1,2], rescue: true, wastePct: 16, area: "大阪・京都・千葉",
+      topNutri: "ビタミンC(葉)・消化酵素ジアスターゼ", img: "https://picsum.photos/seed/dec-daikon/360/360",
+      desc: "寒さで甘みが凝縮する冬の主役。割れや二股の規格外ほど甘く、煮物やみぞれ鍋に最高です。",
+      wasteReason: "生育中の裂根（割れ）や曲がり・二股による規格外品（農水省作物統計ベース目安）",
+      wastePart: "捨てがちな「葉」はほうれん草以上のカルシウム＆ビタミンA！ごま油炒めふりかけに。",
+      offspecTip: "切り干し大根・柚子大根ピクルス・大根おろしドレッシングに最適！",
+      nutrients: [{ n: "ビタミンC(葉)", v: 92 }, { n: "食物繊維", v: 78 }, { n: "ジアスターゼ", v: 90 }, { n: "カリウム", v: 74 }],
+      storage: { room: "新聞紙に包み冷暗所で約1週間（葉は切り離す）", fridge: "カット後はラップ密着で野菜室5〜7日", warm: "煮物は一度冷まして再加熱（保温調理）で味染み2倍" }
+    },
+    { id: "hakusai", cat: "veg", catLabel: "野菜", name: "霜降り白菜", months: [11,12,1,2], rescue: true, wastePct: 18, area: "茨城・長野・関西",
+      topNutri: "カリウム・ビタミンC・葉酸（八訂）", img: "https://picsum.photos/seed/dec-hakusai/360/360",
+      desc: "霜に当たるとデンプンが糖に変わり激甘に。1玉買いすると余りがちなので重ね蒸し＆鍋で大量消費！",
+      wasteReason: "豊作期の価格下落や外葉の虫食いで圃場廃棄が増えやすい冬野菜",
+      wastePart: "外葉はスープ・鍋のフタ代わりや細切り炒めにすると旨みたっぷり。",
+      offspecTip: "外葉の乾燥スープパウダーや発酵浅漬けの試作に◎",
+      nutrients: [{ n: "ビタミンC", v: 82 }, { n: "カリウム", v: 86 }, { n: "葉酸", v: 76 }, { n: "食物繊維", v: 74 }],
+      storage: { room: "丸ごとなら新聞紙で包み立てて冷暗所2〜3週間", fridge: "カット品は芯に切れ目を入れポリ袋で野菜室1週間", warm: "スープジャーや土鍋保温でトロトロ甘味アップ" }
+    },
+    { id: "horenso", cat: "veg", catLabel: "野菜", name: "ちぢみほうれん草", months: [11,12,1,2], rescue: false, wastePct: 12, area: "大阪・京都・埼玉",
+      topNutri: "鉄分・葉酸・βカロテン・冬VitC 3倍", img: "https://picsum.photos/seed/dec-spinach/360/360",
+      desc: "冬採れは夏採りの約3倍のビタミンC！冷えやすい季節の鉄分・葉酸チャージの最強野菜です。",
+      wasteReason: "葉先のわずかな傷みやサイズ過大で市場出荷から外れる品が直売でお得",
+      wastePart: "赤い根元が一番甘くマンガン豊富！よく洗って十字に切り込みを入れ丸ごと調理。",
+      offspecTip: "米粉のほうれん草マフィンやグリーンスープ粉末に◎",
+      nutrients: [{ n: "鉄分", v: 94 }, { n: "ビタミンC", v: 90 }, { n: "葉酸", v: 96 }, { n: "βカロテン", v: 92 }],
+      storage: { room: "常温NG（しおれやすいので即冷蔵）", fridge: "湿らせたペーパーで包み立てて冷蔵4〜5日", warm: "下茹では30秒！冷凍ストックなら汁物に凍ったまま投入OK" }
+    },
+    { id: "broccoli", cat: "veg", catLabel: "野菜", name: "冬ブロッコリー", months: [11,12,1,2,3], rescue: false, wastePct: 13, area: "香川・埼玉・関西",
+      topNutri: "VitC・植物たんぱく・葉酸", img: "https://picsum.photos/seed/dec-broccoli/360/360",
+      desc: "野菜トップクラスのビタミンCとたんぱく質。実は「茎」のほうが甘くて栄養豊富なので丸ごと使おう！",
+      wasteReason: "寒さで紫がかった品（アントシアニン増で実は激甘）が敬遠されがち",
+      wastePart: "茎は外皮を厚めにむいて薄切りにするとアスパラ風の甘さに！",
+      offspecTip: "茎ピクルスや低温乾燥ブロッコリーチップスに。",
+      nutrients: [{ n: "ビタミンC", v: 98 }, { n: "たんぱく質", v: 76 }, { n: "葉酸", v: 88 }, { n: "食物繊維", v: 84 }],
+      storage: { room: "常温NG（すぐ黄色くなるため冷蔵へ）", fridge: "チルド室（0℃付近）にポリ袋で10日シャキシャキ", warm: "茹でず「少量の水で2分蒸し」でビタミンC流出ゼロ" }
+    },
+    { id: "renkon", cat: "veg", catLabel: "野菜", name: "新れんこん", months: [10,11,12,1,2], rescue: false, wastePct: 14, area: "大阪門真・茨城・徳島",
+      topNutri: "食物繊維・ポリフェノール・VitC", img: "https://picsum.photos/seed/dec-renkon/360/360",
+      desc: "冬の粘り気が強いれんこんは免疫サポートに◎。ビタミンCがデンプンに守られ加熱しても壊れにくい！",
+      wasteReason: "収穫時の折れ品や小さな節（小節）が規格外として安価に出回る",
+      wastePart: "節と皮にポリフェノール集中！よく洗って皮ごとすりおろすと絶品とろみ汁に。",
+      offspecTip: "門真れんこんチップスやれんこん生姜シロップがギフトに人気！",
+      nutrients: [{ n: "ビタミンC", v: 86 }, { n: "食物繊維", v: 88 }, { n: "カリウム", v: 80 }, { n: "ポリフェノール", v: 82 }],
+      storage: { room: "泥付きなら新聞紙で包み冷暗所1週間", fridge: "洗い品は濡れペーパー＋ラップで野菜室5〜7日", warm: "すりおろして汁物に入れるととろみ＆保温効果が長続き" }
+    },
+    { id: "shungiku", cat: "veg", catLabel: "野菜", name: "香り春菊（菊菜）", months: [11,12,1,2,3], rescue: false, wastePct: 11, area: "大阪泉州・千葉",
+      topNutri: "βカロテン・カルシウム・葉酸", img: "https://picsum.photos/seed/dec-shungiku/360/360",
+      desc: "鍋の必須メンバー。香気成分が胃腸を温め、不足しがちなカルシウムとβカロテンが豊富です。",
+      wasteReason: "大阪の「菊菜」は柔らかく生食向きだが日持ち短く見切り品になりやすい",
+      wastePart: "茎の下部も細かく刻んでごま和えやみそ汁に入れるとシャキシャキ旨い。",
+      offspecTip: "菊菜ジェノベーゼソースやハーブ塩に加工すると高単価に！",
+      nutrients: [{ n: "βカロテン", v: 94 }, { n: "カルシウム", v: 82 }, { n: "鉄分", v: 78 }, { n: "葉酸", v: 86 }],
+      storage: { room: "常温NG（乾燥に弱い）", fridge: "濡れペーパーで包み袋に入れて立てて野菜室3〜4日", warm: "鍋の最後にサッと10秒くぐらせるだけで香りMAX" }
+    },
+    { id: "mikan", cat: "fruit", catLabel: "果物", name: "完熟みかん", months: [11,12,1], rescue: true, wastePct: 14, area: "大阪北河内・南河内・和歌山",
+      topNutri: "VitC・βクリプトキサンチン", img: "https://picsum.photos/seed/dec-mikan/360/360",
+      desc: "豊作＆サイズ不揃いの規格外が大量に出る時期！白い筋とワタごと食べると血管ケア＆食物繊維UP。",
+      wasteReason: "サイズ不揃い（S/2L過多）や風傷による非出荷品（作物統計ベース目安）",
+      wastePart: "無農薬なら皮ごとレンジ加熱でホットみかん紅茶・マーマレードに！",
+      offspecTip: "皮ごとクラフトシロップ・ドライみかん・マーマレードに最適！",
+      nutrients: [{ n: "ビタミンC", v: 95 }, { n: "食物繊維(筋)", v: 84 }, { n: "βクリプト", v: 96 }, { n: "クエン酸", v: 85 }],
+      storage: { room: "ヘタを下にして風通しの良い涼しい場所で2週間", fridge: "暖かい部屋なら野菜室へ（底から傷むので天地返し）", warm: "焼きみかん・ホットみかんで体を冷やさず甘み倍増" }
+    },
+    { id: "ringo", cat: "fruit", catLabel: "果物", name: "蜜入りりんご", months: [10,11,12,1], rescue: true, wastePct: 12, area: "長野・青森・山形",
+      topNutri: "ペクチン・ポリフェノール", img: "https://picsum.photos/seed/dec-apple/360/360",
+      desc: "皮のすぐ下にポリフェノールが集中。傷あり品は皮ごとコンポートやアップルチップスに最強！",
+      wasteReason: "台風・降雹キズやツル割れ品（甘みは贈答品と全く同じ！）",
+      wastePart: "皮ごと薄切り乾燥またはレンジ3分のホットりんごで整腸ペクチン活性化。",
+      offspecTip: "皮ごとアップルチップス・スパイスりんごバターに◎",
+      nutrients: [{ n: "食物繊維", v: 86 }, { n: "ポリフェノール", v: 90 }, { n: "カリウム", v: 78 }, { n: "有機酸", v: 80 }],
+      storage: { room: "寒い玄関・廊下で新聞紙包み2週間", fridge: "1個ずつポリ袋で密閉して冷蔵1ヶ月OK", warm: "レンジ3分のホットりんごで芯までぽかぽか" }
+    },
+    { id: "yuzu", cat: "fruit", catLabel: "果物", name: "冬至ゆず", months: [11,12], rescue: true, wastePct: 15, area: "京都水尾・大阪箕面・高知",
+      topNutri: "VitC(皮)・リモネン・クエン酸", img: "https://picsum.photos/seed/dec-yuzu/360/360",
+      desc: "皮のビタミンCは果汁の約4倍！余ったゆずは千切り冷凍で1年中使えます。",
+      wasteReason: "トゲ傷がつきやすい果実のため見た目キズ品が大量に出る",
+      wastePart: "搾りかすの皮と種は「ゆず湯」やジャムのとろみ付けに。",
+      offspecTip: "ゆず茶・ゆず胡椒・クラフトサイダー原液はギフト単価が高い！",
+      nutrients: [{ n: "ビタミンC(皮)", v: 98 }, { n: "クエン酸", v: 90 }, { n: "リモネン", v: 95 }, { n: "食物繊維", v: 76 }],
+      storage: { room: "冬場の冷暗所で1〜2週間", fridge: "ポリ袋に入れて野菜室で約3週間", warm: "ゆず湯＆はちみつゆず茶で体の芯までポカポカ保温" }
+    },
+    { id: "buri", cat: "fish", catLabel: "魚介", name: "寒ぶり", months: [11,12,1,2], rescue: false, wastePct: 8, area: "富山・石川・長崎",
+      topNutri: "ビタミンD・EPA/DHA・高たんぱく", img: "https://picsum.photos/seed/dec-buri/360/360",
+      desc: "冬の日照不足で激減する「ビタミンD」の最強補給源！脂がのって旨みも栄養も1年でピークです。",
+      wasteReason: "切り落としアラは旨み最強なのに売れ残りやすく超お買い得",
+      wastePart: "アラは熱湯で霜降りすれば極上のぶり大根・あら汁に！",
+      offspecTip: "ぶりフレーク瓶詰めや燻製おつまみの試作に。",
+      nutrients: [{ n: "ビタミンD", v: 98 }, { n: "たんぱく質", v: 94 }, { n: "EPA/DHA", v: 96 }, { n: "鉄分", v: 76 }],
+      storage: { room: "常温NG", fridge: "水分を拭き塩少々＋ラップでチルド室2日", warm: "ぶり大根は余熱保温20分で身がふっくら" }
+    },
+    { id: "tara", cat: "fish", catLabel: "魚介", name: "真鱈（たら）", months: [12,1,2], rescue: false, wastePct: 9, area: "北海道・東北・日本海",
+      topNutri: "高たんぱく・VitD・低脂質", img: "https://picsum.photos/seed/dec-tara/360/360",
+      desc: "高たんぱく＆超低脂質でPFCバランスを整える優等生！冬に不足するビタミンDも豊富で鍋に万能。",
+      wasteReason: "豊漁時に小型サイズが安く流通しやすい冬の家計の味方",
+      wastePart: "皮と骨から極上の白だしが出るため鍋やスープに最適。",
+      offspecTip: "乾燥たらフレークや無添加魚だしパックに。",
+      nutrients: [{ n: "たんぱく質", v: 92 }, { n: "ビタミンD", v: 88 }, { n: "低脂質度", v: 96 }, { n: "ビタミンB12", v: 84 }],
+      storage: { room: "常温NG", fridge: "水気を拭きチルド室1〜2日", warm: "酒と塩を振って10分置くと臭みゼロ＆ふっくら" }
+    },
+    { id: "kaki", cat: "fish", catLabel: "魚介", name: "冬牡蠣（かき）", months: [11,12,1,2,3], rescue: false, wastePct: 7, area: "広島・岡山・兵庫",
+      topNutri: "亜鉛・鉄分・VitB12", img: "https://picsum.photos/seed/dec-oyster/360/360",
+      desc: "「海のミルク」と呼ばれる冬のごちそう。免疫と冷え対策に欠かせない亜鉛・鉄分が圧倒的トップクラス！",
+      wasteReason: "加熱用むき身は栄養・旨みが濃厚でグラタンや鍋にコスパ抜群",
+      wastePart: "旨みが出た煮汁はそのままスープやリゾットへ全量活用！",
+      offspecTip: "牡蠣のオイル漬け瓶はギフト需要が非常に高い定番品！",
+      nutrients: [{ n: "亜鉛", v: 100 }, { n: "鉄分", v: 92 }, { n: "ビタミンB12", v: 98 }, { n: "たんぱく質", v: 82 }],
+      storage: { room: "常温NG", fridge: "塩水ごとチルド室で消費期限内（1〜2日）", warm: "片栗粉を薄くまぶして加熱すると縮まず旨みキープ" }
+    },
+    { id: "satsumaimo", cat: "veg", catLabel: "野菜", name: "熟成さつまいも", months: [9,10,11], rescue: true, wastePct: 15, area: "徳島・茨城・鹿児島",
+      topNutri: "食物繊維・加熱に強いVitC", img: "https://picsum.photos/seed/en-imo/360/360",
+      desc: "収穫後2〜4週間寝かせるとデンプンが糖に変わり、ねっとり極甘になります。",
+      wasteReason: "極細・特大サイズや収穫時の折れ品が干し芋・チップス加工に最適",
+      wastePart: "皮と実の境目にヤラピン・食物繊維集中！皮ごと調理が鉄則。",
+      offspecTip: "低温干し芋・無添加さつまいもチップス・焼き芋ペーストに！",
+      nutrients: [{ n: "食物繊維", v: 90 }, { n: "ビタミンC", v: 86 }, { n: "カリウム", v: 88 }, { n: "ヤラピン", v: 84 }],
+      storage: { room: "新聞紙で包み13〜15℃の常温暗所", fridge: "冷蔵庫は低温障害NG！", warm: "65〜70℃でじっくり加熱すると糖度MAX" }
+    },
+    { id: "ichigo", cat: "fruit", catLabel: "果物", name: "完熟いちご", months: [1,2,3,4,5], rescue: true, wastePct: 11, area: "交野・枚方・奈良・福岡",
+      topNutri: "ビタミンC・葉酸・アントシアニン", img: "https://picsum.photos/seed/en-ichigo/360/360",
+      desc: "先端ほど甘いためヘタ側から食べると最後まで甘みMAX。小粒の完熟品はジャムや冷凍に最強！",
+      wasteReason: "完熟しすぎ・押し傷で市場輸送できない朝採れ品が地元直売で狙い目",
+      wastePart: "小粒品はそのまま冷凍してスムージーや無添加クラフトジャムに！",
+      offspecTip: "低糖コンフィチュール・いちごミルクの素・米粉マフィンに！",
+      nutrients: [{ n: "ビタミンC", v: 98 }, { n: "葉酸", v: 88 }, { n: "ポリフェノール", v: 80 }, { n: "食物繊維", v: 72 }],
+      storage: { room: "常温NG", fridge: "洗わずヘタ付きのまま冷蔵2〜3日", warm: "加熱ジャムでペクチン＆香り引き立つ" }
+    },
+    { id: "cabbage", cat: "veg", catLabel: "野菜", name: "春キャベツ", months: [3,4,5], rescue: true, wastePct: 15, area: "大阪泉州・神奈川・愛知",
+      topNutri: "ビタミンC・ビタミンU", img: "https://picsum.photos/seed/en-cabbage/360/360",
+      desc: "巻きがふんわりして軽いものが良品。生食やサッと蒸しで春の甘みが弾けます。",
+      wasteReason: "気温急上昇による一斉結球や割れ玉で規格外が発生しやすい",
+      wastePart: "芯は薄切りにしてみそ汁やスープに入れると一番甘い出汁に！",
+      offspecTip: "春キャベツのザワークラウト・乾燥スープの具材に◎",
+      nutrients: [{ n: "ビタミンC", v: 88 }, { n: "食物繊維", v: 78 }, { n: "ビタミンK", v: 84 }, { n: "ビタミンU", v: 90 }],
+      storage: { room: "常温NG", fridge: "芯をくり抜き濡れペーパーを詰めて野菜室1週間", warm: "強火でサッと蒸し焼きにすると甘み倍増" }
+    },
+    { id: "takenoko", cat: "veg", catLabel: "野菜", name: "朝掘りたけのこ", months: [3,4,5], rescue: true, wastePct: 19, area: "京都西山・大阪北摂・福岡",
+      topNutri: "食物繊維・カリウム・チロシン", img: "https://picsum.photos/seed/en-bamboo/360/360",
+      desc: "掘った瞬間からえぐみが増えるため、皮付きのまま米ぬかで即ゆでるのが鉄則。",
+      wasteReason: "成長が速く穂先が伸びすぎたものが市場規格外になりやすい",
+      wastePart: "硬い根元は薄切りにして炊き込みご飯やメンマ風作り置きに最高！",
+      offspecTip: "放置竹林の幼竹メンマ・たけのこ辣油はストーリー性抜群！",
+      nutrients: [{ n: "食物繊維", v: 92 }, { n: "カリウム", v: 90 }, { n: "チロシン", v: 85 }, { n: "低脂質", v: 95 }],
+      storage: { room: "常温NG（即日アク抜き）", fridge: "ゆで後に水に浸して冷蔵（毎日水替え4〜5日）", warm: "若竹煮は余熱で味を染み込ませる" }
+    },
+    { id: "tomato", cat: "veg", catLabel: "野菜", name: "完熟露地トマト", months: [6,7,8,9,10], rescue: true, wastePct: 13, area: "大阪枚方・熊本・北海道",
+      topNutri: "リコピン・ビタミンC・カリウム", img: "https://picsum.photos/seed/en-tomato/360/360",
+      desc: "お尻の白い放射状の筋（スターマーク）が糖度の証。裂果品ほど完熟で濃厚！",
+      wasteReason: "長雨や猛暑による裂果・日焼け果（味は完熟でむしろ最高！）",
+      wastePart: "皮にリコピン集中！裂果品は低温乾燥チップスや無水トマトソースに。",
+      offspecTip: "低温60℃セミドライトマト＆無添加トマトパウダーが鉄板！",
+      nutrients: [{ n: "リコピン", v: 96 }, { n: "ビタミンC", v: 78 }, { n: "カリウム", v: 80 }, { n: "ビタミンA", v: 75 }],
+      storage: { room: "追熟前は常温", fridge: "完熟後はヘタを下にして野菜室へ", warm: "油と一緒に加熱するとリコピン吸収率3倍" }
+    },
+    { id: "nasu", cat: "veg", catLabel: "野菜", name: "泉州水なす・夏なす", months: [6,7,8,9], rescue: true, wastePct: 14, area: "大阪泉州・高知・熊本",
+      topNutri: "ナスニン・カリウム・食物繊維", img: "https://picsum.photos/seed/en-nasu/360/360",
+      desc: "泉州水なすはアクが少なく手で裂いて浅漬けにするだけで瑞々しい甘みが弾けます。",
+      wasteReason: "風擦れ傷（ボケなす）は見た目だけで中身は同じ品質",
+      wastePart: "紫の皮「ナスニン」は強い抗酸化作用。皮ごと調理が基本！",
+      offspecTip: "水なすピクルスや焼きなすディップソースの試作に◎",
+      nutrients: [{ n: "ナスニン", v: 88 }, { n: "カリウム", v: 76 }, { n: "食物繊維", v: 80 }, { n: "低カロリー", v: 94 }],
+      storage: { room: "夏場は冷暗所1〜2日", fridge: "1本ずつラップし野菜室（10℃前後）", warm: "ごま油でサッと焼くと旨み閉じ込め" }
+    },
+    { id: "katsuo", cat: "fish", catLabel: "魚介", name: "初がつお・戻りがつお", months: [4,5,6,9,10], rescue: false, wastePct: 8, area: "高知・宮崎・気仙沼",
+      topNutri: "高たんぱく・鉄分・VitD", img: "https://picsum.photos/seed/en-katsuo/360/360",
+      desc: "初夏はさっぱり高たんぱく、秋は脂ののったEPA/DHA＆鉄分チャージの定番魚！",
+      wasteReason: "血合い部分は鉄分・タウリン豊富なのに敬遠され安く買える",
+      wastePart: "血合いは生姜醤油で竜田揚げにすると臭みゼロで絶品おつまみ！",
+      offspecTip: "かつお角煮や生姜しぐれ煮の瓶詰めに。",
+      nutrients: [{ n: "たんぱく質", v: 96 }, { n: "鉄分", v: 90 }, { n: "ビタミンD", v: 84 }, { n: "ビタミンB12", v: 92 }],
+      storage: { room: "常温NG", fridge: "水気を拭きチルド室当日〜翌日", warm: "たたきはにんにく・玉ねぎスライスで吸収UP" }
+    }
+  ];
+
+  const SEASON_RECIPES_SEED = [
+    { id: "rec-base-a", title: "大根と鶏のトロトロみぞれ煮", dishType: "main", dishLabel: "主菜", style: "jp", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 3,
+      shunIds: ["daikon"], img: "https://picsum.photos/seed/en-rec1/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 340, p: 28, f: 14, c: 22, saltG: 1.8, vitD: 15, vitC: 28, iron: 20, fiber: 22, calc: 15,
+      hasBranch: true, baseGroupId: "base-daikon-chicken", branchTitle: "大根＆鶏だしの共通仕込み（主菜⇄汁物へ分岐！）",
+      sharedSteps: ["大根1/2本をいちょう切り、鶏もも肉300gを一口大に切る", "鍋に水400ml・無添加だしパック・大根・鶏肉を入れ中火で10分煮る"],
+      branchPoint: "【ここで半分取り分け！】半分は主菜「みぞれ煮」、残り半分は次の日の汁物「塩麹生姜スープ」へ5分分岐！",
+      steps: ["しょうゆ大さじ2・本みりん大さじ2・おろし大根を加え3分絡めて完成"], arrangeLinks: ["rec-base-b"],
+      ingredients: [{ name: "冬大根", qty: 0.3, unit: "本", aisle: "青果" }, { name: "鶏もも肉", qty: 150, unit: "g", aisle: "肉・魚" }],
+      seasonings: [{ name: "無添加だしパック", qtyText: "1袋" }, { name: "しょうゆ", qtyText: "大さじ1" }, { name: "本みりん", qtyText: "大さじ1" }]
+    },
+    { id: "rec-1", title: "寒ぶりと冬大根の余熱「ぶり大根」", dishType: "main", dishLabel: "主菜", style: "jp", mealFit: ["dinner"], timeMin: 25, keepDays: 3,
+      shunIds: ["buri", "daikon", "yuzu"], img: "https://picsum.photos/seed/rec-buridaikon/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 360, p: 26, f: 18, c: 20, saltG: 2.0, vitD: 75, vitC: 18, iron: 22, fiber: 18, calc: 15,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "寒ぶり切り身", qty: 1, unit: "切れ", aisle: "肉・魚" }, { name: "冬大根", qty: 0.25, unit: "本", aisle: "青果" }, { name: "冬至ゆず", qty: 0.2, unit: "個", aisle: "青果" }],
+      seasonings: [{ name: "しょうゆ", qtyText: "大さじ1.5" }, { name: "本みりん", qtyText: "大さじ1.5" }, { name: "おろし生姜", qtyText: "小さじ1" }],
+      steps: ["大根は2cm厚の半月切りで下茹で", "ぶりに熱湯をかけて霜降りし臭みオフ", "煮汁で15分煮て余熱保温15分で完成"]
+    },
+    { id: "rec-2", title: "真鱈と白菜の「ゆず香る白だし豆乳鍋」", dishType: "main", dishLabel: "主菜", style: "jp", mealFit: ["dinner"], timeMin: 15, keepDays: 1,
+      shunIds: ["tara", "hakusai", "shungiku", "yuzu"], img: "https://picsum.photos/seed/rec-taranabe/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 290, p: 28, f: 10, c: 18, saltG: 2.1, vitD: 60, vitC: 32, iron: 28, fiber: 28, calc: 35,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "真鱈切り身", qty: 1, unit: "切れ", aisle: "肉・魚" }, { name: "霜降り白菜", qty: 0.2, unit: "玉", aisle: "青果" }, { name: "香り春菊", qty: 0.3, unit: "束", aisle: "青果" }, { name: "無調整豆乳", qty: 150, unit: "ml", aisle: "日配・乳製品" }],
+      seasonings: [{ name: "白だし", qtyText: "大さじ2" }],
+      steps: ["白菜の芯から白だしで煮る", "真鱈と豆乳を加え弱火で煮る", "春菊とゆず皮をのせて完成"]
+    },
+    { id: "rec-3", title: "牡蠣とほうれん草の鉄分グラタン", dishType: "main", dishLabel: "主菜", style: "west", mealFit: ["lunch", "dinner"], timeMin: 20, keepDays: 2,
+      shunIds: ["kaki", "horenso"], img: "https://picsum.photos/seed/rec-oystergratin/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 380, p: 22, f: 18, c: 30, saltG: 1.7, vitD: 30, vitC: 26, iron: 55, fiber: 22, calc: 42,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "冬牡蠣（加熱用）", qty: 80, unit: "g", aisle: "肉・魚" }, { name: "ちぢみほうれん草", qty: 0.3, unit: "束", aisle: "青果" }, { name: "ピザ用チーズ", qty: 30, unit: "g", aisle: "日配・乳製品" }],
+      seasonings: [{ name: "製菓用米粉", qtyText: "大さじ1" }, { name: "無塩バター", qtyText: "10g" }],
+      steps: ["牡蠣をソテーしほうれん草と米粉ホワイトソースを絡める", "チーズをのせてトースターで焼く"]
+    },
+    { id: "rec-4", title: "規格外みかんの皮ごと甘酢チキン", dishType: "main", dishLabel: "主菜", style: "any", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 3,
+      shunIds: ["mikan", "broccoli"], img: "https://picsum.photos/seed/rec-mikanchicken/480/320", author: "ひらかた太陽農園", isOfficial: true,
+      kcal: 390, p: 29, f: 17, c: 28, saltG: 1.6, vitD: 12, vitC: 55, iron: 20, fiber: 26, calc: 18,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "鶏もも肉", qty: 150, unit: "g", aisle: "肉・魚" }, { name: "完熟みかん", qty: 1, unit: "個", aisle: "青果", priority: "high" }, { name: "冬ブロッコリー", qty: 0.3, unit: "株", aisle: "青果" }],
+      seasonings: [{ name: "しょうゆ", qtyText: "大さじ1" }, { name: "純米酢", qtyText: "大さじ1" }, { name: "きび砂糖", qtyText: "大さじ0.5" }],
+      steps: ["鶏肉をカリッと焼き蒸しブロッコリーを添える", "みかん果汁＋薄切り皮＋醤油・酢で甘酢ダレを煮絡める"]
+    },
+    { id: "rec-6", title: "白菜と豚バラのゆずポン重ね蒸し（途中分岐）", dishType: "main", dishLabel: "主菜", style: "jp", mealFit: ["lunch", "dinner"], timeMin: 15, keepDays: 2,
+      shunIds: ["hakusai", "yuzu"], img: "https://picsum.photos/seed/rec-millefeuille/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 350, p: 21, f: 22, c: 15, saltG: 1.8, vitD: 10, vitC: 35, iron: 18, fiber: 26, calc: 20,
+      hasBranch: true, baseGroupId: "base-hakusai-pork", branchTitle: "子ども用（白だし）⇄ 大人用（ゆず胡椒ポン酢）",
+      sharedSteps: ["白菜と豚バラを交互に重ねて5cm幅に切る", "鍋に敷き詰めて酒大さじ2で12分蒸し煮にする"],
+      branchPoint: "【ここで半分取り分け！】子ども用は優しい白だし、大人用はゆず胡椒＋ポン酢でピリ辛仕上げ！",
+      steps: ["各自のタレをかけていただく"], arrangeLinks: [],
+      ingredients: [{ name: "霜降り白菜", qty: 0.2, unit: "玉", aisle: "青果" }, { name: "豚バラ薄切り", qty: 120, unit: "g", aisle: "肉・魚" }, { name: "冬至ゆず", qty: 0.3, unit: "個", aisle: "青果" }],
+      seasonings: [{ name: "無添加ポン酢", qtyText: "大さじ2" }, { name: "料理酒", qtyText: "大さじ2" }]
+    },
+    { id: "rec-7", title: "鮭とブロッコリーのビタミンDクリーム煮", dishType: "main", dishLabel: "主菜", style: "west", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 2,
+      shunIds: ["broccoli", "horenso"], img: "https://picsum.photos/seed/rec-salmoncream/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 370, p: 28, f: 16, c: 24, saltG: 1.5, vitD: 85, vitC: 48, iron: 26, fiber: 24, calc: 35,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "生鮭切り身", qty: 1, unit: "切れ", aisle: "肉・魚" }, { name: "冬ブロッコリー", qty: 0.3, unit: "株", aisle: "青果" }, { name: "無調整豆乳", qty: 120, unit: "ml", aisle: "日配・乳製品" }],
+      seasonings: [{ name: "無添加コンソメ", qtyText: "小さじ1" }],
+      steps: ["鮭とブロッコリーをソテーし豆乳とコンソメで8分煮込む"]
+    },
+    { id: "rec-m-morning-salmon", title: "塩鮭とふわふわだし巻き卵（朝定番）", dishType: "main", dishLabel: "主菜", style: "jp", mealFit: ["breakfast", "lunch"], timeMin: 10, keepDays: 2,
+      shunIds: [], img: "https://picsum.photos/seed/en-msalmon/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 245, p: 24, f: 13, c: 4, saltG: 1.4, vitD: 70, vitC: 5, iron: 20, fiber: 2, calc: 14,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "甘塩鮭", qty: 1, unit: "切れ", aisle: "肉・魚" }, { name: "卵", qty: 1, unit: "個", aisle: "日配・乳製品" }],
+      seasonings: [{ name: "無添加だしパック", qtyText: "少々" }],
+      steps: ["鮭をグリルで7分焼き、卵1個でミニだし巻きを焼くだけ"]
+    },
+    { id: "rec-m-morning-egg", title: "ほうれん草とチーズの巣ごもり卵", dishType: "main", dishLabel: "主菜", style: "west", mealFit: ["breakfast", "lunch"], timeMin: 7, keepDays: 1,
+      shunIds: ["horenso"], img: "https://picsum.photos/seed/en-megg/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 220, p: 15, f: 15, c: 5, saltG: 0.9, vitD: 25, vitC: 24, iron: 30, fiber: 14, calc: 26,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "卵", qty: 2, unit: "個", aisle: "日配・乳製品" }, { name: "ちぢみほうれん草", qty: 0.25, unit: "束", aisle: "青果" }, { name: "ピザ用チーズ", qty: 15, unit: "g", aisle: "日配・乳製品" }],
+      seasonings: [{ name: "オリーブ油", qtyText: "小さじ1" }],
+      steps: ["フライパンでほうれん草を炒めてくぼみに卵とチーズを落とし蓋して3分"]
+    },
+    { id: "rec-side-1", title: "規格外みかん＆白菜の塩麹コールスロー", dishType: "side", dishLabel: "副菜", style: "any", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 10, keepDays: 3,
+      shunIds: ["mikan", "hakusai"], img: "https://picsum.photos/seed/en-rec4/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 95, p: 2, f: 5, c: 12, saltG: 0.7, vitD: 0, vitC: 42, iron: 10, fiber: 22, calc: 14,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "完熟みかん", qty: 1, unit: "個", aisle: "青果", priority: "high" }, { name: "霜降り白菜", qty: 0.1, unit: "玉", aisle: "青果" }],
+      seasonings: [{ name: "塩麹", qtyText: "小さじ2" }, { name: "オリーブ油", qtyText: "小さじ2" }],
+      steps: ["白菜を千切りにして塩麹を揉み込み、白いワタごとみかんとオリーブ油で和える"]
+    },
+    { id: "rec-side-2", title: "ちぢみほうれん草のごまおひたし", dishType: "side", dishLabel: "副菜", style: "jp", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 6, keepDays: 3,
+      shunIds: ["horenso"], img: "https://picsum.photos/seed/dec-spinach/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 68, p: 4, f: 3, c: 5, saltG: 0.6, vitD: 0, vitC: 35, iron: 36, fiber: 20, calc: 18,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "ちぢみほうれん草", qty: 0.3, unit: "束", aisle: "青果" }],
+      seasonings: [{ name: "しょうゆ", qtyText: "小さじ1" }, { name: "白ごま", qtyText: "小さじ2" }],
+      steps: ["ほうれん草を30秒サッと茹でて冷水にとり、醤油とすりごまで和える"]
+    },
+    { id: "rec-side-3", title: "新れんこんのシャキシャキきんぴら", dishType: "side", dishLabel: "副菜", style: "jp", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 10, keepDays: 4,
+      shunIds: ["renkon"], img: "https://picsum.photos/seed/dec-renkon/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 110, p: 2, f: 4, c: 17, saltG: 0.8, vitD: 0, vitC: 30, iron: 12, fiber: 24, calc: 10,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "新れんこん", qty: 80, unit: "g", aisle: "青果" }],
+      seasonings: [{ name: "純正ごま油", qtyText: "小さじ1" }, { name: "しょうゆ", qtyText: "小さじ1.5" }, { name: "本みりん", qtyText: "小さじ1.5" }],
+      steps: ["薄切りれんこんをごま油で炒め、醤油・みりんを照りよく絡める"]
+    },
+    { id: "rec-side-4", title: "ブロッコリーとゆで卵の塩麹サラダ", dishType: "side", dishLabel: "副菜", style: "west", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 8, keepDays: 2,
+      shunIds: ["broccoli"], img: "https://picsum.photos/seed/dec-broccoli/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 125, p: 9, f: 7, c: 6, saltG: 0.6, vitD: 15, vitC: 58, iron: 18, fiber: 22, calc: 14,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "冬ブロッコリー", qty: 0.25, unit: "株", aisle: "青果" }, { name: "卵", qty: 0.5, unit: "個", aisle: "日配・乳製品" }],
+      seasonings: [{ name: "塩麹", qtyText: "小さじ1" }, { name: "オリーブ油", qtyText: "小さじ1" }],
+      steps: ["2分蒸しブロッコリーとゆで卵を塩麹＋オリーブ油で和える"]
+    },
+    { id: "rec-soup-1", title: "冬大根と油揚げの定番みそ汁", dishType: "soup", dishLabel: "みそ汁・汁物", style: "jp", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 8, keepDays: 2,
+      shunIds: ["daikon"], img: "https://picsum.photos/seed/en-miso1/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 78, p: 5, f: 3, c: 8, saltG: 1.2, vitD: 0, vitC: 12, iron: 14, fiber: 15, calc: 16,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "冬大根", qty: 0.1, unit: "本", aisle: "青果" }, { name: "油揚げ", qty: 0.5, unit: "枚", aisle: "日配・乳製品" }],
+      seasonings: [{ name: "無添加だしパック", qtyText: "1袋" }, { name: "熟成合わせみそ", qtyText: "大さじ1" }],
+      steps: ["だし汁でいちょう切り大根と油揚げを5分煮て、火を止め味噌を溶く"]
+    },
+    { id: "rec-base-b", title: "鶏と冬大根の塩麹生姜スープ（分岐）", dishType: "soup", dishLabel: "みそ汁・汁物", style: "any", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 10, keepDays: 2,
+      shunIds: ["daikon"], img: "https://picsum.photos/seed/en-rec2/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 145, p: 13, f: 5, c: 11, saltG: 1.1, vitD: 10, vitC: 20, iron: 14, fiber: 18, calc: 12,
+      hasBranch: true, baseGroupId: "base-daikon-chicken", branchTitle: "主菜の共通ベースから5分で完成！",
+      sharedSteps: ["大根1/2本と鶏もも肉を無添加だしで10分煮た共通ベースを使用"],
+      branchPoint: "取り分けたベースに塩麹と生姜を足すだけで翌日の汁物が完成！",
+      steps: ["塩麹大さじ1・おろし生姜小さじ1・刻みネギを加えて一煮立ち"], arrangeLinks: ["rec-base-a"],
+      ingredients: [{ name: "冬大根", qty: 0.15, unit: "本", aisle: "青果" }, { name: "鶏もも肉", qty: 60, unit: "g", aisle: "肉・魚" }, { name: "長ねぎ", qty: 0.25, unit: "本", aisle: "青果" }],
+      seasonings: [{ name: "塩麹", qtyText: "大さじ1" }, { name: "無添加だしパック", qtyText: "1袋" }]
+    },
+    { id: "rec-5", title: "新れんこんと豚のすりおろし保温とろみ汁", dishType: "soup", dishLabel: "みそ汁・汁物", style: "jp", mealFit: ["lunch", "dinner"], timeMin: 15, keepDays: 2,
+      shunIds: ["renkon", "daikon"], img: "https://picsum.photos/seed/rec-renkonsoup/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 195, p: 11, f: 9, c: 16, saltG: 1.3, vitD: 8, vitC: 28, iron: 16, fiber: 26, calc: 14,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "豚バラ薄切り", qty: 50, unit: "g", aisle: "肉・魚" }, { name: "新れんこん", qty: 70, unit: "g", aisle: "青果" }],
+      seasonings: [{ name: "熟成合わせみそ", qtyText: "大さじ1" }, { name: "無添加だしパック", qtyText: "1袋" }],
+      steps: ["豚と薄切りれんこんを煮て味噌を溶き、最後にすりおろしれんこんでとろみ保温"]
+    },
+    { id: "rec-soup-tomato", title: "完熟トマトと豆腐の洋風コンソメみそ汁", dishType: "soup", dishLabel: "みそ汁・汁物", style: "west", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 8, keepDays: 1,
+      shunIds: ["tomato"], img: "https://picsum.photos/seed/en-rec6/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 92, p: 6, f: 4, c: 9, saltG: 1.1, vitD: 0, vitC: 22, iron: 16, fiber: 16, calc: 18,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "完熟トマト", qty: 1, unit: "個", aisle: "青果" }, { name: "木綿豆腐", qty: 0.25, unit: "丁", aisle: "日配・乳製品" }],
+      seasonings: [{ name: "熟成合わせみそ", qtyText: "大さじ0.8" }, { name: "オリーブ油", qtyText: "小さじ0.5" }],
+      steps: ["だし汁でトマトと豆腐を3分煮て味噌を溶きオリーブ油を数滴"]
+    },
+    { id: "stp-rice", title: "ほかほか白米（茶碗1杯 150g）", dishType: "staple", dishLabel: "ご飯・主食", style: "jp", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 0, keepDays: 2,
+      shunIds: [], img: "https://picsum.photos/seed/en-rice/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 234, p: 3.8, f: 0.5, c: 55.6, saltG: 0, vitD: 0, vitC: 0, iron: 4, fiber: 6, calc: 2,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "お米（白米）", qty: 65, unit: "g", aisle: "その他", priority: "high" }], seasonings: [],
+      steps: ["炊きたてまたは冷凍ストックを温めていただく"]
+    },
+    { id: "stp-zakkoku", title: "十六雑穀ごはん（150g・食物繊維UP）", dishType: "staple", dishLabel: "ご飯・主食", style: "jp", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 0, keepDays: 2,
+      shunIds: [], img: "https://picsum.photos/seed/en-zakkoku/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 242, p: 5.2, f: 1.2, c: 53.5, saltG: 0, vitD: 0, vitC: 0, iron: 14, fiber: 18, calc: 8,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "お米（白米）", qty: 55, unit: "g", aisle: "その他", priority: "high" }, { name: "国産雑穀ブレンド", qty: 10, unit: "g", aisle: "その他", priority: "high" }], seasonings: [],
+      steps: ["白米に雑穀を混ぜて通常炊飯するだけ"]
+    },
+    { id: "stp-toast", title: "全粒粉トースト（6枚切 1枚）", dishType: "staple", dishLabel: "ご飯・主食", style: "west", mealFit: ["breakfast", "lunch"], timeMin: 3, keepDays: 3,
+      shunIds: [], img: "https://picsum.photos/seed/en-toast/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 165, p: 6.2, f: 2.8, c: 29.0, saltG: 0.7, vitD: 0, vitC: 0, iron: 12, fiber: 16, calc: 6,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "全粒粉食パン", qty: 1, unit: "枚", aisle: "その他" }], seasonings: [],
+      steps: ["トースターでこんがり焼く"]
+    },
+    { id: "stp-udon", title: "温かいうどん（1玉・消化◎）", dishType: "staple", dishLabel: "ご飯・主食", style: "jp", mealFit: ["lunch", "dinner"], timeMin: 5, keepDays: 1,
+      shunIds: [], img: "https://picsum.photos/seed/en-udon/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 240, p: 6.5, f: 0.8, c: 51.0, saltG: 0.6, vitD: 0, vitC: 0, iron: 6, fiber: 8, calc: 4,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "冷凍さぬきうどん", qty: 1, unit: "玉", aisle: "その他" }], seasonings: [],
+      steps: ["レンジまたは熱湯で解凍し、鍋の〆や汁物と合わせる"]
+    },
+    { id: "rec-prep-1", title: "捨てない大根の葉とじゃこのふりかけ", dishType: "prep", dishLabel: "作り置き", style: "jp", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 8, keepDays: 5,
+      shunIds: ["daikon"], img: "https://picsum.photos/seed/en-rec3/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 55, p: 4, f: 3, c: 4, saltG: 0.5, vitD: 22, vitC: 25, iron: 20, fiber: 14, calc: 35,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "冬大根の葉", qty: 0.3, unit: "本分", aisle: "青果" }, { name: "ちりめんじゃこ", qty: 15, unit: "g", aisle: "肉・魚", priority: "high" }],
+      seasonings: [{ name: "純正ごま油", qtyText: "小さじ1" }, { name: "白ごま", qtyText: "小さじ1" }],
+      steps: ["刻んだ大根の葉をごま油で炒め、じゃこ・白ごま・醤油で炒り上げる"]
+    },
+    { id: "rec-prep-2", title: "そのまま完熟みかん（VitC補給）", dishType: "prep", dishLabel: "作り置き", style: "any", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 1, keepDays: 7,
+      shunIds: ["mikan"], img: "https://picsum.photos/seed/dec-mikan/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 45, p: 0.7, f: 0.1, c: 11.5, saltG: 0, vitD: 0, vitC: 35, iron: 2, fiber: 14, calc: 4,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "完熟みかん", qty: 1, unit: "個", aisle: "青果", priority: "high" }], seasonings: [],
+      steps: ["白い筋ごと美味しく食べて食物繊維＆ビタミンCチャージ"]
+    },
+    { id: "rec-prep-3", title: "はちみつゆず＆無糖ヨーグルト", dishType: "prep", dishLabel: "作り置き", style: "west", mealFit: ["breakfast", "lunch"], timeMin: 2, keepDays: 3,
+      shunIds: ["yuzu"], img: "https://picsum.photos/seed/dec-yuzu/480/320", author: "EN•joy公式", isOfficial: true,
+      kcal: 95, p: 4.5, f: 3.0, c: 12.0, saltG: 0.1, vitD: 0, vitC: 20, iron: 2, fiber: 4, calc: 26,
+      hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: [{ name: "無糖ヨーグルト", qty: 100, unit: "g", aisle: "日配・乳製品" }, { name: "冬至ゆず", qty: 0.2, unit: "個", aisle: "青果" }],
+      seasonings: [{ name: "国産純粋はちみつ", qtyText: "小さじ1" }],
+      steps: ["無糖ヨーグルトにゆず皮とはちみつをかけるだけ"]
+    }
+  ];
+
+  function createEmptySeasonMeal() {
+    return { main: "", side: "", soup: "", staple: "", extras: [] };
+  }
+
+  function buildDefaultSeasonWeekMeals() {
+    const bfJp = () => ({ main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-1"] });
+    const bfWest = () => ({ main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-3"] });
+    return [
+      { breakfast: bfJp(),   lunch: { main: "rec-m-morning-egg", side: "rec-side-1", soup: "rec-soup-tomato", staple: "stp-toast", extras: [] }, dinner: { main: "rec-1", side: "rec-side-2", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-2"] } },
+      { breakfast: bfWest(), lunch: createEmptySeasonMeal(), dinner: { main: "rec-base-a", side: "rec-side-1", soup: "rec-soup-1", staple: "stp-rice", extras: ["rec-prep-1"] } },
+      { breakfast: bfJp(),   lunch: createEmptySeasonMeal(), dinner: { main: "rec-7", side: "rec-side-4", soup: "rec-base-b", staple: "stp-zakkoku", extras: [] } },
+      { breakfast: bfWest(), lunch: createEmptySeasonMeal(), dinner: { main: "rec-3", side: "rec-side-1", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-2"] } },
+      { breakfast: bfJp(),   lunch: createEmptySeasonMeal(), dinner: { main: "rec-2", side: "rec-side-3", soup: "rec-5", staple: "stp-rice", extras: [] } },
+      { breakfast: bfWest(), lunch: { main: "rec-4", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, dinner: { main: "rec-6", side: "rec-side-2", soup: "rec-5", staple: "stp-rice", extras: ["rec-prep-2"] } },
+      { breakfast: bfJp(),   lunch: createEmptySeasonMeal(), dinner: { main: "rec-1", side: "rec-side-4", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] } }
+    ];
+  }
+
+  function isValidWeekMeals(arr) {
+    return Array.isArray(arr) && arr.length === 7 && arr[0] && typeof arr[0].dinner === "object";
+  }
+
+  const SEASON_FALLBACK_GUIDES = Object.freeze([
+    {
+      id: "gd-label", tag: "食品表示", title: "加工食品の義務表示7項目チェック",
+      summary: "名称・原材料名（重量順）・アレルゲン・内容量・賞味期限・保存方法・製造者（または販売者）の7項目が基本です。",
+      tips: ["栄養成分表示（熱量・たんぱく質・脂質・炭水化物・食塩相当量）も原則必要", "小規模事業者特例の対象外条件に注意"],
+      prLink: ""
+    },
+    {
+      id: "gd-pack", tag: "小ロット包材", title: "初回30〜50個向け・窓付きクラフト袋＆脱酸素剤の選び方",
+      summary: "乾燥野菜や焼き菓子は防湿バリア袋（KOP/CPP等）＋乾燥剤（シリカゲル）の組み合わせが失敗しにくい王道です。",
+      tips: ["最初は100枚単位の小ロット資材でテスト販売", "耐水シールを使えば冷蔵・結露でも剥がれにくい"],
+      prLink: "https://www.rakuten.co.jp/"
+    },
+    {
+      id: "gd-license", tag: "営業許可", title: "菓子製造業・そうざい製造業とシェアキッチン活用",
+      summary: "自宅キッチンでの製造販売は原則NG。地域のシェアキッチンや営業許可付き工房を時間借りするのが初期費用を抑える近道です。",
+      tips: ["マルシェ出店時は管轄保健所への事前相談が確実", "委託加工（OEM）なら販売者表記でスタート可能"],
+      prLink: ""
+    }
+  ]);
+
+  function normalizeR2SeasonalItem(it, i) {
+    return {
+      id: it.id || "shun-r2-" + i,
+      cat: it.category_code || it.cat || "veg",
+      catLabel: SEC.sanitizePlainText(it.category || it.catLabel || "野菜", 10),
+      name: SEC.sanitizePlainText(it.name || "旬食材", 30),
+      months: Array.isArray(it.months) ? it.months.map(Number) : [new Date().getMonth() + 1],
+      rescue: Number(it.waste_info?.non_shipped_rate_pct ?? it.wastePct ?? 0) >= 12,
+      wastePct: Number(it.waste_info?.non_shipped_rate_pct ?? it.wastePct ?? 14),
+      area: SEC.sanitizePlainText((Array.isArray(it.main_areas) ? it.main_areas.join("・") : it.area) || "全国", 36),
+      topNutri: SEC.sanitizePlainText(it.nutrition_summary || it.topNutri || "八訂栄養データ", 44),
+      img: SEC.sanitizeUrl(it.image_url || it.photo || it.img || "") || `https://picsum.photos/seed/en-s${i}/360/360`,
+      desc: SEC.sanitizePlainText(it.trivia || it.desc || "", 180),
+      wasteReason: SEC.sanitizePlainText(it.waste_info?.loss_reason || it.wasteReason || "", 140),
+      wastePart: SEC.sanitizePlainText(it.waste_part_tip || it.wastePart || "", 120),
+      offspecTip: SEC.sanitizePlainText(it.offspecTip || it.waste_part_tip || "", 120),
+      nutrients: Array.isArray(it.nutrients) && it.nutrients.length
+        ? it.nutrients
+        : [{ n: "ビタミン", v: 86 }, { n: "食物繊維", v: 80 }, { n: "ミネラル", v: 78 }, { n: "抗酸化", v: 74 }],
+      storage: {
+        room: SEC.sanitizePlainText(it.storage_room || it.storage?.room || it.storage_tip || "冷暗所", 80),
+        fridge: SEC.sanitizePlainText(it.storage_fridge || it.storage?.fridge || "野菜室", 80),
+        warm: SEC.sanitizePlainText(it.storage_warm || it.storage?.warm || "余熱保温", 80)
+      }
+    };
+  }
+
+  function normalizeR2RecipeItem(r, i) {
+    const dt = r.dish_type || r.dishType || "main";
+    const labels = { main: "主菜", side: "副菜", soup: "みそ汁・汁物", staple: "ご飯・主食", prep: "作り置き" };
+    return {
+      id: r.id || "rec-r2-" + i,
+      title: SEC.sanitizePlainText(r.title || "旬レシピ", 70),
+      dishType: dt,
+      dishLabel: labels[dt] || r.dishLabel || "主菜",
+      style: r.style || "any",
+      mealFit: Array.isArray(r.meal_fit) ? r.meal_fit : (Array.isArray(r.mealFit) ? r.mealFit : ["breakfast", "lunch", "dinner"]),
+      timeMin: Number(r.prep_time_min ?? r.timeMin ?? 15),
+      keepDays: Number(r.keep_days ?? r.keepDays ?? 2),
+      shunIds: Array.isArray(r.linked_seasonal_ids) ? r.linked_seasonal_ids : (Array.isArray(r.shunIds) ? r.shunIds : []),
+      img: SEC.sanitizeUrl(r.image_url || r.photo || r.img || "") || `https://picsum.photos/seed/en-r${i}/480/320`,
+      author: SEC.sanitizePlainText(r.author || "EN•joy公式", 30),
+      isOfficial: r.isOfficial !== false,
+      kcal: Number(r.nutrition_per_serving?.kcal ?? r.kcal ?? 260),
+      p: Number(r.nutrition_per_serving?.p ?? r.p ?? 18),
+      f: Number(r.nutrition_per_serving?.f ?? r.f ?? 10),
+      c: Number(r.nutrition_per_serving?.c ?? r.c ?? 24),
+      saltG: Number(r.nutrition_per_serving?.salt_g ?? r.saltG ?? 1.2),
+      vitD: Number(r.nutrition_per_serving?.vitD ?? r.vitD ?? 25),
+      vitC: Number(r.nutrition_per_serving?.vitC ?? r.vitC ?? 30),
+      iron: Number(r.nutrition_per_serving?.iron ?? r.iron ?? 20),
+      fiber: Number(r.nutrition_per_serving?.fiber ?? r.fiber ?? 20),
+      calc: Number(r.nutrition_per_serving?.calc ?? r.calc ?? 18),
+      hasBranch: Boolean(r.base_group_id || r.hasBranch),
+      baseGroupId: r.base_group_id || r.baseGroupId || "",
+      branchTitle: SEC.sanitizePlainText(r.branch_title || r.branchTitle || "", 60),
+      sharedSteps: Array.isArray(r.shared_steps) ? r.shared_steps : (Array.isArray(r.sharedSteps) ? r.sharedSteps : []),
+      branchPoint: SEC.sanitizePlainText(r.branch_point || r.branchPoint || "", 140),
+      steps: Array.isArray(r.finish_steps) ? r.finish_steps : (Array.isArray(r.steps) ? r.steps : []),
+      arrangeLinks: Array.isArray(r.arrange_links) ? r.arrange_links : (Array.isArray(r.arrangeLinks) ? r.arrangeLinks : []),
+      ingredients: Array.isArray(r.ingredients) ? r.ingredients.map((ig) => ({
+        name: SEC.sanitizePlainText(ig.name || "", 36),
+        qty: Number(ig.amount_num ?? ig.qty ?? 1),
+        unit: SEC.sanitizePlainText(ig.unit || "個", 12),
+        aisle: SEC.sanitizePlainText(ig.aisle || ig.category || "青果", 16),
+        priority: ig.net_buy_priority || ig.priority || "low"
+      })).filter((x) => x.name) : [],
+      seasonings: Array.isArray(r.seasonings) ? r.seasonings.map((sg) => ({
+        name: SEC.sanitizePlainText(sg.name || "", 30),
+        qtyText: SEC.sanitizePlainText(sg.amount_text || sg.qtyText || "適量", 20)
+      })).filter((x) => x.name) : []
+    };
+  }
+
+  async function getSeasonData() {
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.getSeasonData) {
+      return window.ENJOY_DEMO_DB.getSeasonData();
+    }
+    const draft = loadDraftStore();
+    let shopping = [];
+    try {
+      const off = await getOfflineShopping();
+      if (Array.isArray(off)) shopping = off;
+    } catch {}
+    if (!shopping.length && Array.isArray(draft.season_shopping)) {
+      shopping = draft.season_shopping;
+    }
+
+    let seasonalItems = SEASON_MASTER_SEED.map((x) => ({ ...x }));
+    let recipes = SEASON_RECIPES_SEED.map((x) => ({ ...x }));
+    let newsList = Array.isArray(draft.season_news) ? draft.season_news : [];
+    let syncNote = "12ヶ月図鑑・八訂栄養";
+
+    // R2 静的データがあれば自動マージ（enjoy_seasonal_master / recipes_index / enjoy_daily_feed）
+    if (typeof syncStaticData === "function") {
+      try {
+        const synced = await syncStaticData();
+        const r2s = synced?.data?.seasonal;
+        const r2sArr = Array.isArray(r2s) ? r2s : (r2s?.items || r2s?.seasonal || []);
+        if (Array.isArray(r2sArr) && r2sArr.length) {
+          const ext = r2sArr.map(normalizeR2SeasonalItem);
+          const ids = new Set(ext.map((x) => x.id));
+          seasonalItems = ext.length >= 12 ? ext : [...ext, ...seasonalItems.filter((x) => !ids.has(x.id))];
+          syncNote = "R2 / IndexedDB 同期済";
+        }
+        const r2r = synced?.data?.recipesIndex;
+        const r2rArr = Array.isArray(r2r) ? r2r : (r2r?.recipes_index || r2r?.recipes || []);
+        if (Array.isArray(r2rArr) && r2rArr.length) {
+          const extR = r2rArr.map(normalizeR2RecipeItem);
+          const rIds = new Set(extR.map((x) => x.id));
+          recipes = [...extR, ...recipes.filter((x) => !rIds.has(x.id))];
+          syncNote = "R2 / IndexedDB 同期済";
+        }
+        const df = synced?.data?.dailyFeed;
+        if (df && Array.isArray(df.news) && df.news.length) {
+          newsList = df.news.map((n, idx) => ({
+            id: "r2-nw-" + idx,
+            date: SEC.sanitizePlainText(n.published || todayYmd(), 20),
+            tag: SEC.sanitizePlainText(n.source || "農食ニュース", 24),
+            title: SEC.sanitizePlainText(n.title || "", 90),
+            summary: SEC.sanitizePlainText(n.summary || "", 240),
+            source: "R2自動収集",
+            url: SEC.sanitizeUrl(n.url || "")
+          }));
+        }
+      } catch {}
+    }
+
+    if (Array.isArray(draft.season_user_recipes) && draft.season_user_recipes.length) {
+      recipes = [...draft.season_user_recipes, ...recipes];
+    }
+
+    const weekMeals = isValidWeekMeals(draft.season_weekly_menu)
+      ? draft.season_weekly_menu
+      : buildDefaultSeasonWeekMeals();
+
+    return {
+      currentMonth: new Date().getMonth() + 1,
+      myArea: _currentProfile?.public_area || "",
+      syncNote,
+      seasonalItems,
+      seasonPhotos: Array.isArray(draft.season_photos) ? draft.season_photos : [],
+      votedPhotoIds: Array.isArray(draft.voted_season_photo_ids) ? draft.voted_season_photo_ids : [],
+      recipes,
+      weeklyMenu: weekMeals,
+      weekGoal: draft.season_week_goal || "immune",
+      shoppingList: shopping,
+      boughtChecks: draft.season_bought_checks && typeof draft.season_bought_checks === "object" ? draft.season_bought_checks : {},
+      newsList,
+      marcheEvents: Array.isArray(draft.season_marches) ? draft.season_marches : [],
+      guides: [...SEASON_FALLBACK_GUIDES]
+    };
+  }
+
+  function voteSeasonPhoto(photoId) {
+    if (!photoId) return { ok: false };
+    recordUserSignal("season_vote_photo", { tab: "season", targetId: photoId });
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.voteSeasonPhoto) {
+      return window.ENJOY_DEMO_DB.voteSeasonPhoto(photoId);
+    }
+    const draft = loadDraftStore();
+    if (!Array.isArray(draft.voted_season_photo_ids)) draft.voted_season_photo_ids = [];
+    const exists = draft.voted_season_photo_ids.includes(photoId);
+    if (exists) draft.voted_season_photo_ids = draft.voted_season_photo_ids.filter((x) => x !== photoId);
+    else draft.voted_season_photo_ids.push(photoId);
+    if (Array.isArray(draft.season_photos)) {
+      draft.season_photos = draft.season_photos.map((p) =>
+        p.id === photoId ? { ...p, votes: Math.max(0, Number(p.votes || 0) + (exists ? -1 : 1)) } : p
+      );
+    }
+    saveDraftStoreNow();
+    return { ok: true, active: !exists };
+  }
+
+  async function submitSeasonPhoto(payload) {
+    const title = SEC.sanitizePlainText(payload?.title || "", 60);
+    if (!title) return { ok: false, error: "写真のタイトルを入力してください" };
+    let photoUrl = "";
+    if (payload?.file) {
+      const { blob } = await SEC.convertImageToSafeWebP(payload.file);
+      photoUrl = await blobToDataUrl(blob);
+    }
+    const item = {
+      id: "sp-" + Date.now(),
+      month: Math.max(1, Math.min(12, Number(payload?.month || new Date().getMonth() + 1))),
+      title,
+      area: SEC.sanitizePlainText(payload?.area || _currentProfile?.public_area || "関西", 30),
+      author: _currentProfile?.display_name || "あなた",
+      url: photoUrl,
+      votes: 1,
+      isOfficial: false,
+      createdAt: todayYmd()
+    };
+    recordUserSignal("season_submit_photo", { tab: "season", tag: String(item.month) });
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.submitSeasonPhoto) {
+      return window.ENJOY_DEMO_DB.submitSeasonPhoto(item);
+    }
+    const draft = loadDraftStore();
+    if (!Array.isArray(draft.season_photos)) draft.season_photos = [];
+    draft.season_photos.unshift(item);
+    saveDraftStoreNow();
+    return { ok: true, photo: item };
+  }
+
+  function submitUserRecipe(payload) {
+    const title = SEC.sanitizePlainText(payload?.title || "", 70);
+    if (!title) return { ok: false, error: "レシピ名を入力してください" };
+    const dt = ["main", "side", "soup", "staple", "prep"].includes(payload?.dishType) ? payload.dishType : "main";
+    const labels = { main: "主菜", side: "副菜", soup: "みそ汁・汁物", staple: "ご飯・主食", prep: "作り置き" };
+    const ingredients = Array.isArray(payload?.ingredients)
+      ? payload.ingredients.map((ing) => ({
+          name: SEC.sanitizePlainText(ing?.name || "", 40),
+          qty: Number(ing?.qty ?? 1),
+          unit: SEC.sanitizePlainText(ing?.unit || ing?.amount || "適量", 20),
+          aisle: SEC.sanitizePlainText(ing?.aisle || "青果", 16)
+        })).filter((x) => x.name)
+      : [];
+    const hasBranch = Boolean(payload?.hasBranch);
+    const recipe = {
+      id: "ur-" + Date.now(),
+      title,
+      dishType: dt,
+      dishLabel: labels[dt],
+      style: ["jp", "west", "any"].includes(payload?.style) ? payload.style : "any",
+      mealFit: ["breakfast", "lunch", "dinner"],
+      timeMin: Math.max(5, Math.min(180, Number(payload?.timeMin || 15))),
+      keepDays: 2,
+      shunIds: [],
+      img: "https://picsum.photos/seed/ur-" + (Date.now() % 999) + "/480/320",
+      author: _currentProfile?.display_name || "あなた",
+      isOfficial: false,
+      kcal: Math.max(40, Math.min(2000, Number(payload?.kcal || 320))),
+      p: Math.max(0, Number(payload?.p ?? 16)),
+      f: Math.max(0, Number(payload?.f ?? 11)),
+      c: Math.max(0, Number(payload?.c ?? 26)),
+      saltG: Math.max(0, Number(payload?.saltG ?? 1.4)),
+      vitD: 20, vitC: 30, iron: 20, fiber: 22, calc: 18,
+      hasBranch,
+      baseGroupId: hasBranch ? "ur-br-" + Date.now() : "",
+      branchTitle: hasBranch ? SEC.sanitizePlainText(`${payload?.branchA || "A案"} ⇄ ${payload?.branchB || "B案"}`, 60) : "",
+      sharedSteps: [],
+      branchPoint: hasBranch ? SEC.sanitizePlainText(`A：${payload?.branchA || ""} ／ B：${payload?.branchB || ""}`, 140) : "",
+      arrangeLinks: [],
+      ingredients,
+      seasonings: [],
+      steps: Array.isArray(payload?.steps) ? payload.steps.map((s) => SEC.sanitizePlainText(s, 140)).filter(Boolean) : []
+    };
+    recordUserSignal("season_submit_recipe", { tab: "season", tag: hasBranch ? "branch" : dt });
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.submitUserRecipe) {
+      return window.ENJOY_DEMO_DB.submitUserRecipe(recipe);
+    }
+    const draft = loadDraftStore();
+    if (!Array.isArray(draft.season_user_recipes)) draft.season_user_recipes = [];
+    draft.season_user_recipes.unshift(recipe);
+    saveDraftStoreNow();
+    return { ok: true, recipe };
+  }
+
+  function saveWeeklyMenu(weekMeals, goal) {
+    const cleanMeal = (m) => ({
+      main: SEC.sanitizePlainText(m?.main || "", 48),
+      side: SEC.sanitizePlainText(m?.side || "", 48),
+      soup: SEC.sanitizePlainText(m?.soup || "", 48),
+      staple: SEC.sanitizePlainText(m?.staple || "", 48),
+      extras: Array.isArray(m?.extras) ? m.extras.slice(0, 6).map((x) => SEC.sanitizePlainText(x, 48)).filter(Boolean) : []
+    });
+    const clean = isValidWeekMeals(weekMeals)
+      ? weekMeals.map((d) => ({
+          breakfast: cleanMeal(d.breakfast),
+          lunch: cleanMeal(d.lunch),
+          dinner: cleanMeal(d.dinner)
+        }))
+      : buildDefaultSeasonWeekMeals();
+    const cleanGoal = ["immune", "protein", "rescue"].includes(goal) ? goal : "";
+    recordUserSignal("season_save_weekly", { tab: "season", tag: cleanGoal || "edit" });
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.saveWeeklyMenu) {
+      return window.ENJOY_DEMO_DB.saveWeeklyMenu(clean, cleanGoal);
+    }
+    const draft = loadDraftStore();
+    draft.season_weekly_menu = clean;
+    if (cleanGoal) draft.season_week_goal = cleanGoal;
+    saveDraftStoreNow();
+    return { ok: true, weeklyMenu: clean };
+  }
+
+  async function saveShoppingList(items, boughtChecks) {
+    const clean = Array.isArray(items)
+      ? items.slice(0, 120).map((it, idx) => ({
+          id: it?.id ? String(it.id) : `sh-${idx}-${Date.now()}`,
+          name: SEC.sanitizePlainText(it?.name || "", 48),
+          amount: SEC.sanitizePlainText(it?.amount || "", 30),
+          aisle: SEC.sanitizePlainText(it?.aisle || "その他", 16),
+          done: Boolean(it?.done)
+        })).filter((x) => x.name)
+      : [];
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.saveShoppingList) {
+      return window.ENJOY_DEMO_DB.saveShoppingList(clean, boughtChecks);
+    }
+    const draft = loadDraftStore();
+    draft.season_shopping = clean;
+    if (boughtChecks && typeof boughtChecks === "object") {
+      draft.season_bought_checks = boughtChecks;
+    }
+    saveDraftStoreNow();
+    try {
+      await saveOfflineShopping(clean);
+    } catch {}
+    return { ok: true, shoppingList: clean };
+  }
+
   window.ENJOY_STORE = Object.freeze({
+    getSeasonData,
+    voteSeasonPhoto,
+    submitSeasonPhoto,
+    submitUserRecipe,
+    saveWeeklyMenu,
+    saveShoppingList,
     init,
     isDemo: () => ENV.isDemoMode(),
     getSessionUser: () => _sessionUser,
@@ -2313,6 +3735,9 @@ return {
     createDevRoomInThread,
     promoteRoomToGroup,
     updateDevRoom,
+    addDevRoomAlbumPhoto,
+    cloneRoomAsNextGen,
+    toggleThreadMemberWatcher,
     getPreferences,
     setFontSize,
     setEnchanMode,

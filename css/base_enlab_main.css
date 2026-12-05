@@ -1,8 +1,13 @@
 /* =========================================================
-   EN•joy enLAB Main CSS (css/base_enlab_main.css)
-   ・第1階層：トークルーム（全体タイムライン最新2件＋即返信 / 相手別一覧）｜ さがす（2列⇄淡色マップ）
-   ・第2階層：LINE風トーク画面（上部極簡ヘッダー・会話のみスクロール・下タブ直上固定入力・中央☰ポップアップ）
-   ・第3階層：本格フル画面「開発ルーム」（専用ヘッダー＋専用下5タブ：ホーム/トーク/進行/ボード/詳細）
+   EN•joy enLAB Main CSS (css/base_enlab_main.css) v2.3
+   ・第1階層：上タブ（トークルーム ｜ ご縁さがし）
+     ├ トークルーム：トーク（初期）｜ 開発ルーム（3軸並び替え・熟度バッジ）｜ ともだち
+     └ ご縁さがし：2列リスト ⇄ 淡色マップ（距離円5/15/30km＋縮尺連動下部カード）
+   ・第2階層：LINE風トーク画面（上部極簡・下部固定入力・右上☰中央ポップアップ）
+   ・第3階層：本格フル画面「開発ルーム」（新5タブ：ルーム/トーク/ロードマップ/アトリエ/詳細）
+     ├ ③ロードマップ：5エリア攻略ゲームマップ（必須マス＋寄り道QC/新QCマス・光る道・公開分岐）
+     ├ ④アトリエ：魅せるボード展示工房（イメージ/メニュー3種/成長アルバム/公開ルート・編集スイッチ式）
+     └ ⑤詳細：メンバー役割（開発/見守り）・公開合意ガード・緊急非公開・同意書集約
    ========================================================= */
 
 .enlab-wrap {
@@ -14,7 +19,7 @@
 }
 
 /* =========================================================
-   第1階層：上タブ2つ（トークルーム ｜ さがす）＆ ツールバー
+   第1階層：上タブ2つ（トークルーム ｜ ご縁さがし）＆ ツールバー
    ========================================================= */
 .enlab-tabs {
   position: sticky;
@@ -64,22 +69,62 @@
   border-radius: 999px;
   background: var(--surface-soft, #EFEAE1);
   border: 1px solid var(--line, #E5DDD0);
+  max-width: 100%;
+  overflow-x: auto;
 }
 .enlab-seg-btn {
   border: none;
   background: transparent;
   color: var(--ink-sub, #6E655B);
-  padding: 6px 12px;
+  padding: 6px 11px;
   border-radius: 999px;
   font-size: calc(12px * var(--font-scale, 1));
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
 }
+.enlab-seg.is-3 .enlab-seg-btn {
+  padding: 6px 9.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
+}
+.enlab-seg.is-4 {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.enlab-seg.is-4 .enlab-seg-btn {
+  padding: 7px 4px;
+  font-size: calc(11px * var(--font-scale, 1));
+  text-align: center;
+}
 .enlab-seg-btn.active {
   background: var(--surface, #FFFFFF);
   color: var(--accent, #E06D1F);
   box-shadow: 0 2px 6px rgba(31, 28, 24, 0.08);
+}
+
+.enlab-sort-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.enlab-sort-chip {
+  height: 29px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, #D6CBB8);
+  background: var(--surface, #FFFFFF);
+  color: var(--ink-sub, #6E655B);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.enlab-sort-chip.active {
+  background: var(--accent-soft, #FFF1E6);
+  border-color: var(--accent, #E06D1F);
+  color: var(--accent, #E06D1F);
 }
 
 .enlab-tool-icon-btn {
@@ -129,7 +174,7 @@
 }
 
 /* =========================================================
-   第1階層①：親トーク（全体タイムラインIndex：最新2件＋即返信）
+   第1階層①：開発ルームタイムライン ／ トーク一覧 ／ ともだち名簿
    ========================================================= */
 .enlab-tl-list {
   display: flex;
@@ -171,6 +216,14 @@
   align-items: center;
   gap: 5px;
   flex-wrap: wrap;
+}
+.enlab-score-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  background: rgba(61, 82, 69, 0.12);
+  color: var(--green, #3D5245);
 }
 .enlab-tl-title {
   font-size: calc(15px * var(--font-scale, 1));
@@ -257,13 +310,14 @@
   white-space: nowrap;
 }
 
-/* 相手・グループ一覧（LINE風リスト） */
-.enlab-thread-list {
+.enlab-thread-list,
+.enlab-friend-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.enlab-thread-card {
+.enlab-thread-card,
+.enlab-friend-card {
   width: 100%;
   text-align: left;
   background: var(--surface, #FFFFFF);
@@ -274,12 +328,15 @@
   display: flex;
   align-items: center;
   gap: 11px;
+}
+.enlab-thread-card {
   cursor: pointer;
 }
 .enlab-thread-card:hover {
   border-color: var(--accent, #E06D1F);
 }
-.enlab-thread-ava {
+.enlab-thread-ava,
+.enlab-friend-ava {
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -291,12 +348,20 @@
   place-items: center;
   flex-shrink: 0;
   border: 1px solid var(--line, #E5DDD0);
+  overflow: hidden;
+}
+.enlab-friend-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .enlab-thread-ava.is-group {
   background: rgba(61, 82, 69, 0.14);
   color: var(--green, #3D5245);
 }
-.enlab-thread-main {
+.enlab-thread-main,
+.enlab-friend-main {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -323,6 +388,12 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.enlab-friend-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 .enlab-type-badge {
   padding: 2px 8px;
@@ -351,8 +422,6 @@
 
 /* =========================================================
    第2階層：LINE風トーク画面（2人以上）
-   ・上タブ＆バナーなし／上にトーク名＋右に☰のみ
-   ・会話エリアだけスクロール／文字入力は下タブのすぐ上固定
    ========================================================= */
 .enlab-line-stage {
   position: fixed;
@@ -521,7 +590,7 @@
   place-items: center;
 }
 
-/* 中央ポップアップ：開発ルーム一覧（☰タップ時） */
+/* 中央ポップアップ：開発ルーム一覧 */
 .enlab-center-backdrop {
   position: fixed;
   inset: 0;
@@ -583,7 +652,7 @@
 }
 
 /* =========================================================
-   第3階層：本格フル画面「開発ルーム」（スクショ4枚準拠）
+   第3階層：本格フル画面「開発ルーム」（新5タブ）
    ========================================================= */
 .enlab-ws-overlay {
   position: fixed;
@@ -633,13 +702,23 @@
   border-color: var(--accent, #E06D1F);
   color: #FFFFFF;
 }
+.enlab-ws-pill-btn.is-green {
+  background: var(--green, #3D5245);
+  border-color: var(--green, #3D5245);
+  color: #FFFFFF;
+}
+.enlab-ws-pill-btn.is-danger {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #B91C1C;
+}
 
 .enlab-ws-main {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 12px 12px 20px;
+  padding: 12px 12px 26px;
 }
 .enlab-ws-inner {
   max-width: 680px;
@@ -649,7 +728,6 @@
   gap: 12px;
 }
 
-/* トークタブ専用：会話スクロール＋入力欄固定レイアウト */
 .enlab-ws-main.is-chat-mode {
   padding: 0;
   overflow: hidden;
@@ -688,7 +766,7 @@
   border: 1px solid var(--line, #E5DDD0);
   background: var(--surface-soft, #EFEAE1);
   color: var(--ink, #1F1C18);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 900;
   display: grid;
   place-items: center;
@@ -696,26 +774,25 @@
   flex-shrink: 0;
 }
 
-/* 開発ルーム専用 下5タブ（スクショそのまま） */
 .enlab-ws-nav {
   flex-shrink: 0;
   background: var(--surface, #FFFFFF);
   border-top: 1.5px solid var(--line, #E5DDD0);
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
 }
 .enlab-ws-nav-inner {
   max-width: 680px;
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  gap: 4px;
 }
 .enlab-ws-nav-btn {
   border: none;
   border-radius: 13px;
   background: transparent;
   color: var(--ink-sub, #6E655B);
-  padding: 6px 2px;
+  padding: 6px 1px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -724,12 +801,13 @@
   cursor: pointer;
 }
 .enlab-ws-nav-btn .ws-ic {
-  font-size: 17px;
+  font-size: 16.5px;
   line-height: 1.1;
 }
 .enlab-ws-nav-btn .ws-lb {
-  font-size: 10.5px;
+  font-size: 9.8px;
   font-weight: 800;
+  white-space: nowrap;
 }
 .enlab-ws-nav-btn.active {
   background: var(--accent, #E06D1F);
@@ -737,7 +815,24 @@
   box-shadow: 0 4px 12px rgba(224, 109, 31, 0.28);
 }
 
-/* --- 開発ルーム：ホーム（カレンダー＋2×2カード） --- */
+/* 公開確認カード（トーク上部＆詳細・アトリエ共通） */
+.enlab-pub-req-card {
+  background: linear-gradient(135deg, #FFFBF3 0%, #FFF4E6 100%);
+  border: 1.5px solid rgba(224, 109, 31, 0.45);
+  border-radius: 16px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-shadow: 0 4px 12px rgba(224, 109, 31, 0.1);
+}
+.enlab-pub-req-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+/* --- 開発ルーム共通カード ＆ ①ルーム（コックピット） --- */
 .enlab-ws-card {
   background: var(--surface, #FFFFFF);
   border: 1px solid var(--line, #E5DDD0);
@@ -747,6 +842,144 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.enlab-growth-hero {
+  background: linear-gradient(155deg, #FFFFFF 0%, #FFF9F2 100%);
+  border: 1.5px solid rgba(224, 109, 31, 0.34);
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: var(--shadow-sm, 0 3px 12px rgba(31, 28, 24, 0.06));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.enlab-growth-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.enlab-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--accent, #E06D1F);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 900;
+}
+.enlab-score-num {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink, #1F1C18);
+}
+.enlab-param-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+.enlab-param-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.enlab-param-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.enlab-param-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-soft, #EFEAE1);
+  overflow: hidden;
+}
+.enlab-param-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent, #E06D1F);
+}
+.enlab-param-bar.is-green > i { background: #2F855A; }
+.enlab-param-bar.is-blue > i  { background: #2563EB; }
+.enlab-param-bar.is-gold > i  { background: #D97706; }
+
+.enlab-boost-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.enlab-boost-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface, #FFFFFF);
+  border: 1px solid rgba(224, 109, 31, 0.28);
+  color: var(--ink, #1F1C18);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.enlab-boost-chip.is-unlocked {
+  background: #FFF1E6;
+  color: var(--accent, #E06D1F);
+  border-color: var(--accent, #E06D1F);
+}
+
+/* 10秒ひとくちクエスト */
+.enlab-bite-card {
+  background: linear-gradient(135deg, #FFFBF3 0%, #F4F9F5 100%);
+  border: 1.5px solid rgba(61, 82, 69, 0.28);
+  border-radius: 18px;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.enlab-bite-q {
+  font-size: calc(13.5px * var(--font-scale, 1));
+  font-weight: 900;
+  color: var(--ink, #1F1C18);
+  line-height: 1.45;
+}
+.enlab-bite-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.enlab-bite-opt {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line-strong, #D6CBB8);
+  background: #FFFFFF;
+  color: var(--ink, #1F1C18);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.enlab-bite-opt:hover {
+  border-color: var(--accent, #E06D1F);
+  background: var(--accent-soft, #FFF1E6);
+  color: var(--accent, #E06D1F);
+}
+
+/* 販売目標日バー ＆ カレンダー */
+.enlab-goal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: #FFF8F0;
+  border: 1px solid rgba(224, 109, 31, 0.25);
 }
 .enlab-cal-head {
   display: flex;
@@ -770,20 +1003,18 @@
 .enlab-cal-dow.is-sat { color: #2563EB; }
 .enlab-cal-day {
   position: relative;
-  height: 36px;
+  height: 34px;
   border-radius: 10px;
   border: 1.5px solid transparent;
   background: transparent;
   color: var(--ink, #1F1C18);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   display: grid;
   place-items: center;
   cursor: pointer;
 }
-.enlab-cal-day.is-out {
-  opacity: 0.32;
-}
+.enlab-cal-day.is-out { opacity: 0.32; }
 .enlab-cal-day.is-sun { color: #DC2626; }
 .enlab-cal-day.is-sat { color: #2563EB; }
 .enlab-cal-day.is-selected {
@@ -847,94 +1078,262 @@
   justify-content: space-between;
   gap: 6px;
 }
-.enlab-quick-icon {
-  font-size: 20px;
-}
+.enlab-quick-icon { font-size: 19px; }
 .enlab-quick-badge {
-  padding: 2.5px 9px;
+  padding: 2.5px 8px;
   border-radius: 999px;
   background: var(--accent-soft, #FFF1E6);
   color: var(--accent, #E06D1F);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
+  white-space: nowrap;
 }
 
-/* --- 開発ルーム：進行（5ステップ＋多数決＋やること） --- */
-.enlab-stepper {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-  position: relative;
-}
-.enlab-step-node {
-  border: none;
-  background: transparent;
-  padding: 2px;
+/* =========================================================
+   ③ ロードマップ：攻略ゲームマップ（縦に道が光る5エリア冒険パス）
+   ========================================================= */
+.enlab-rm-hud {
+  background: linear-gradient(145deg, #27322C 0%, #3D5245 100%);
+  color: #FFFFFF;
+  border-radius: 20px;
+  padding: 13px 14px;
+  box-shadow: 0 8px 22px rgba(31, 28, 24, 0.16);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
+  gap: 10px;
 }
-.enlab-step-circle {
-  width: 34px;
-  height: 34px;
+.enlab-rm-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.enlab-rm-lv-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent, #E06D1F);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 900;
+}
+.enlab-rm-exp-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+.enlab-rm-exp-track > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F59E0B, #FDE047);
+}
+.enlab-rm-mini-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.enlab-rm-mini-stat {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 5px 6px;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.enlab-rm-mini-stat strong {
+  display: block;
+  font-size: 13px;
+  color: #FDE68A;
+}
+
+/* 縦スクロール攻略マップ */
+.enlab-rm-map {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 4px 0 8px;
+}
+.enlab-rm-area {
+  position: relative;
+  padding-left: 34px;
+  padding-bottom: 18px;
+}
+.enlab-rm-area:last-child {
+  padding-bottom: 4px;
+}
+/* 縦に伸びる冒険の道 */
+.enlab-rm-area::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 26px;
+  bottom: -6px;
+  width: 4px;
+  border-radius: 99px;
+  background: #D6CBB8;
+}
+.enlab-rm-area:last-child::before {
+  display: none;
+}
+.enlab-rm-area.is-cleared::before {
+  background: linear-gradient(180deg, #10B981, var(--accent, #E06D1F));
+}
+.enlab-rm-area.is-current::before {
+  background: linear-gradient(180deg, var(--accent, #E06D1F), #D6CBB8);
+}
+
+/* エリア節ノード（丸アイコン） */
+.enlab-rm-pin {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  border: 2px solid #CBD5E1;
-  background: #F1F5F9;
-  color: #64748B;
+  border: 3px solid #D6CBB8;
+  background: #FFFFFF;
+  color: var(--ink-sub, #6E655B);
   font-size: 14px;
   font-weight: 900;
   display: grid;
   place-items: center;
+  z-index: 2;
+  cursor: pointer;
 }
-.enlab-step-node.is-done .enlab-step-circle {
+.enlab-rm-area.is-cleared .enlab-rm-pin {
   background: #10B981;
   border-color: #10B981;
   color: #FFFFFF;
 }
-.enlab-step-node.is-cur .enlab-step-circle {
+.enlab-rm-area.is-current .enlab-rm-pin {
   background: var(--accent, #E06D1F);
-  border-color: var(--accent, #E06D1F);
+  border-color: #FFFFFF;
   color: #FFFFFF;
-  box-shadow: 0 0 0 4px rgba(224, 109, 31, 0.22);
-}
-.enlab-step-lb {
-  font-size: 10.5px;
-  font-weight: 800;
-  color: var(--ink-sub, #6E655B);
-  white-space: nowrap;
-}
-.enlab-step-node.is-cur .enlab-step-lb {
-  color: var(--accent, #E06D1F);
-  font-weight: 900;
+  box-shadow: 0 0 0 4px rgba(224, 109, 31, 0.28);
 }
 
-.enlab-step-focus {
-  border: 1.5px solid var(--accent, #E06D1F);
-  border-radius: 16px;
-  background: #FFFBF6;
-  padding: 13px;
+.enlab-rm-area-card {
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: var(--shadow-sm, 0 3px 10px rgba(31, 28, 24, 0.05));
   display: flex;
   flex-direction: column;
   gap: 9px;
 }
-.enlab-step-link-btn {
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--line, #E5DDD0);
-  background: var(--surface, #FFFFFF);
-  color: var(--ink, #1F1C18);
-  font-size: 13px;
-  font-weight: 800;
+.enlab-rm-area.is-current .enlab-rm-area-card {
+  border-color: var(--accent, #E06D1F);
+  background: linear-gradient(160deg, #FFFFFF 0%, #FFF9F2 100%);
+  box-shadow: 0 6px 18px rgba(224, 109, 31, 0.14);
+}
+.enlab-rm-area.is-cleared .enlab-rm-area-card {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+.enlab-rm-area-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  cursor: pointer;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.enlab-rm-area-tag {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-soft, #EFEAE1);
+  color: var(--ink-sub, #6E655B);
+}
+.enlab-rm-area.is-current .enlab-rm-area-tag {
+  background: var(--accent, #E06D1F);
+  color: #FFFFFF;
+}
+.enlab-rm-area.is-cleared .enlab-rm-area-tag {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
 }
 
-/* 多数決投票バー */
+/* 必須マス（メインクエスト） */
+.enlab-rm-node {
+  width: 100%;
+  text-align: left;
+  border-radius: 14px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line, #E5DDD0);
+  background: #FFFDF9;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+.enlab-rm-node.is-main {
+  border-color: rgba(224, 109, 31, 0.55);
+  background: #FFFFFF;
+}
+.enlab-rm-node.is-done {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: #F4FBF7;
+}
+.enlab-rm-node:hover {
+  border-color: var(--accent, #E06D1F);
+}
+.enlab-rm-node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.enlab-rm-stamp {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  background: #FFF1E6;
+  color: var(--accent, #E06D1F);
+  white-space: nowrap;
+}
+.enlab-rm-stamp.is-clear {
+  background: #10B981;
+  color: #FFFFFF;
+}
+.enlab-rm-reward {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--green, #3D5245);
+}
+
+/* 寄り道手法マス（2列） */
+.enlab-rm-side-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.enlab-rm-node.is-side {
+  padding: 8px 9px;
+  border-style: dashed;
+}
+.enlab-rm-node.is-side.is-done {
+  border-style: solid;
+}
+
+.enlab-index-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  background: var(--surface-soft, #EFEAE1);
+  color: var(--ink-sub, #6E655B);
+}
+.enlab-index-badge.is-now {
+  background: var(--accent-soft, #FFF1E6);
+  color: var(--accent, #E06D1F);
+}
 .enlab-poll-opt {
   position: relative;
   width: 100%;
@@ -966,50 +1365,365 @@
   font-weight: 800;
 }
 
-/* --- 開発ルーム：ボード一覧（スクショ4枚目準拠） --- */
-.enlab-board-sec-head {
+/* =========================================================
+   ④ アトリエ：魅せるボード展示工房（編集スイッチ式＋レアリティ枠＋SVGレーダー＋メニューボード3種）
+   ========================================================= */
+.enlab-atelier-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 2px 0;
-  font-size: 13px;
-  font-weight: 900;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.enlab-edit-switch {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong, #D6CBB8);
+  background: #FFFFFF;
   color: var(--ink, #1F1C18);
-}
-.enlab-board-cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-}
-.enlab-bcard {
-  width: 100%;
-  text-align: left;
-  background: var(--surface, #FFFFFF);
-  border: 1px solid var(--line, #E5DDD0);
-  border-radius: 16px;
-  padding: 12px;
-  box-shadow: var(--shadow-sm, 0 2px 8px rgba(31, 28, 24, 0.04));
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   cursor: pointer;
 }
-.enlab-bcard.is-featured {
-  border: 1.5px solid var(--accent, #E06D1F);
-  background: #FFFBF6;
-}
-.enlab-bcard-title {
-  font-size: calc(13.5px * var(--font-scale, 1));
-  font-weight: 900;
-  color: var(--ink, #1F1C18);
-}
-.enlab-bcard-desc {
-  font-size: 11px;
-  line-height: 1.45;
-  color: var(--ink-sub, #6E655B);
+.enlab-edit-switch.is-on {
+  background: var(--accent, #E06D1F);
+  border-color: var(--accent, #E06D1F);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(224, 109, 31, 0.25);
 }
 
-/* ボード内部パーツ（付箋・原価・チェック・ポジショニング図・ゆる約束） */
+/* マイ商品ステータス育成カード（レアリティ進化枠＋4角形SVGレーダー） */
+.enlab-status-stage {
+  border-radius: 22px;
+  padding: 14px;
+  background: #FFFFFF;
+  border: 2px solid var(--line-strong, #D6CBB8);
+  box-shadow: 0 6px 20px rgba(31, 28, 24, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.enlab-status-stage.is-lv2 { border-color: #65A30D; background: linear-gradient(155deg, #FFFFFF, #F7FEE7); }
+.enlab-status-stage.is-lv3 { border-color: #B45309; background: linear-gradient(155deg, #FFFFFF, #FFFBEB); }
+.enlab-status-stage.is-lv4 { border-color: #64748B; background: linear-gradient(155deg, #FFFFFF, #F8FAFC); }
+.enlab-status-stage.is-lv5 {
+  border-color: var(--accent, #E06D1F);
+  background: linear-gradient(145deg, #FFFFFF 0%, #FFF7ED 55%, #FEF3C7 100%);
+  box-shadow: 0 10px 26px rgba(224, 109, 31, 0.22);
+}
+
+.enlab-status-grid {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.enlab-status-thumb {
+  width: 112px;
+  height: 112px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  background: var(--surface-soft, #EFEAE1);
+  box-shadow: 0 4px 12px rgba(31, 28, 24, 0.14);
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.enlab-status-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.enlab-radar-row {
+  display: grid;
+  grid-template-columns: 124px 1fr;
+  gap: 10px;
+  align-items: center;
+}
+.enlab-radar-wrap {
+  width: 124px;
+  height: 124px;
+  display: grid;
+  place-items: center;
+}
+.enlab-radar-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 展示ボード共通（編集OFF時はピカピカ表示） */
+.enlab-ib-card {
+  background: #FFFFFF;
+  border: 1.5px solid var(--line, #E5DDD0);
+  border-radius: 22px;
+  padding: 15px;
+  box-shadow: 0 6px 20px rgba(31, 28, 24, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.enlab-ib-title {
+  font-size: calc(17px * var(--font-scale, 1));
+  font-weight: 900;
+  color: var(--ink, #1F1C18);
+  line-height: 1.35;
+}
+.enlab-ib-copy {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--accent, #E06D1F);
+  line-height: 1.45;
+}
+.enlab-ib-intro {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink, #1F1C18);
+}
+
+/* 🍽️ メニューボード（3テイスト：クラフト紙 / カフェ黒板 / 生成り和紙） */
+.enlab-menu-board {
+  border-radius: 22px;
+  padding: 16px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  box-shadow: 0 8px 24px rgba(31, 28, 24, 0.1);
+}
+.enlab-menu-board.is-kraft {
+  background: linear-gradient(160deg, #F3E4CD 0%, #EAD4B3 100%);
+  border: 2px solid #B58B58;
+  color: #3B2818;
+}
+.enlab-menu-board.is-chalk {
+  background: radial-gradient(circle at top right, #2F3E37 0%, #1F2925 100%);
+  border: 3px solid #7A5434;
+  color: #F8F5EE;
+}
+.enlab-menu-board.is-washi {
+  background: linear-gradient(160deg, #FFFDF9 0%, #F5EFE4 100%);
+  border: 2px solid #3D5245;
+  color: #1F1C18;
+}
+.enlab-menu-head {
+  text-align: center;
+  padding-bottom: 9px;
+  border-bottom: 1.5px dashed currentColor;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.enlab-menu-kicker {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  opacity: 0.78;
+}
+.enlab-menu-row {
+  padding: 10px 11px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.enlab-menu-board.is-chalk .enlab-menu-row {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.enlab-menu-row.is-hidden {
+  opacity: 0.48;
+  border-style: dashed;
+}
+.enlab-menu-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.enlab-menu-price {
+  font-size: 16px;
+  font-weight: 900;
+  white-space: nowrap;
+  color: var(--accent, #E06D1F);
+}
+.enlab-menu-board.is-chalk .enlab-menu-price {
+  color: #FDBA74;
+}
+.enlab-menu-tag {
+  display: inline-block;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  background: var(--accent, #E06D1F);
+  color: #FFFFFF;
+}
+
+/* ビフォー→アフター成長アルバム */
+.enlab-album-rail {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scroll-snap-type: x proximity;
+}
+.enlab-album-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.enlab-album-item {
+  flex: 0 0 166px;
+  scroll-snap-align: start;
+  border-radius: 14px;
+  border: 1.5px solid var(--line, #E5DDD0);
+  background: #FFFDF9;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.enlab-album-grid .enlab-album-item {
+  flex: none;
+  width: 100%;
+}
+.enlab-album-item.is-hidden {
+  opacity: 0.54;
+  border-style: dashed;
+}
+.enlab-album-img {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--surface-soft, #EFEAE1);
+  overflow: hidden;
+}
+.enlab-album-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.enlab-album-stage {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(31, 28, 24, 0.78);
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+}
+.enlab-album-meta {
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+.enlab-album-cap {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ink, #1F1C18);
+  font-weight: 700;
+}
+
+/* 紹介パーツ ＆ 編集時専用アクションバー */
+.enlab-ib-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.enlab-ib-part {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line, #E5DDD0);
+  background: #FAF7F2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.enlab-ib-part.is-hidden {
+  opacity: 0.52;
+  border-style: dashed;
+  background: #F4F2EE;
+}
+.enlab-part-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+}
+.enlab-mini-act {
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, #D6CBB8);
+  background: #FFFFFF;
+  color: var(--ink-sub, #6E655B);
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.enlab-mini-act.is-off {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #B91C1C;
+}
+.enlab-mini-act.is-on {
+  background: rgba(61, 82, 69, 0.12);
+  border-color: var(--green, #3D5245);
+  color: var(--green, #3D5245);
+}
+
+/* 攻略メダル棚 ＆ 公開ルート地図 */
+.enlab-medal-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.enlab-medal-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--line-strong, #D6CBB8);
+  background: #F8F5EF;
+  color: var(--ink-sub, #6E655B);
+  font-size: 11px;
+  font-weight: 800;
+}
+.enlab-medal-chip.is-earned {
+  border-style: solid;
+  border-color: #F59E0B;
+  background: linear-gradient(135deg, #FFFBEB, #FEF3C7);
+  color: #92400E;
+}
+.enlab-proof-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line, #E5DDD0);
+}
+.enlab-proof-tag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(61, 82, 69, 0.1);
+  color: var(--green, #3D5245);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+/* ボード内部パーツ（付箋・原価・チェック・ポジショニング図・パレート図・同意書） */
 .enlab-board-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1095,7 +1809,38 @@
   color: #FFFFFF;
   z-index: 2;
 }
-.enlab-agree-box {
+.enlab-pareto-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.enlab-pareto-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #E5DDD0);
+  background: #FFFDF9;
+}
+.enlab-pareto-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-soft, #EFEAE1);
+  overflow: hidden;
+}
+.enlab-pareto-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent, #E06D1F);
+}
+.enlab-pareto-bar.is-good > i {
+  background: #2F855A;
+}
+
+.enlab-agree-box,
+.enlab-optin-box {
   background: #FFFDF9;
   border: 1.5px solid var(--line-strong, #D6CBB8);
   border-radius: 14px;
@@ -1103,6 +1848,26 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.enlab-optin-scope-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.enlab-optin-chip {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-strong, #D6CBB8);
+  background: #FFFFFF;
+  color: var(--ink, #1F1C18);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.enlab-optin-chip.active {
+  background: rgba(61, 82, 69, 0.12);
+  border-color: var(--green, #3D5245);
+  color: var(--green, #3D5245);
 }
 .enlab-rev-badge {
   padding: 2px 8px;
@@ -1126,7 +1891,7 @@
 }
 
 /* =========================================================
-   第1階層②：さがす（相性おすすめ＋2列リスト ⇄ 国土地理院淡色マップ）
+   第1階層②：ご縁さがし（2列リスト ⇄ 淡色マップ＋距離円＋縮尺連動下部カード）
    ========================================================= */
 .enlab-ai-match-bar {
   padding: 10px 12px;
@@ -1182,7 +1947,7 @@
 }
 .enlab-maker-card {
   background: var(--surface, #FFFFFF);
-  border: 1px solid var(--line, #E5DDD0);
+  border: 1.5px solid var(--line, #E5DDD0);
   border-radius: 16px;
   overflow: hidden;
   box-shadow: var(--shadow-sm, 0 2px 8px rgba(31, 28, 24, 0.05));
@@ -1190,8 +1955,10 @@
   flex-direction: column;
   cursor: pointer;
 }
-.enlab-maker-card:hover {
+.enlab-maker-card:hover,
+.enlab-maker-card.is-selected {
   border-color: var(--accent, #E06D1F);
+  box-shadow: 0 6px 18px rgba(224, 109, 31, 0.18);
 }
 .enlab-maker-media {
   position: relative;
@@ -1287,10 +2054,22 @@
   overflow: hidden;
 }
 
+.enlab-map-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.enlab-map-dist-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 .enlab-map-stage {
   position: relative;
   width: 100%;
-  height: clamp(410px, 64dvh, 580px);
+  height: clamp(290px, 44dvh, 410px);
   border-radius: 20px;
   overflow: hidden;
   border: 1.5px solid var(--line, #E5DDD0);
@@ -1369,27 +2148,29 @@
   transform: rotate(-45deg) scale(1.24);
   box-shadow: 0 0 0 4px rgba(224, 109, 31, 0.3), 0 8px 18px rgba(31, 28, 24, 0.36);
 }
-.enlab-map-float-card {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 10px;
-  z-index: 440;
-  background: rgba(255, 255, 255, 0.97);
-  border: 1.5px solid var(--line, #E5DDD0);
-  border-radius: 16px;
-  padding: 10px;
-  box-shadow: 0 12px 28px rgba(31, 28, 24, 0.22);
+.enlab-map-sync-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.enlab-map-sync-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  backdrop-filter: blur(8px);
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--ink, #1F1C18);
 }
-.enlab-map-float-img {
-  width: 66px;
-  height: 66px;
-  border-radius: 12px;
-  object-fit: cover;
-  flex-shrink: 0;
-  background: var(--surface-soft, #EFEAE1);
+.enlab-map-sync-rail {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scroll-snap-type: x proximity;
+}
+.enlab-map-sync-rail .enlab-maker-card {
+  flex: 0 0 184px;
+  scroll-snap-align: start;
 }

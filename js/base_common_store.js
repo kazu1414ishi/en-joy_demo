@@ -153,7 +153,11 @@
         wantedTopics: await idbGet(IDB_STORES.STATIC, "wanted_topics"),
         scienceColumns: await idbGet(IDB_STORES.STATIC, "science_columns"),
         synonymsFta: await idbGet(IDB_STORES.STATIC, "synonyms_fta_index"),
-        creditsManifest: await idbGet(IDB_STORES.STATIC, "credits_manifest")
+        creditsManifest: await idbGet(IDB_STORES.STATIC, "credits_manifest"),
+        prepScience: await idbGet(IDB_STORES.STATIC, "prep_science_master"),
+        shoppingUnits: await idbGet(IDB_STORES.STATIC, "shopping_unit_master"),
+        pantrySeasonings: await idbGet(IDB_STORES.STATIC, "pantry_seasoning_master"),
+        ftaMenuSeeds: await idbGet(IDB_STORES.STATIC, "fta_menu_seeds")
       };
       applyLiveR2Masters(currentData);
 
@@ -188,7 +192,11 @@
           { keys: ["wanted_topics", "wanted_topics.json"], storeKey: "wanted_topics", prop: "wantedTopics", optional: true },
           { keys: ["science_columns", "science_columns.json"], storeKey: "science_columns", prop: "scienceColumns", optional: true },
           { keys: ["synonyms_fta_index", "synonyms_fta_index.json"], storeKey: "synonyms_fta_index", prop: "synonymsFta", optional: true },
-          { keys: ["credits_manifest", "credits_manifest.json"], storeKey: "credits_manifest", prop: "creditsManifest", optional: true }
+          { keys: ["credits_manifest", "credits_manifest.json"], storeKey: "credits_manifest", prop: "creditsManifest", optional: true },
+          { keys: ["prep_science_master", "prep_science_master.json"], storeKey: "prep_science_master", prop: "prepScience", optional: true },
+          { keys: ["shopping_unit_master", "shopping_unit_master.json"], storeKey: "shopping_unit_master", prop: "shoppingUnits", optional: true },
+          { keys: ["pantry_seasoning_master", "pantry_seasoning_master.json"], storeKey: "pantry_seasoning_master", prop: "pantrySeasonings", optional: true },
+          { keys: ["fta_menu_seeds", "fta_menu_seeds.json"], storeKey: "fta_menu_seeds", prop: "ftaMenuSeeds", optional: true }
         ];
 
         await Promise.all(
@@ -4448,13 +4456,33 @@ return {
         if (Array.isArray(r2Sci) && r2Sci.length) {
           scienceColumns = r2Sci.map((c, idx) => ({
             id: SEC.sanitizePlainText(c.id || `sci-r2-${idx}`, 24),
+            genre: SEC.sanitizePlainText(c.genre || "cook", 24),
+            genreLabel: SEC.sanitizePlainText(c.genreLabel || c.tag || "食の科学", 32),
             tag: SEC.sanitizePlainText(c.tag || "食の科学", 32),
             readMin: Number(c.readMin || 1),
             date: SEC.sanitizePlainText(c.date || todayYmd(), 16),
             title: SEC.sanitizePlainText(c.title || "", 120),
+            catchLine: SEC.sanitizePlainText(c.catchLine || c.keyFact || "", 160),
             summary: SEC.sanitizePlainText(c.summary || "", 360),
             keyFact: SEC.sanitizePlainText(c.keyFact || "", 260),
+            quiz: c.quiz && Array.isArray(c.quiz.options) ? {
+              question: SEC.sanitizePlainText(c.quiz.question || "", 140),
+              options: c.quiz.options.slice(0, 3).map((o) => ({
+                key: SEC.sanitizePlainText(o.key || "", 4),
+                label: SEC.sanitizePlainText(o.label || "", 80)
+              })),
+              answerKey: SEC.sanitizePlainText(c.quiz.answerKey || "A", 4),
+              answerNote: SEC.sanitizePlainText(c.quiz.answerNote || "", 200)
+            } : null,
+            cheatSheet: Array.isArray(c.cheatSheet) ? c.cheatSheet.slice(0, 6).map((row) => ({
+              label: SEC.sanitizePlainText(row.label || "", 40),
+              val: SEC.sanitizePlainText(row.val || "", 100)
+            })) : [],
+            shunNames: Array.isArray(c.shunNames) ? c.shunNames.map((s) => SEC.sanitizePlainText(s, 24)) : [],
+            pairings: Array.isArray(c.pairings) ? c.pairings.map((s) => SEC.sanitizePlainText(s, 60)) : [],
             searchKw: SEC.sanitizePlainText(c.searchKw || "", 24),
+            ftaIng: SEC.sanitizePlainText(c.ftaIng || "", 24),
+            enlabHint: SEC.sanitizePlainText(c.enlabHint || "", 120),
             source: SEC.sanitizePlainText(c.source || "八訂成分表", 80)
           }));
           syncNote = "R2 / IndexedDB 同期済";
@@ -4513,10 +4541,216 @@ return {
       fridgeItems: Array.isArray(draft.season_fridge_items) ? draft.season_fridge_items : SEASON_FRIDGE_SEED.map((x) => ({ ...x })),
       sharedPlans: Array.isArray(draft.season_shared_plans) ? draft.season_shared_plans : SEASON_SHARED_PLANS_SEED.map((x) => ({ ...x })),
       scienceColumns,
+      scienceState: getScienceLocalState(),
+      householdSettings: getHouseholdSettings(),
+      v3Masters: {
+        prepScience: _memStaticResult?.data?.prepScience || null,
+        shoppingUnits: _memStaticResult?.data?.shoppingUnits || null,
+        pantrySeasonings: _memStaticResult?.data?.pantrySeasonings || null,
+        ftaMenuSeeds: _memStaticResult?.data?.ftaMenuSeeds || null
+      },
       dataCredits,
       vegRetail8
     };
   }
+
+  const RAKUTEN_AFF_PREFIX = ""; // 将来アフィリエイトID設定口（空時は楽天公式検索へ直結）
+
+  function buildPrPurchaseUrl(keyword, customUrl) {
+    const raw = String(customUrl || "").trim();
+    if (/^https?:\/\//i.test(raw)) return raw;
+    const q = encodeURIComponent(String(keyword || "").trim() || "無添加 調味料");
+    const dest = `https://search.rakuten.co.jp/search/mall/${q}/`;
+    return RAKUTEN_AFF_PREFIX ? `${RAKUTEN_AFF_PREFIX}${encodeURIComponent(dest)}` : dest;
+  }
+
+  const DEFAULT_PANTRY_ITEMS = Object.freeze([
+    { id: "s-shoyu", category: "醤油", product: "丸大豆しょうゆ", volume: "1L", status: "ok", url: "" },
+    { id: "s-mirin", category: "みりん", product: "本みりん", volume: "500ml", status: "ok", url: "" },
+    { id: "s-sake", category: "料理酒", product: "純米料理酒", volume: "500ml", status: "ok", url: "" },
+    { id: "s-miso", category: "みそ", product: "無添加合わせみそ", volume: "750g", status: "ok", url: "" },
+    { id: "s-sugar", category: "砂糖", product: "きび砂糖", volume: "750g", status: "ok", url: "" },
+    { id: "s-salt", category: "塩", product: "粗塩", volume: "500g", status: "ok", url: "" },
+    { id: "s-vinegar", category: "酢", product: "米酢", volume: "500ml", status: "ok", url: "" },
+    { id: "s-oil", category: "油", product: "国産米油", volume: "900g", status: "ok", url: "" },
+    { id: "s-sesame-oil", category: "ごま油", product: "純正ごま油", volume: "200g", status: "ok", url: "" },
+    { id: "s-dashi", category: "だし", product: "無添加かつお昆布だし", volume: "20包", status: "ok", url: "" }
+  ]);
+
+  const DEFAULT_WEEKLY_STAPLE_ITEMS = Object.freeze([
+    { id: "st-egg", name: "卵", qty: "1パック(10個)", enabled: true, url: "" },
+    { id: "st-milk", name: "牛乳", qty: "1本(1L)", enabled: true, url: "" },
+    { id: "st-natto", name: "納豆", qty: "1セット(3P)", enabled: true, url: "" },
+    { id: "st-tofu", name: "豆腐", qty: "1丁", enabled: false, url: "" },
+    { id: "st-yogurt", name: "ヨーグルト", qty: "1パック(400g)", enabled: false, url: "" },
+    { id: "st-bread", name: "食パン(6枚切)", qty: "1斤", enabled: false, url: "" }
+  ]);
+
+  const DEFAULT_HOUSEHOLD_SETTINGS = Object.freeze({
+    routinePreset: "bento_weekday",
+    staples: { breakfast: "none", lunch: "bento", dinner: "rice" },
+    tastePref: "rich",
+    pantryIds: DEFAULT_PANTRY_ITEMS.map((x) => x.id),
+    weeklyStaples: DEFAULT_WEEKLY_STAPLE_ITEMS.filter((x) => x.enabled).map((x) => x.id),
+    pantryItems: DEFAULT_PANTRY_ITEMS,
+    weeklyStapleItems: DEFAULT_WEEKLY_STAPLE_ITEMS
+  });
+
+  function sanitizePantryItem(it, idx) {
+    const st = it?.status === "low" || it?.status === "out" ? it.status : "ok";
+    const u = String(it?.url || "").trim();
+    return {
+      id: SEC.sanitizePlainText(it?.id || `p-${Date.now()}-${idx}`, 40),
+      category: SEC.sanitizePlainText(it?.category || "調味料", 24),
+      product: SEC.sanitizePlainText(it?.product || "", 60),
+      volume: SEC.sanitizePlainText(it?.volume || "", 24),
+      status: st,
+      url: /^https?:\/\//i.test(u) ? u.slice(0, 300) : ""
+    };
+  }
+
+  function sanitizeStapleItem(it, idx) {
+    const u = String(it?.url || "").trim();
+    return {
+      id: SEC.sanitizePlainText(it?.id || `st-${Date.now()}-${idx}`, 40),
+      name: SEC.sanitizePlainText(it?.name || "定番品", 40),
+      qty: SEC.sanitizePlainText(it?.qty || "", 32),
+      enabled: Boolean(it?.enabled),
+      url: /^https?:\/\//i.test(u) ? u.slice(0, 300) : ""
+    };
+  }
+
+  function getHouseholdSettings() {
+    const draft = loadDraftStore();
+    const raw = draft.household_settings && typeof draft.household_settings === "object" ? draft.household_settings : {};
+    let pantryItems;
+    if (Array.isArray(raw.pantryItems) && raw.pantryItems.length) {
+      pantryItems = raw.pantryItems.map((it, idx) => sanitizePantryItem(it, idx));
+    } else {
+      const legacyIds = Array.isArray(raw.pantryIds) ? raw.pantryIds : DEFAULT_HOUSEHOLD_SETTINGS.pantryIds;
+      pantryItems = DEFAULT_PANTRY_ITEMS.filter((x) => legacyIds.includes(x.id)).map((x) => ({ ...x }));
+      if (!pantryItems.length) pantryItems = DEFAULT_PANTRY_ITEMS.map((x) => ({ ...x }));
+    }
+
+    let weeklyStapleItems;
+    if (Array.isArray(raw.weeklyStapleItems) && raw.weeklyStapleItems.length) {
+      weeklyStapleItems = raw.weeklyStapleItems.map((it, idx) => sanitizeStapleItem(it, idx));
+    } else {
+      const legacySt = Array.isArray(raw.weeklyStaples) ? raw.weeklyStaples : DEFAULT_HOUSEHOLD_SETTINGS.weeklyStaples;
+      weeklyStapleItems = DEFAULT_WEEKLY_STAPLE_ITEMS.map((x) => ({ ...x, enabled: legacySt.includes(x.id) }));
+    }
+
+    return {
+      routinePreset: SEC.sanitizePlainText(raw.routinePreset || DEFAULT_HOUSEHOLD_SETTINGS.routinePreset, 32),
+      staples: {
+        breakfast: SEC.sanitizePlainText(raw.staples?.breakfast || DEFAULT_HOUSEHOLD_SETTINGS.staples.breakfast, 16),
+        lunch: SEC.sanitizePlainText(raw.staples?.lunch || DEFAULT_HOUSEHOLD_SETTINGS.staples.lunch, 16),
+        dinner: SEC.sanitizePlainText(raw.staples?.dinner || DEFAULT_HOUSEHOLD_SETTINGS.staples.dinner, 16)
+      },
+      tastePref: SEC.sanitizePlainText(raw.tastePref || DEFAULT_HOUSEHOLD_SETTINGS.tastePref, 16),
+      pantryItems,
+      weeklyStapleItems,
+      pantryIds: pantryItems.filter((x) => x.status !== "out").map((x) => x.id),
+      weeklyStaples: weeklyStapleItems.filter((x) => x.enabled).map((x) => x.id),
+      favoriteRecipeIds: Array.isArray(raw.favoriteRecipeIds) ? raw.favoriteRecipeIds.map((x) => SEC.sanitizePlainText(x, 64)).filter(Boolean) : []
+    };
+  }
+
+  function toggleFavoriteRecipe(recipeId) {
+    const rid = SEC.sanitizePlainText(recipeId || "", 64);
+    if (!rid) return { ok: false, isFav: false };
+    const cur = getHouseholdSettings();
+    const list = Array.isArray(cur.favoriteRecipeIds) ? [...cur.favoriteRecipeIds] : [];
+    const idx = list.indexOf(rid);
+    let isFav = false;
+    if (idx >= 0) {
+      list.splice(idx, 1);
+    } else {
+      list.push(rid);
+      isFav = true;
+    }
+    saveHouseholdSettings({ favoriteRecipeIds: list });
+    return { ok: true, isFav, favoriteRecipeIds: list };
+  }
+
+  function saveHouseholdSettings(patch = {}) {
+    const prev = getHouseholdSettings();
+    const pantryItems = Array.isArray(patch.pantryItems)
+      ? patch.pantryItems.map((it, idx) => sanitizePantryItem(it, idx))
+      : prev.pantryItems;
+    const weeklyStapleItems = Array.isArray(patch.weeklyStapleItems)
+      ? patch.weeklyStapleItems.map((it, idx) => sanitizeStapleItem(it, idx))
+      : prev.weeklyStapleItems;
+    const next = {
+      ...prev,
+      ...patch,
+      staples: { ...prev.staples, ...(patch.staples || {}) },
+      pantryItems,
+      weeklyStapleItems,
+      pantryIds: pantryItems.filter((x) => x.status !== "out").map((x) => x.id),
+      weeklyStaples: weeklyStapleItems.filter((x) => x.enabled).map((x) => x.id),
+      favoriteRecipeIds: Array.isArray(patch.favoriteRecipeIds) ? patch.favoriteRecipeIds.map((x) => SEC.sanitizePlainText(x, 64)).filter(Boolean) : prev.favoriteRecipeIds
+    };
+    const draft = loadDraftStore();
+    draft.household_settings = next;
+    saveDraftStore(draft);
+    recordUserSignal("household_settings_save", { tab: "season", tag: next.routinePreset });
+    return { ok: true, settings: next };
+  }
+
+
+  function getScienceLocalState() {
+    const draft = loadDraftStore();
+    return {
+      pins: Array.isArray(draft.science_pins) ? draft.science_pins : [],
+      quizAnswers: draft.science_quiz_answers && typeof draft.science_quiz_answers === "object" ? draft.science_quiz_answers : {},
+      reactions: draft.science_reactions && typeof draft.science_reactions === "object" ? draft.science_reactions : {}
+    };
+  }
+
+  function toggleSciencePin(colId, genreKey = "") {
+    if (!colId) return { ok: false, pinned: false };
+    const draft = loadDraftStore();
+    if (!Array.isArray(draft.science_pins)) draft.science_pins = [];
+    const exists = draft.science_pins.includes(colId);
+    if (exists) draft.science_pins = draft.science_pins.filter((x) => x !== colId);
+    else draft.science_pins.unshift(colId);
+    saveDraftStore(draft);
+    if (!exists && genreKey && typeof bumpLocalPrefWeight === "function") {
+      bumpLocalPrefWeight(`sci_${genreKey}`, 0.8);
+    }
+    recordUserSignal("science_pin_toggle", { tab: "season", targetId: colId, tag: exists ? "unpin" : (genreKey || "pin") });
+    return { ok: true, pinned: !exists, pins: draft.science_pins };
+  }
+
+  function recordScienceAction(colId, actionType, meta = {}) {
+    if (!colId || !actionType) return { ok: false };
+    const draft = loadDraftStore();
+    if (actionType === "quiz") {
+      if (!draft.science_quiz_answers || typeof draft.science_quiz_answers !== "object") draft.science_quiz_answers = {};
+      draft.science_quiz_answers[colId] = {
+        choice: SEC.sanitizePlainText(meta.choice || "", 8),
+        correct: Boolean(meta.correct),
+        at: todayYmd()
+      };
+      if (meta.genre && typeof bumpLocalPrefWeight === "function") {
+        bumpLocalPrefWeight(`sci_${meta.genre}`, meta.correct ? 0.3 : 0.6);
+      }
+      recordUserSignal("science_quiz_answer", { tab: "season", targetId: colId, tag: meta.correct ? "correct" : "wrong" });
+    } else {
+      if (!draft.science_reactions || typeof draft.science_reactions !== "object") draft.science_reactions = {};
+      const cur = Array.isArray(draft.science_reactions[colId]) ? draft.science_reactions[colId] : [];
+      if (!cur.includes(actionType)) cur.push(actionType);
+      draft.science_reactions[colId] = cur;
+      if (meta.genre && typeof bumpLocalPrefWeight === "function") {
+        bumpLocalPrefWeight(`sci_${meta.genre}`, actionType === "try" ? 1.0 : 0.5);
+      }
+      recordUserSignal(`science_react_${actionType}`, { tab: "season", targetId: colId, tag: meta.genre || "" });
+    }
+    saveDraftStore(draft);
+    return { ok: true, state: getScienceLocalState() };
+  }
+
 
   function voteSeasonPhoto(photoId) {
     if (!photoId) return { ok: false };
@@ -4935,6 +5169,12 @@ return {
 
   window.ENJOY_STORE = Object.freeze({
     getSeasonData,
+    getHouseholdSettings,
+    saveHouseholdSettings,
+    toggleFavoriteRecipe,
+    buildPrPurchaseUrl,
+    toggleSciencePin,
+    recordScienceAction,
     voteSeasonPhoto,
     submitSeasonPhoto,
     submitUserRecipe,

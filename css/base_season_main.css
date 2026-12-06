@@ -2117,3 +2117,1423 @@
   color: var(--ink-sub, #6E655B);
   flex-wrap: wrap;
 }
+
+/* =========================================================
+   v2.9.3 追加：レシピ・献立スマートバー ／ 食の科学2.0・マルシェボタン ／ エンちゃん被り防止
+   ========================================================= */
+.season-wrap {
+  padding-bottom: 112px !important;
+}
+
+.season-btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #e2ddd3;
+  background: #ffffff;
+  color: #2f2a24;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.season-btn-sm:hover {
+  background: #fff7ed;
+  border-color: #f97316;
+}
+
+.season-btn-sm.is-primary {
+  background: #ea580c;
+  border-color: #ea580c;
+  color: #ffffff;
+}
+
+.season-btn-sm.is-primary:hover {
+  background: #c2410c;
+  border-color: #c2410c;
+}
+
+.season-wk-smartbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #e7e1d6;
+  box-shadow: 0 1px 3px rgba(47, 42, 36, 0.04);
+}
+
+.season-wk-smart-metrics {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #474139;
+}
+
+.season-wk-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.season-wk-drawer {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #faf7f2;
+  border: 1px dashed #d6cfc2;
+}
+
+/* 右下フローティングエンちゃんとのボタン被りを緩和 */
+.season-quickmeal-bar,
+.season-pioneer-banner {
+  padding-right: 48px;
+}
+
+/* =========================================================
+   v3.0 Step 2-B：2面ボード切替 ＆ 仕込みジャッジカード
+   ========================================================= */
+.v3-board-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #ede8df;
+}
+
+.v3-board-tab {
+  min-height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #575047;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.v3-board-tab.active {
+  background: #ffffff;
+  color: #ea580c;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.v3-prep-row {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border-left: 4px solid #16a34a;
+  display: grid;
+  gap: 3px;
+}
+
+.v3-prep-row.is-freeze {
+  border-left-color: #2563eb;
+  background: #eff6ff;
+}
+
+.v3-prep-row.is-just_before {
+  border-left-color: #ea580c;
+  background: #fff7ed;
+}
+
+/* =========================================================
+   v3.1 引き算UI：線画SVG・ライトイエロー入力・4タブ基本設定・7日間縦一覧
+   ========================================================= */
+.v3-ico {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  flex-shrink: 0;
+}
+
+.season-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+/* 右上の既存「献立シェア」ボタンを主役オレンジから控えめスタイルへ抑制 */
+.season-toolbar .btn-primary {
+  background: #ffffff !important;
+  color: #575047 !important;
+  border: 1px solid #ddd6ca !important;
+  box-shadow: none !important;
+}
+
+.v3-top-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e7e1d6;
+}
+
+.v3-strip-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #474139;
+}
+
+.v3-icon-btn,
+.v3-info-btn,
+.v3-icon-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid #e2ddd3;
+  background: #ffffff;
+  color: #575047;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.v3-info-btn {
+  width: 24px;
+  height: 24px;
+  border-color: transparent;
+  background: #f5f2ec;
+  color: #78716c;
+}
+
+.v3-info-btn:hover {
+  color: #ea580c;
+  background: #fff7ed;
+}
+
+.v3-icon-del {
+  width: 28px;
+  height: 28px;
+  color: #a8a29e;
+}
+
+.v3-icon-del:hover {
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.v3-board-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.v3-today-slim {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+}
+
+.v3-tag-accent {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ea580c;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.v3-prep-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.v3-prep-pill.is-freeze {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.v3-prep-pill.is-fridge {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.v3-prep-pill.is-just_before {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.v3-cook-row,
+.v3-day-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #e7e1d6;
+  background: #ffffff;
+}
+
+.v3-cook-row.is-done {
+  background: #f8fafc;
+  opacity: 0.6;
+}
+
+.v3-cook-row.is-done .v3-cook-title {
+  text-decoration: line-through;
+}
+
+.v3-cook-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #2f2a24;
+}
+
+.v3-day-row.is-open {
+  border-color: #ea580c;
+  background: #fff7ed;
+}
+
+.v3-day-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #f5f2ec;
+  color: #474139;
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.v3-bento-tag {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.v3-counter-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #e7e1d6;
+  background: #fffdf5;
+}
+
+/* 4タブ基本設定モーダル ＆ ライトイエロー入力欄 */
+.v3-hs-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.v3-hs-tab {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid #e2ddd3;
+  background: #ffffff;
+  color: #575047;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.v3-hs-tab.active {
+  background: #2f2a24;
+  border-color: #2f2a24;
+  color: #ffffff;
+}
+
+.v3-hs-section {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid #e7e1d6;
+  background: #faf8f4;
+}
+
+.v3-input-yl {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid #e5dcc5;
+  background: #fffdf2;
+  color: #2f2a24;
+  font-size: 12px;
+}
+
+.v3-input-yl:focus {
+  outline: none;
+  border-color: #ea580c;
+  background: #ffffff;
+}
+
+.v3-stock-row {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid #e7e1d6;
+  background: #faf8f4;
+}
+
+.v3-stock-top,
+.v3-stock-bottom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.v3-status-btn,
+.v3-status-pill {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.v3-status-btn.is-ok,
+.v3-status-pill.is-ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.v3-status-btn.is-low,
+.v3-status-pill.is-low {
+  background: #fef9c3;
+  color: #854d0e;
+  border-color: #fde047;
+}
+
+.v3-status-btn.is-out,
+.v3-status-pill.is-out {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+/* =========================================================
+   v3.2 写真付き1食プレート組み立て ＆ 1タップピッカー
+   ========================================================= */
+.v3-plate-card {
+  display: grid;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 14px;
+  border: 1px solid #e7e1d6;
+  background: #ffffff;
+}
+
+.v3-plate-card.is-today {
+  border-color: #f97316;
+  box-shadow: 0 2px 10px rgba(234, 88, 12, 0.08);
+}
+
+.v3-plate-card.is-done {
+  opacity: 0.58;
+  background: #f8fafc;
+}
+
+.v3-plate-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.v3-day-badge.is-today {
+  background: #ea580c;
+  color: #ffffff;
+}
+
+.v3-plate-body {
+  display: grid;
+  gap: 6px;
+}
+
+.v3-plate-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px;
+  border-radius: 10px;
+  background: #faf8f4;
+  border: 1px solid #efeae0;
+}
+
+.v3-plate-mainbtn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.v3-plate-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 9px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #ede8df;
+}
+
+.v3-thumb-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #8c8275;
+}
+
+.v3-plate-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.v3-plate-tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+}
+
+.v3-slot-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.v3-slot-pill.is-main {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.v3-slot-pill.is-side {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.v3-slot-pill.is-soup {
+  background: #fef9c3;
+  color: #854d0e;
+}
+
+.v3-plate-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #2f2a24;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.3;
+}
+
+.v3-plate-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.v3-plate-addbar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.v3-add-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px dashed #d6cfc2;
+  background: #fffdf8;
+  color: #575047;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.v3-add-chip:hover {
+  border-color: #ea580c;
+  color: #ea580c;
+  background: #fff7ed;
+}
+
+.v3-plate-empty-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 11px;
+  border-radius: 12px;
+  border: 1px dashed #dfd8cc;
+  background: #faf8f4;
+}
+
+.v3-plate-empty-row.is-today {
+  border-color: #f97316;
+  background: #fff7ed;
+}
+
+/* 写真付きピッカー */
+.v3-picker-list {
+  display: grid;
+  gap: 7px;
+  max-height: 54vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.v3-picker-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 11px;
+  border: 1px solid #e7e1d6;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.v3-picker-card:hover,
+.v3-picker-card.is-current {
+  border-color: #ea580c;
+  background: #fff7ed;
+}
+
+.v3-picker-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.v3-picker-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #2f2a24;
+  line-height: 1.3;
+}
+
+.v3-picker-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #78716c;
+}
+
+/* 献立を組む：スタイル切替 */
+.v3-style-btn {
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid #e2ddd3;
+  background: #ffffff;
+  color: #474139;
+  cursor: pointer;
+  text-align: center;
+}
+
+.v3-style-btn.active {
+  border-color: #ea580c;
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+/* 1週間一覧ミニサムネ＆副菜チップ */
+.v3-mini-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #ede8df;
+}
+
+.v3-mini-chip {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #f5f2ec;
+  color: #575047;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* =========================================================
+   v3.3 作るリスト：区分別・使う材料別グルーピング
+   ========================================================= */
+.v3-group-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.v3-group-card {
+  display: grid;
+  gap: 7px;
+  padding: 10px 11px;
+  border-radius: 13px;
+  border: 1px solid #e7e1d6;
+  background: #ffffff;
+}
+
+.v3-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.v3-task-chk {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 3px;
+  cursor: pointer;
+}
+
+.v3-plate-item.is-done {
+  opacity: 0.52;
+  background: #f8fafc;
+}
+
+.v3-plate-item.is-done .v3-plate-title {
+  text-decoration: line-through;
+}
+
+.v3-day-mini {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #ede8df;
+  color: #474139;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* =========================================================
+   v3.4 材料×同じ下準備バッチ集約（分量合算・衛生順）
+   ========================================================= */
+.v3-zone-divider {
+  font-size: 11px;
+  font-weight: 800;
+  color: #78716c;
+  letter-spacing: 0.03em;
+  padding: 2px 4px 0;
+}
+
+.v3-batch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid #ece6db;
+  background: #fffdf8;
+}
+
+.v3-batch-row.is-merged {
+  border-color: #fed7aa;
+  background: #fff7ed;
+}
+
+.v3-batch-row.is-done {
+  opacity: 0.52;
+  background: #f8fafc;
+}
+
+.v3-batch-row.is-done .v3-batch-label {
+  text-decoration: line-through;
+}
+
+.v3-batch-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.v3-batch-main input[type="checkbox"] {
+  margin-top: 2px;
+}
+
+.v3-batch-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.v3-batch-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.v3-batch-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #2f2a24;
+}
+
+.v3-qty-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #2f2a24;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.v3-merge-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ea580c;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.v3-batch-usages {
+  font-size: 11px;
+  color: #6b6359;
+  line-height: 1.35;
+}
+
+/* =========================================================
+   v3.5 1品目アンカー系統図ウィザード ＆ 数珠つなぎ派生プレビュー
+   ========================================================= */
+.v3-wiz-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.v3-wiz-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid #e7e1d6;
+  background: #fffdf8;
+  color: #2f2a24;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.v3-wiz-card:hover {
+  border-color: #ea580c;
+  background: #fff7ed;
+}
+
+.v3-wiz-card.is-urgent {
+  border-color: #f97316;
+  background: #fff7ed;
+}
+
+.v3-derive-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  border: 1px solid #e7e1d6;
+  background: #ffffff;
+}
+
+.v3-derive-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #f0fdf4;
+  color: #15803d;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.v3-derive-tag.is-anchor {
+  background: #ea580c;
+  color: #ffffff;
+}
+
+/* =========================================================
+   v3.6 3タブ化・大画面ビルダー・保存＆切り方ガイド・★定番バッジ
+   ========================================================= */
+.v3-board-switcher.is-three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.v3-build-stage {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid #e7e1d6;
+  background: #ffffff;
+}
+
+.v3-build-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.v3-prep-pill.is-clickable {
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.v3-guide-row {
+  display: grid;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #faf8f4;
+  border: 1px solid #ece6db;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.v3-icon-btn.is-fav {
+  border-color: #f59e0b;
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.v3-fav-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #fef3c7;
+  color: #b45309;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.v3-new-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #ffedd5;
+  color: #c2410c;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* =========================================================
+   v3.7 4ボタンFTA入口・最終確認バー・季節優先お気に入り棚
+   ========================================================= */
+.v3-entry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.v3-entry-card {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  padding: 14px 12px;
+  border-radius: 14px;
+  border: 1.5px solid #e7e1d6;
+  background: #fffdf8;
+  color: #2f2a24;
+  text-align: left;
+  cursor: pointer;
+}
+
+.v3-entry-card:hover {
+  border-color: #ea580c;
+  background: #fff7ed;
+}
+
+.v3-entry-card.is-accent {
+  border-color: #fdba74;
+  background: #fff7ed;
+}
+
+.v3-entry-card strong {
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+
+.v3-entry-card span:not(.v3-entry-ico) {
+  font-size: 11px;
+  color: #78716c;
+  line-height: 1.35;
+}
+
+.v3-entry-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid #ece6db;
+  color: #ea580c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.v3-fta-choice {
+  display: grid;
+  gap: 3px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1.5px solid #e7e1d6;
+  background: #fffdf8;
+  color: #2f2a24;
+  text-align: left;
+  cursor: pointer;
+}
+
+.v3-fta-choice:hover {
+  border-color: #ea580c;
+  background: #fff7ed;
+}
+
+.v3-fta-choice strong {
+  font-size: 13.5px;
+}
+
+.v3-fta-choice span {
+  font-size: 11.5px;
+  color: #78716c;
+}
+
+.v3-wiz-card.is-selected {
+  border-color: #ea580c;
+  background: #fff7ed;
+  box-shadow: inset 0 0 0 1px #ea580c;
+}
+
+.v3-confirm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: #faf8f4;
+  border: 1px solid #ece6db;
+}
+
+/* 季節優先お気に入りレシピ棚 */
+.v3-fav-shelf {
+  display: grid;
+  gap: 8px;
+  padding: 11px;
+  border-radius: 14px;
+  border: 1px solid #e7e1d6;
+  background: #ffffff;
+}
+
+.v3-fav-shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.v3-fav-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.v3-fav-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid #efeae0;
+  background: #faf8f4;
+}
+
+.v3-fav-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.v3-fav-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #2f2a24;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.v3-season-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* =========================================================
+   v3.8 コストキャップバッジ ＆ 案A×案B中継画面
+   ========================================================= */
+.v3-anchor-summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1.5px solid #fdba74;
+  background: #fff7ed;
+}
+
+.v3-fta-choice.is-budget {
+  border-color: #fdba74;
+  background: #fff7ed;
+}
+
+.v3-cost-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.v3-cost-pill.is-low {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.v3-cost-pill.is-mid {
+  background: #f5f2ec;
+  color: #575047;
+}
+
+.v3-cost-pill.is-high {
+  background: #fdf2f8;
+  color: #be185d;
+  border: 1px solid #fbcfe8;
+}
+
+/* =========================================================
+   v3.9 『旬のもの』完全統一：3列正方形写真カード ＆ オレンジ絞り込みピル
+   ========================================================= */
+.v3-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.v3-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.v3-filter-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #e2ddd3;
+  background: #ffffff;
+  color: #575047;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.v3-filter-pill.active {
+  background: #ea580c;
+  border-color: #ea580c;
+  color: #ffffff;
+}
+
+.v3-sort-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #d6cfc2;
+  background: #f8f6f2;
+  color: #474139;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.v3-picker-scroll {
+  max-height: 56vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.v3-photo-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.v3-photo-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 12px;
+  border: 1.5px solid #e7e1d6;
+  background: #ffffff;
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, transform 0.1s ease;
+}
+
+.v3-photo-card:hover {
+  border-color: #f97316;
+}
+
+.v3-photo-card.is-selected {
+  border-color: #ea580c;
+  box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.18);
+}
+
+.v3-photo-card.is-shelf {
+  cursor: default;
+}
+
+.v3-photo-clickarea {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  flex: 1;
+}
+
+.v3-photo-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: #ede8df;
+  overflow: hidden;
+}
+
+.v3-photo-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.v3-photo-empty {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #8c8275;
+}
+
+.v3-photo-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff7ed;
+}
+
+.v3-photo-badge {
+  position: absolute;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(28, 25, 23, 0.78);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  max-width: calc(100% - 10px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3-photo-badge.is-tl {
+  top: 5px;
+  left: 5px;
+}
+
+.v3-photo-badge.is-tr {
+  top: 5px;
+  right: 5px;
+}
+
+.v3-photo-badge.is-bl {
+  bottom: 5px;
+  left: 5px;
+}
+
+.v3-photo-badge.is-accent {
+  background: #ea580c;
+}
+
+.v3-photo-badge.is-fav {
+  background: #d97706;
+}
+
+.v3-photo-badge.is-season {
+  background: #047857;
+}
+
+.v3-photo-badge.is-low {
+  background: rgba(29, 78, 216, 0.85);
+}
+
+.v3-photo-badge.is-high {
+  background: rgba(190, 24, 93, 0.85);
+}
+
+.v3-photo-body {
+  padding: 6px 6px 7px;
+  display: grid;
+  gap: 2px;
+}
+
+.v3-photo-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #2f2a24;
+  line-height: 1.28;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.v3-photo-sub {
+  font-size: 9.5px;
+  color: #78716c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3-shelf-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px 6px;
+}
+
+.v3-mini-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid #e2ddd3;
+  background: #faf8f4;
+  color: #575047;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.v3-mini-act.is-fav {
+  border-color: #f59e0b;
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.v3-mini-act.is-add {
+  flex: 1;
+  background: #ffffff;
+}
+
+.v3-mini-act.is-add:hover {
+  border-color: #ea580c;
+  color: #ea580c;
+}

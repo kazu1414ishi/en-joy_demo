@@ -49,7 +49,7 @@
       TAB_DOTS: "enjoy_pref_tab_dots",     // 下5タブのテラコッタドット状態
       AREA: "enjoy_pref_area",             // 地域フィルタ設定
       AI_QUOTA: "enjoy_ai_quota_v1",       // AI 1日上限カウンター
-      DRAFT_STORE: "enjoy_draft_store_v1"  // A案：未実装テーブル用の仮保存箱
+      DRAFT_STORE: "enjoy_draft_store_v1", SEASON_LOCAL_PROFILE: "enjoy_season_local_profile_v27"  // A案：未実装テーブル用の仮保存箱
     }),
 
     // 下5タブ固定定義（英語タブ名統一）

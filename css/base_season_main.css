@@ -905,3 +905,1215 @@
   font-size: 11.5px;
   font-weight: 800;
 }
+/* =========================================================
+   EN•joy 役立ち v2.6 追加スタイル
+   ・調理法マトリックス（形状×加熱・未開拓マス）
+   ・親レシピ統合（基本のからあげ方式）＆差分チップ＆味こさ自動メーター
+   ・2ヶ月先WANTED ＆ 📸写真ポイ投げ×🕵️特定班ボード
+   ・並び替え工程ブロック投稿（安全加熱警告・突合Lint・類似重複ガード）
+   ・🍳クッキングモード（特大ステップ・ズレないタイマー・途中分岐）＆⚡5秒レポ
+   ========================================================= */
+
+/* --- 食材カルテ：調理法マトリックス（形状×加熱・未開拓マス） --- */
+.season-matrix-box {
+  padding: 10px 11px;
+  border-radius: 14px;
+  background: #FAF7F2;
+  border: 1px solid var(--line, #E5DDD0);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.season-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.season-matrix-cell {
+  border-radius: 11px;
+  padding: 7px 6px;
+  border: 1.5px solid var(--line, #E5DDD0);
+  background: var(--surface, #FFFFFF);
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink, #1F1C18);
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.season-matrix-cell:active { transform: scale(0.97); }
+.season-matrix-cell.is-hit {
+  border-color: var(--accent, #E06D1F);
+  background: var(--accent-soft, #FFF1E6);
+  color: var(--accent, #E06D1F);
+}
+.season-matrix-cell.is-open {
+  border-style: dashed;
+  background: #FFFDF9;
+  color: var(--ink-sub, #6E655B);
+}
+.season-matrix-cell small {
+  font-size: 9.5px;
+  font-weight: 800;
+  opacity: 0.88;
+}
+
+/* --- マイ味覚プリセットバー ＆ 味こさ自動メーター --- */
+.season-taste-pref-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 11px;
+  border-radius: 14px;
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
+  flex-wrap: wrap;
+}
+.season-taste-pills {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface-soft, #EFEAE1);
+}
+.season-taste-pill {
+  border: none;
+  background: transparent;
+  color: var(--ink-sub, #6E655B);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.season-taste-pill.active {
+  background: var(--accent, #E06D1F);
+  color: #FFFFFF;
+}
+
+.season-taste-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.season-taste-tag.is-thin   { background: #ECFDF5; color: #047857; }
+.season-taste-tag.is-normal { background: #F3F4F6; color: #374151; }
+.season-taste-tag.is-thick  { background: #FFF1E6; color: #C2410C; }
+.season-taste-tag.is-rich   { background: #FEF2F2; color: #B91C1C; }
+
+.season-auto-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.season-auto-chip {
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  background: var(--surface-soft, #EFEAE1);
+  color: var(--ink-sub, #6E655B);
+  font-size: 10px;
+  font-weight: 800;
+}
+.season-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  color: #92400E;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+/* --- 🎯 2ヶ月先・旬レシピWANTED ＆ 📸特定班ボード --- */
+.season-wanted-wrap {
+  background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%);
+  border: 1.5px solid rgba(224, 109, 31, 0.42);
+  border-radius: 18px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.season-wanted-rail {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+@media (max-width: 520px) {
+  .season-wanted-rail {
+    grid-template-columns: 1fr;
+  }
+}
+.season-wanted-card {
+  background: var(--surface, #FFFFFF);
+  border: 1px solid var(--line, #E5DDD0);
+  border-radius: 13px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.season-wanted-top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.season-wanted-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.season-detective-card {
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.season-detective-draft {
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: #FAF7F2;
+  border: 1px dashed var(--accent, #E06D1F);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+.season-pioneer-banner {
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: #ECFDF5;
+  border: 1.5px dashed rgba(16, 185, 129, 0.5);
+  color: #065F46;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* --- 親レシピ統合カード（基本のからあげ方式）＆差分チップ --- */
+.season-parent-card {
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(31, 28, 24, 0.05));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.season-parent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--line, #E5DDD0);
+}
+.season-variant-rail {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 1px 0 3px;
+  -webkit-overflow-scrolling: touch;
+}
+.season-variant-chip {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, #D6CBB8);
+  background: #FAF7F2;
+  color: var(--ink-sub, #6E655B);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.season-variant-chip.active {
+  background: var(--accent, #E06D1F);
+  border-color: var(--accent, #E06D1F);
+  color: #FFFFFF;
+}
+
+/* --- レシピ詳細：1タップ濃度変換・構造固定・推し銘柄・前回自分メモ --- */
+.season-conc-bar {
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: #FFF7ED;
+  border: 1px solid rgba(224, 109, 31, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.season-conc-btns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.season-conc-btn {
+  border: 1.5px solid var(--line-strong, #D6CBB8);
+  background: #FFFFFF;
+  color: var(--ink, #1F1C18);
+  border-radius: 10px;
+  padding: 6px 4px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.season-conc-btn.active {
+  background: var(--accent, #E06D1F);
+  border-color: var(--accent, #E06D1F);
+  color: #FFFFFF;
+}
+.season-brand-pill {
+  display: block;
+  margin-top: 2px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: #FEF3C7;
+  color: #92400E;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.season-struct-tag {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #E5E7EB;
+  color: #4B5563;
+  font-size: 9.5px;
+  font-weight: 800;
+  margin-left: 4px;
+}
+.season-my-memo-banner {
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: #EFF6FF;
+  border-left: 3.5px solid #2563EB;
+  color: #1E40AF;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+/* --- 🧩 並び替え工程ブロック投稿・自動Lint・安全ガード --- */
+.season-block-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.season-block-item {
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: #FFFDF9;
+  border: 1.5px solid var(--line, #E5DDD0);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.season-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.season-block-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+.season-block-tag.is-prep   { background: #DCFCE7; color: #166534; }
+.season-block-tag.is-cook   { background: #FFEDD5; color: #C2410C; }
+.season-block-tag.is-season { background: #FEF3C7; color: #92400E; }
+.season-block-tag.is-branch { background: #EDE9FE; color: #6D28D9; }
+
+.season-block-controls {
+  display: inline-flex;
+  gap: 4px;
+}
+.season-block-mini-btn {
+  border: 1px solid var(--line-strong, #D6CBB8);
+  background: #FFFFFF;
+  color: var(--ink, #1F1C18);
+  border-radius: 7px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.season-block-input-yl {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1.5px solid var(--line-strong, #D6CBB8);
+  background: #FEFCE8;
+  color: var(--ink, #1F1C18);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.season-lint-alert {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #FFFBEB;
+  border: 1.5px solid #F59E0B;
+  color: #92400E;
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.season-safety-alert {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #FEF2F2;
+  border: 1.5px solid #EF4444;
+  color: #991B1B;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.season-dup-alert {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #EFF6FF;
+  border: 1.5px solid #3B82F6;
+  color: #1E3A8A;
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* --- 🍳 クッキングモード（特大1ステップ・ズレないタイマー・分岐） --- */
+.season-cook-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.season-cook-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.season-cook-progress {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-soft, #EFEAE1);
+  overflow: hidden;
+}
+.season-cook-progress > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent, #E06D1F), #F59E0B);
+  transition: width 0.2s ease;
+}
+.season-cook-card {
+  padding: 16px 15px;
+  border-radius: 18px;
+  background: #FFFDF9;
+  border: 2px solid var(--accent, #E06D1F);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 150px;
+}
+.season-cook-card.is-branch {
+  border-color: #7C3AED;
+  background: #F5F3FF;
+}
+.season-cook-step-text {
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.55;
+  color: var(--ink, #1F1C18);
+}
+.season-cook-sub-ing {
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: #FAF7F2;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.season-timer-panel {
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: #1C1917;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.season-timer-clock {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.season-cook-footer {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 8px;
+}
+
+/* --- ⚡ 5秒つくったレポ（3タップ評価＆一覧） --- */
+.season-rep-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.season-rep-opts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.season-rep-opt {
+  border: 1.5px solid var(--line-strong, #D6CBB8);
+  background: #FFFFFF;
+  color: var(--ink, #1F1C18);
+  border-radius: 11px;
+  padding: 8px 4px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+}
+.season-rep-opt.active {
+  border-color: var(--accent, #E06D1F);
+  background: var(--accent-soft, #FFF1E6);
+  color: var(--accent, #E06D1F);
+}
+.season-rep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.season-rep-row {
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: #FAF7F2;
+  border: 1px solid var(--line, #E5DDD0);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* =========================================================
+   EN•joy 役立ち v2.7 追加スタイル
+   ・家族プロフィールバー（買物人数0.5人刻み・任意目標・アレルギーLOCAL_ONLY）
+   ・不足栄養1タップ補完ボタン ＆ 外食/軽食/残り物流用バー
+   ・📚 みんなの1週間献立ギャラリー（丸ごと／曜日別取り込み・クレジット表示）
+   ・🧊 冷蔵庫在庫＆🔥急ぎ使い切り連動 ＋ 🛒 進捗バー・定番1タップ・購入済み折りたたみ
+   ========================================================= */
+
+/* --- 👨‍👩‍👧 家族設定・買物人数・アレルギーバー（LOCAL_ONLY） --- */
+.season-family-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 15px;
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
+  flex-wrap: wrap;
+}
+.season-servings-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--surface-soft, #EFEAE1);
+  border-radius: 999px;
+  padding: 2px 4px;
+}
+.season-servings-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: var(--surface, #FFFFFF);
+  color: var(--ink, #1F1C18);
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 3px rgba(31, 28, 24, 0.1);
+}
+.season-servings-val {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--accent, #E06D1F);
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.season-family-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.season-allergen-warn {
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: #FEF2F2;
+  border: 1.5px solid #EF4444;
+  color: #991B1B;
+  font-size: 11.5px;
+  font-weight: 900;
+  line-height: 1.45;
+}
+.season-allergen-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #FEE2E2;
+  color: #B91C1C;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+/* --- ✨ 不足栄養1タップ補完ボタン --- */
+.season-boost-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #FFF7ED 0%, #FEF3C7 100%);
+  border: 1.5px dashed var(--accent, #E06D1F);
+  flex-wrap: wrap;
+}
+.season-boost-btn {
+  border: none;
+  border-radius: 999px;
+  background: var(--accent, #E06D1F);
+  color: #FFFFFF;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(224, 109, 31, 0.25);
+}
+
+/* --- 🍱 外食・軽食・残り物流用 1タップバー --- */
+.season-quickmeal-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+.season-qm-btn {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, #D6CBB8);
+  background: #FAF7F2;
+  color: var(--ink-sub, #6E655B);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.season-qm-btn.active {
+  background: var(--green, #3D5245);
+  border-color: var(--green, #3D5245);
+  color: #FFFFFF;
+}
+.season-qm-btn.is-leftover {
+  border-color: rgba(224, 109, 31, 0.45);
+  color: var(--accent, #E06D1F);
+  background: #FFF7ED;
+}
+.season-qm-btn.is-leftover.active {
+  background: var(--accent, #E06D1F);
+  border-color: var(--accent, #E06D1F);
+  color: #FFFFFF;
+}
+.season-qm-card {
+  padding: 13px 12px;
+  border-radius: 13px;
+  background: #FAF7F2;
+  border: 1.5px dashed var(--line-strong, #D6CBB8);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.season-leftover-banner {
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: #ECFDF5;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #065F46;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* --- 📚 みんなの1週間献立ギャラリー＆シェア --- */
+.season-week-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.season-shared-card {
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
+  border-radius: 18px;
+  padding: 13px 14px;
+  box-shadow: var(--shadow-sm, 0 2px 10px rgba(31, 28, 24, 0.05));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.season-shared-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.season-metric-pill {
+  padding: 2.5px 8px;
+  border-radius: 999px;
+  background: #FAF7F2;
+  border: 1px solid var(--line, #E5DDD0);
+  font-size: 10.5px;
+  font-weight: 900;
+  color: var(--ink, #1F1C18);
+}
+.season-metric-pill.is-accent {
+  background: var(--accent-soft, #FFF1E6);
+  border-color: rgba(224, 109, 31, 0.35);
+  color: var(--accent, #E06D1F);
+}
+.season-credit-line {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--green, #3D5245);
+  background: rgba(61, 82, 69, 0.08);
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.season-shared-days-mini {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.season-shared-day-cell {
+  padding: 5px 2px;
+  border-radius: 9px;
+  background: #FAF7F2;
+  border: 1px solid var(--line, #E5DDD0);
+  text-align: center;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.season-shared-day-cell:hover {
+  border-color: var(--accent, #E06D1F);
+  color: var(--accent, #E06D1F);
+}
+
+/* --- 🧊 冷蔵庫在庫＆🔥急ぎ使い切り ＋ 🛒 買物進捗・定番・折りたたみ --- */
+.season-fridge-box {
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
+  border-radius: 16px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.season-fridge-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.season-fridge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong, #D6CBB8);
+  background: #FAF7F2;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink, #1F1C18);
+}
+.season-fridge-chip.is-urgent {
+  border-color: #EF4444;
+  background: #FEF2F2;
+  color: #B91C1C;
+}
+.season-fridge-btn {
+  border: none;
+  background: transparent;
+  padding: 0 2px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 900;
+  color: inherit;
+}
+.season-urgent-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #FEF2F2;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #DC2626;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.season-staple-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 2px 0;
+  -webkit-overflow-scrolling: touch;
+}
+.season-staple-chip {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--accent, #E06D1F);
+  background: #FFFDF9;
+  color: var(--accent, #E06D1F);
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.season-shop-progress {
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.season-shop-prog-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-soft, #EFEAE1);
+  overflow: hidden;
+}
+.season-shop-prog-track > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #E06D1F), #10B981);
+  transition: width 0.2s ease;
+}
+.season-in-fridge-btn {
+  padding: 3px 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  background: #ECFDF5;
+  color: #047857;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.season-done-drawer {
+  background: var(--surface-soft, #EFEAE1);
+  border-radius: 15px;
+  padding: 9px 12px;
+  border: 1px solid var(--line, #E5DDD0);
+}
+.season-done-drawer summary {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--ink-sub, #6E655B);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.season-done-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* 家族設定モーダル用チェックチップ */
+.season-allergen-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.season-allergen-chk {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 4px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-strong, #D6CBB8);
+  background: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.season-allergen-chk.active {
+  border-color: #EF4444;
+  background: #FEF2F2;
+  color: #B91C1C;
+}
+
+/* =========================================================
+   EN•joy 役立ち v2.7.5（Step A）追加スタイル
+   ・アレルゲン黄注意（加工調味料由来）・免責ライン
+   ・日持ち1日残り物注意・LOCAL_ONLYバックアップ欄・🧪食の科学コラム
+   ========================================================= */
+.season-allergen-caution {
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: #FFFBEB;
+  border: 1.5px solid #F59E0B;
+  color: #92400E;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.45;
+}
+.season-allergen-pill.is-hidden {
+  background: #FEF3C7;
+  color: #92400E;
+}
+.season-keep-warn {
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: #FFF7ED;
+  border: 1.5px solid #F97316;
+  color: #9A3412;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.45;
+}
+.season-backup-box {
+  padding: 10px 11px;
+  border-radius: 13px;
+  background: #FAF7F2;
+  border: 1px dashed var(--line-strong, #D6CBB8);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.season-science-fact {
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: #ECFDF5;
+  border-left: 3.5px solid #059669;
+  color: #065F46;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+/* =========================================================
+   EN•joy 役立ち v2.8（Step B）追加スタイル
+   ・今日の1食ショートカット・エイドLvゲージ・3調理スタイル切替
+   ・複数家族メンバーカード・塩分1.0倍固定の盛り付け比率表・10秒ちょい足し
+   ・🌳 料理FTAツリー（食材→加熱→形状→和洋中→レシピ＆未開拓ブランチ）
+   ========================================================= */
+
+/* --- ⚡ 今日の次の1食 0秒ショートカット --- */
+.season-today-card {
+  background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%);
+  border: 2px solid var(--accent, #E06D1F);
+  border-radius: 18px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 4px 14px rgba(224, 109, 31, 0.12);
+}
+.season-today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.season-today-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.season-today-pill {
+  padding: 4px 9px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid var(--line, #E5DDD0);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.season-today-pill:hover {
+  border-color: var(--accent, #E06D1F);
+  color: var(--accent, #E06D1F);
+}
+
+/* --- 📈 エイドLv（MAX設計 × ゼロ入力OK） --- */
+.season-aid-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 13px;
+  background: #FAF7F2;
+  border: 1px solid var(--line, #E5DDD0);
+  flex-wrap: wrap;
+}
+.season-aid-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 9px;
+  border-radius: 999px;
+  background: var(--green, #3D5245);
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+.season-aid-pill.is-lv3 {
+  background: linear-gradient(90deg, var(--accent, #E06D1F), #D97706);
+}
+.season-aid-track {
+  width: 78px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-soft, #EFEAE1);
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+}
+.season-aid-track > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #10B981, var(--accent, #E06D1F));
+}
+
+/* --- 🔁 3調理スタイル切替 ＆ 週間量自動調整 --- */
+.season-style-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.season-style-btn {
+  border: 1.5px solid var(--line-strong, #D6CBB8);
+  background: #FFFFFF;
+  color: var(--ink, #1F1C18);
+  border-radius: 12px;
+  padding: 7px 5px;
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 900;
+}
+.season-style-btn small {
+  font-size: 9.5px;
+  font-weight: 700;
+  opacity: 0.78;
+}
+.season-style-btn.active {
+  border-color: var(--accent, #E06D1F);
+  background: var(--accent-soft, #FFF1E6);
+  color: var(--accent, #E06D1F);
+}
+
+/* --- 👨‍👩‍👧 複数家族メンバーカード ＆ 盛り付け比率表 --- */
+.season-member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.season-member-card {
+  padding: 9px 10px;
+  border-radius: 13px;
+  background: #FFFDF9;
+  border: 1.5px solid var(--line, #E5DDD0);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.season-portion-card {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #F8FAF7;
+  border: 1.5px solid rgba(61, 82, 69, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.season-portion-row {
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid var(--line, #E5DDD0);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+}
+.season-addon-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ECFDF5;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #065F46;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+/* --- 🌳 料理FTAツリー（論理系統図 × 栄養逆算抽出） --- */
+.season-fta-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.season-fta-filter-bar {
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
+  border-radius: 16px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.season-fta-tree {
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--line, #E5DDD0);
+  border-radius: 18px;
+  padding: 13px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.season-fta-root {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--green, #3D5245);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 900;
+  align-self: flex-start;
+}
+.season-fta-level {
+  margin-left: 12px;
+  padding-left: 12px;
+  border-left: 2.5px solid var(--line-strong, #D6CBB8);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.season-fta-heat-node {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.season-fta-node-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: #FFF7ED;
+  border: 1px solid rgba(224, 109, 31, 0.4);
+  color: #9A3412;
+  font-size: 11.5px;
+  font-weight: 900;
+  align-self: flex-start;
+}
+.season-fta-shape-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-soft, #EFEAE1);
+  color: var(--ink, #1F1C18);
+  font-size: 11px;
+  font-weight: 800;
+  align-self: flex-start;
+}
+.season-fta-leaf {
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: #FFFDF9;
+  border: 1.5px solid var(--line, #E5DDD0);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.season-fta-leaf.is-highlight {
+  border-color: var(--accent, #E06D1F);
+  background: #FFF7ED;
+}
+.season-fta-unexplored {
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--line-strong, #D6CBB8);
+  background: #FAF7F2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink-sub, #6E655B);
+  flex-wrap: wrap;
+}

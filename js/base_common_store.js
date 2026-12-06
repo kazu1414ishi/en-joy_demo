@@ -118,6 +118,17 @@
   // ---------------------------------------------------------
   let _memStaticResult = null;
   let _staticSyncInFlight = null;
+  let _liveR2NutritionMaster = null;
+  let _liveR2DriStandards = null;
+
+  function applyLiveR2Masters(dataObj) {
+    if (dataObj?.nutritionMaster?.ingredients?.length) {
+      _liveR2NutritionMaster = dataObj.nutritionMaster;
+    }
+    if (dataObj?.driStandards?.groups) {
+      _liveR2DriStandards = dataObj.driStandards.groups;
+    }
+  }
 
   async function syncStaticData(options = {}) {
     if (ENV.isDemoMode()) {
@@ -136,8 +147,15 @@
         recipesIndex:
           (await idbGet(IDB_STORES.STATIC, "recipes_index")) ||
           (await idbGet(IDB_STORES.STATIC, "enjoy_recipes_db")),
-        dailyFeed: await idbGet(IDB_STORES.STATIC, "enjoy_daily_feed")
+        dailyFeed: await idbGet(IDB_STORES.STATIC, "enjoy_daily_feed"),
+        nutritionMaster: await idbGet(IDB_STORES.STATIC, "nutrition_master"),
+        driStandards: await idbGet(IDB_STORES.STATIC, "dri_standards"),
+        wantedTopics: await idbGet(IDB_STORES.STATIC, "wanted_topics"),
+        scienceColumns: await idbGet(IDB_STORES.STATIC, "science_columns"),
+        synonymsFta: await idbGet(IDB_STORES.STATIC, "synonyms_fta_index"),
+        creditsManifest: await idbGet(IDB_STORES.STATIC, "credits_manifest")
       };
+      applyLiveR2Masters(currentData);
 
       if (!navigator.onLine) {
         _memStaticResult = { data: currentData, updated: false, offline: true };
@@ -152,38 +170,56 @@
         if (!res.ok) throw new Error(`version.json HTTP ${res.status}`);
         const remoteVer = await res.json();
 
+        const remoteVersionKey = remoteVer.version || remoteVer.generatedAt || "";
+        const localVersionKey = localVer?.version || localVer?.generatedAt || "";
         const hasCore = Boolean(currentData.seasonal || currentData.dailyFeed);
-        if (!force && localVer && localVer.version === remoteVer.version && hasCore) {
+        const hasStepC = Boolean(currentData.scienceColumns || currentData.creditsManifest);
+        if (!force && localVer && remoteVersionKey && localVersionKey === remoteVersionKey && hasCore && hasStepC) {
           _memStaticResult = { data: currentData, updated: false, offline: false };
           return _memStaticResult;
         }
 
         const targets = [
-          { keys: ["enjoy_seasonal_master"], storeKey: "enjoy_seasonal_master", prop: "seasonal" },
-          { keys: ["recipes_index", "enjoy_recipes_db"], storeKey: "recipes_index", prop: "recipesIndex" },
-          { keys: ["enjoy_daily_feed"], storeKey: "enjoy_daily_feed", prop: "dailyFeed" }
+          { keys: ["enjoy_seasonal_master", "enjoy_seasonal_master.json"], storeKey: "enjoy_seasonal_master", prop: "seasonal", optional: false },
+          { keys: ["recipes_index", "recipes_index.json", "enjoy_recipes_db"], storeKey: "recipes_index", prop: "recipesIndex", optional: false },
+          { keys: ["enjoy_daily_feed", "enjoy_daily_feed.json"], storeKey: "enjoy_daily_feed", prop: "dailyFeed", optional: false },
+          { keys: ["nutrition_master", "nutrition_master.json"], storeKey: "nutrition_master", prop: "nutritionMaster", optional: true },
+          { keys: ["dri_standards", "dri_standards.json"], storeKey: "dri_standards", prop: "driStandards", optional: true },
+          { keys: ["wanted_topics", "wanted_topics.json"], storeKey: "wanted_topics", prop: "wantedTopics", optional: true },
+          { keys: ["science_columns", "science_columns.json"], storeKey: "science_columns", prop: "scienceColumns", optional: true },
+          { keys: ["synonyms_fta_index", "synonyms_fta_index.json"], storeKey: "synonyms_fta_index", prop: "synonymsFta", optional: true },
+          { keys: ["credits_manifest", "credits_manifest.json"], storeKey: "credits_manifest", prop: "creditsManifest", optional: true }
         ];
 
         await Promise.all(
-          targets.map(async ({ keys, storeKey, prop }) => {
+          targets.map(async ({ keys, storeKey, prop, optional }) => {
             const matchedKey = keys.find((k) => remoteVer.files?.[k]);
             if (!matchedKey) return;
             const fileMeta = remoteVer.files[matchedKey];
-            const prevHash = localVer?.files?.[matchedKey]?.hash;
-            if (!force && prevHash === fileMeta.hash && currentData[prop]) return;
+            const remoteHash = fileMeta.hash || fileMeta.sha256 || "";
+            const prevMeta = localVer?.files?.[matchedKey];
+            const prevHash = prevMeta?.hash || prevMeta?.sha256 || "";
+            if (!force && remoteHash && prevHash === remoteHash && currentData[prop]) return;
 
-            const fileUrl = fileMeta.url || `${base}/${fileMeta.path}`;
-            const fRes = await fetch(
-              `${fileUrl}?h=${encodeURIComponent(fileMeta.hash || Date.now())}`,
-              { cache: "no-store" }
-            );
-            if (!fRes.ok) throw new Error(`${matchedKey} HTTP ${fRes.status}`);
-            const json = await fRes.json();
-            await idbSet(IDB_STORES.STATIC, storeKey, json);
-            currentData[prop] = json;
+            const relPath = fileMeta.path || (matchedKey.endsWith(".json") ? matchedKey : `${matchedKey}.json`);
+            const fileUrl = fileMeta.url || `${base}/${relPath}`;
+            try {
+              const fRes = await fetch(
+                `${fileUrl}?h=${encodeURIComponent(remoteHash || Date.now())}`,
+                { cache: "no-store" }
+              );
+              if (!fRes.ok) throw new Error(`${matchedKey} HTTP ${fRes.status}`);
+              const json = await fRes.json();
+              await idbSet(IDB_STORES.STATIC, storeKey, json);
+              currentData[prop] = json;
+            } catch (subErr) {
+              if (!optional) throw subErr;
+              console.warn(`[EN•joy] 任意R2ファイル同期スキップ (${matchedKey}):`, subErr.message);
+            }
           })
         );
 
+        applyLiveR2Masters(currentData);
         await idbSet(IDB_STORES.STATIC, "__version_manifest__", remoteVer);
         _memStaticResult = { data: currentData, updated: true, offline: false };
         return _memStaticResult;
@@ -3337,6 +3373,886 @@ return {
     }
   ];
 
+
+  const SEASON_V26_EXTRA_RECIPES = [
+    {
+      id: "rec-karaage-base", parentDishId: "dish-karaage", parentTitle: "基本のからあげ",
+      variantLabel: "👑 王道・醤油にんにく", isOfficial: true, author: "EN•joyシェフAI",
+      title: "基本のからあげ（王道・醤油にんにく）", dishType: "main", dishLabel: "主菜",
+      style: "jp", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 3,
+      shunIds: [], img: "https://picsum.photos/seed/en-karaage1/480/320", photoType: "real",
+      kcal: 420, p: 28, f: 24, c: 22, saltG: 1.9, vitD: 8, vitC: 6, iron: 14, fiber: 4, calc: 8,
+      hasBranch: false, baseGroupId: "", branchTitle: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      cookMethods: ["fry"], shapes: ["bite"],
+      ingredients: [{ name: "鶏もも肉", qty: 180, unit: "g", aisle: "肉・魚", safety: "heat_core" }],
+      seasonings: [
+        { name: "しょうゆ", qtyText: "大さじ1", role: "taste", brandNote: "丸大豆しょうゆだと香りが段違い" },
+        { name: "料理酒", qtyText: "大さじ1", role: "taste" },
+        { name: "おろしにんにく・生姜", qtyText: "各小さじ0.5", role: "taste" },
+        { name: "片栗粉", qtyText: "大さじ2", role: "structure" },
+        { name: "揚げ油", qtyText: "適量", role: "structure" }
+      ],
+      blocks: [
+        { type: "prep", label: "ひと口大に切る", text: "鶏もも肉をひと口大（約30g）に切る", timerSec: 0 },
+        { type: "season", label: "下味揉み込み", text: "ポリ袋に醤油・酒・にんにく生姜を入れ揉み込み10分置く", timerSec: 600 },
+        { type: "prep", label: "衣づけ", text: "片栗粉を全体に薄くまぶす", timerSec: 0 },
+        { type: "cook", label: "揚げる（170℃）", text: "170℃の油で4分揚げ、最後30秒だけ強火でカリッと仕上げる", timerSec: 270 }
+      ],
+      steps: ["鶏もも肉をひと口大に切る", "醤油・酒・にんにく生姜を揉み込み10分置く", "片栗粉をまぶし170℃で4分30秒揚げる"]
+    },
+    {
+      id: "rec-karaage-shiokoji", parentDishId: "dish-karaage", parentTitle: "基本のからあげ",
+      variantLabel: "⚡ ポリ袋×塩麹（洗い物ゼロ）", isOfficial: false, author: "ひらかた太陽農園",
+      title: "ポリ袋で洗い物ゼロ！塩麹やわらかからあげ", dishType: "main", dishLabel: "主菜",
+      style: "jp", mealFit: ["lunch", "dinner"], timeMin: 15, keepDays: 3,
+      shunIds: [], img: "https://picsum.photos/seed/en-karaage2/480/320", photoType: "real",
+      kcal: 385, p: 29, f: 20, c: 20, saltG: 1.5, vitD: 8, vitC: 6, iron: 14, fiber: 4, calc: 8,
+      hasBranch: true, baseGroupId: "br-karaage-koji", branchTitle: "子ども用（そのまま）⇄ 大人用（黒胡椒＆ゆず皮）",
+      sharedSteps: ["ポリ袋で鶏肉と塩麹を揉み込み、片栗粉を袋のまま振る"],
+      branchPoint: "【揚げ上がり後】大人用だけ粗挽き黒胡椒＋冬至ゆず皮をパラリ！",
+      arrangeLinks: [], cookMethods: ["fry", "bake"], shapes: ["bite"],
+      ingredients: [{ name: "鶏もも肉", qty: 180, unit: "g", aisle: "肉・魚", safety: "heat_core" }],
+      seasonings: [
+        { name: "塩麹", qtyText: "大さじ1", role: "taste", brandNote: "生塩麹だと驚くほど柔らかく仕上がる！" },
+        { name: "片栗粉", qtyText: "大さじ2", role: "structure" },
+        { name: "米油（揚げ焼き用）", qtyText: "大さじ3", role: "structure" }
+      ],
+      blocks: [
+        { type: "prep", label: "キッチンバサミで切る", text: "ポリ袋の上からキッチンバサミで鶏肉をひと口大に切る（まな板不要）", timerSec: 0 },
+        { type: "season", label: "塩麹揉み込み", text: "塩麹を加えて10回揉み、5分置く", timerSec: 300 },
+        { type: "cook", label: "揚げ焼き（中火）", text: "フライパンに米油大さじ3を熱し、片面3分ずつ揚げ焼き", timerSec: 360 },
+        { type: "branch", label: "途中分岐", text: "子ども用を取り分け、大人用には黒胡椒＆ゆず皮を振る", timerSec: 0 }
+      ],
+      steps: ["キッチンバサミで鶏肉を切る", "ポリ袋で塩麹を揉み込み5分置く", "米油大さじ3で片面3分ずつ揚げ焼き"]
+    },
+    {
+      id: "rec-karaage-komeko", parentDishId: "dish-karaage", parentTitle: "基本のからあげ",
+      variantLabel: "🌾 米粉ザクザク（グルテンフリー）", isOfficial: false, author: "寝屋川キッチン",
+      title: "冷めてもザクザク！米粉の油淋鶏風からあげ", dishType: "main", dishLabel: "主菜",
+      style: "any", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 3,
+      shunIds: [], img: "https://picsum.photos/seed/en-karaage3/480/320", photoType: "real",
+      kcal: 395, p: 27, f: 21, c: 24, saltG: 2.2, vitD: 8, vitC: 10, iron: 14, fiber: 6, calc: 10,
+      hasBranch: false, baseGroupId: "", branchTitle: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      cookMethods: ["fry"], shapes: ["bite"],
+      ingredients: [{ name: "鶏もも肉", qty: 180, unit: "g", aisle: "肉・魚", safety: "heat_core" }, { name: "長ねぎ", qty: 0.25, unit: "本", aisle: "青果" }],
+      seasonings: [
+        { name: "しょうゆ", qtyText: "大さじ1.2", role: "taste" },
+        { name: "純米酢", qtyText: "大さじ1", role: "taste" },
+        { name: "きび砂糖", qtyText: "小さじ1", role: "taste" },
+        { name: "製菓用米粉", qtyText: "大さじ2.5", role: "structure" }
+      ],
+      blocks: [
+        { type: "prep", label: "切る・ねぎみじん", text: "鶏肉はひと口大、長ねぎはみじん切りにする", timerSec: 0 },
+        { type: "cook", label: "米粉で揚げる", text: "米粉をまぶして170℃で4分ザクザクに揚げる", timerSec: 240 },
+        { type: "season", label: "ねぎ甘酢ダレ", text: "醤油・酢・砂糖・みじんねぎを混ぜて熱々にかける", timerSec: 0 }
+      ],
+      steps: ["鶏肉を切り、長ねぎをみじん切り", "米粉をまぶして4分揚げる", "ねぎ甘酢ダレをかけて完成"]
+    }
+  ];
+
+  const SEASON_PHOTO_REQUESTS_SEED = [
+    {
+      id: "preq-1",
+      title: "大根と豚バラのめんつゆバター炒め、家族が秒で完食した！",
+      memo: "冬大根1/4本を薄切りにして豚バラと炒めて、めんつゆとバター少し入れたら最高だった。分量計ってないけど誰かレシピにして〜！",
+      photoUrl: "https://picsum.photos/seed/preq-daikon/480/320",
+      author: "枚方ママ（写真ポイ投げ）",
+      area: "大阪府枚方市",
+      createdAt: "2026-12-04",
+      status: "open",
+      selfMadeConfirmed: true,
+      drafts: [
+        {
+          id: "dr-1",
+          author: "料理特定班・タカシ",
+          title: "冬大根と豚バラのコク旨めんつゆバター炒め",
+          dishType: "main",
+          timeMin: 12,
+          kcal: 360,
+          saltG: 1.8,
+          ingredients: [
+            { name: "冬大根", qty: 0.25, unit: "本", aisle: "青果" },
+            { name: "豚バラ薄切り", qty: 150, unit: "g", aisle: "肉・魚" }
+          ],
+          seasonings: [
+            { name: "めんつゆ(3倍濃縮)", qtyText: "大さじ1.5", role: "taste" },
+            { name: "有塩バター", qtyText: "10g", role: "taste" }
+          ],
+          blocks: [
+            { type: "prep", label: "薄いいちょう切り", text: "大根は3mmの薄いいちょう切り、豚バラは4cm幅に切る", timerSec: 0 },
+            { type: "cook", label: "中火で炒める", text: "フライパンで豚バラを炒め、大根を加えて蓋をして4分蒸し焼き", timerSec: 240 },
+            { type: "season", label: "めんつゆ＆バター", text: "めんつゆ大1.5とバター10gを絡めて強火で30秒照りを出す", timerSec: 30 }
+          ],
+          note: "大根を3mm薄切りにすると下茹でなしで4分でトロッと仕上がります！",
+          createdAt: "2026-12-05"
+        }
+      ]
+    },
+    {
+      id: "preq-2",
+      title: "規格外みかんを丸ごとトースターで焼いたらスイーツになった",
+      memo: "皮ごとトースターで少し焦げ目つくまで焼いて、シナモンとはちみつ少し垂らしただけ！",
+      photoUrl: "https://picsum.photos/seed/preq-mikan/480/320",
+      author: "交野ベジ好き",
+      area: "大阪府交野市",
+      createdAt: "2026-12-05",
+      status: "open",
+      selfMadeConfirmed: true,
+      drafts: []
+    }
+  ];
+
+  const SEASON_RECIPE_REPORTS_SEED = [
+    { id: "rep-1", recipeId: "rec-karaage-base", accuracy: "perfect", effort: "normal", repeat: "again", memo: "最後30秒の強火で本当にカリカリ！", author: "寝屋川パパ", createdAt: "2026-12-02" },
+    { id: "rep-2", recipeId: "rec-karaage-shiokoji", accuracy: "perfect", effort: "easy", repeat: "again", memo: "ポリ袋だけで洗い物ゼロが神。子どもも爆食い！", author: "枚方ママ", createdAt: "2026-12-03" },
+    { id: "rep-3", recipeId: "rec-karaage-shiokoji", accuracy: "perfect", effort: "easy", repeat: "again", memo: "冷めても柔らかくてお弁当に最強でした", author: "北河内OL", createdAt: "2026-12-04" },
+    { id: "rep-4", recipeId: "rec-1", accuracy: "perfect", effort: "normal", repeat: "again", memo: "余熱保温15分で大根しみしみ！", author: "京都グルメ", createdAt: "2026-12-01" },
+    { id: "rep-5", recipeId: "rec-6", accuracy: "thin", effort: "easy", repeat: "again", memo: "少し薄味に感じたので大人用はポン酢多めが◎", author: "濃いめ派ケンジ", createdAt: "2026-12-03" }
+  ];
+
+  function buildWantedTopicsForMonth(currentMonth, seasonalItems) {
+    const targetMonth = ((Number(currentMonth || 12) + 1) % 12) + 1;
+    const pool = (seasonalItems || [])
+      .filter((s) => Array.isArray(s.months) && s.months.includes(targetMonth))
+      .sort((a, b) => Number(b.wastePct || 0) - Number(a.wastePct || 0))
+      .slice(0, 3);
+    const angles = [
+      "10分で使い切る！規格外レスキューおかず",
+      "子どもも完食！途中分岐アレンジ",
+      "フライパン1つ・洗い物最小メイン"
+    ];
+    return pool.map((s, idx) => ({
+      id: `wanted-${targetMonth}-${s.id}`,
+      targetMonth,
+      shunId: s.id,
+      shunName: s.name,
+      wastePct: Number(s.wastePct || 12),
+      img: s.img,
+      theme: `${s.name}：${angles[idx % angles.length]}`,
+      reward: "👑 公式採用で本番月の旬カルテにクレジット掲載！"
+    }));
+  }
+
+
+  const LOCAL_FAMILY_PROFILE_KEY = "enjoy_season_local_profile_v27";
+
+  // 厚労省「日本人の食事摂取基準」ベースの年代・性別別目安（成長期のCa・鉄・塩分上限を厳密保持）
+  const SEASON_DRI_STANDARDS = Object.freeze({
+    infant:    { id: "infant",    label: "幼児（3〜5歳）",       kcal: 1300, p_g: 25, saltMax_g: 3.5, vitD_ug: 3.5, vitC_mg: 50,  iron_mg: 5.5,  calc_mg: 600,  fiber_g: 8,  isMinor: true,  isGrowth: true },
+    elem_low:  { id: "elem_low",  label: "小学低学年（6〜8歳）", kcal: 1600, p_g: 35, saltMax_g: 4.5, vitD_ug: 5.0, vitC_mg: 65,  iron_mg: 6.5,  calc_mg: 650,  fiber_g: 11, isMinor: true,  isGrowth: true },
+    elem_high: { id: "elem_high", label: "小学高学年（9〜11歳）",kcal: 2100, p_g: 50, saltMax_g: 5.5, vitD_ug: 6.5, vitC_mg: 80,  iron_mg: 9.0,  calc_mg: 750,  fiber_g: 13, isMinor: true,  isGrowth: true },
+    jr_m:      { id: "jr_m",      label: "中学生・男（12〜14歳）",kcal: 2600, p_g: 65, saltMax_g: 6.5, vitD_ug: 8.0, vitC_mg: 95,  iron_mg: 10.0, calc_mg: 1000, fiber_g: 17, isMinor: true,  isGrowth: true },
+    jr_f:      { id: "jr_f",      label: "中学生・女（12〜14歳）",kcal: 2400, p_g: 55, saltMax_g: 6.0, vitD_ug: 8.0, vitC_mg: 95,  iron_mg: 12.0, calc_mg: 800,  fiber_g: 16, isMinor: true,  isGrowth: true },
+    hs_m:      { id: "hs_m",      label: "高校生・男（15〜17歳）",kcal: 2800, p_g: 65, saltMax_g: 7.5, vitD_ug: 9.0, vitC_mg: 100, iron_mg: 10.0, calc_mg: 800,  fiber_g: 19, isMinor: true,  isGrowth: true },
+    hs_f:      { id: "hs_f",      label: "高校生・女（15〜17歳）",kcal: 2300, p_g: 55, saltMax_g: 6.5, vitD_ug: 8.5, vitC_mg: 100, iron_mg: 10.5, calc_mg: 650,  fiber_g: 18, isMinor: true,  isGrowth: true },
+    adult_m:   { id: "adult_m",   label: "成人・男",             kcal: 2250, p_g: 65, saltMax_g: 7.5, vitD_ug: 8.5, vitC_mg: 100, iron_mg: 7.5,  calc_mg: 750,  fiber_g: 21, isMinor: false, isGrowth: false },
+    adult_f:   { id: "adult_f",   label: "成人・女",             kcal: 1850, p_g: 50, saltMax_g: 6.5, vitD_ug: 8.5, vitC_mg: 100, iron_mg: 10.5, calc_mg: 650,  fiber_g: 18, isMinor: false, isGrowth: false },
+    senior:    { id: "senior",    label: "シニア（65歳〜）",     kcal: 1750, p_g: 60, saltMax_g: 6.5, vitD_ug: 8.5, vitC_mg: 100, iron_mg: 7.0,  calc_mg: 700,  fiber_g: 19, isMinor: false, isGrowth: false }
+  });
+
+  const DEFAULT_SEASON_FAMILY_PROFILE = Object.freeze({
+    servings: 2.0,
+    goalPreset: "standard",
+    kcalGoal: 1850,
+    cookStyle: "variety",
+    allergens: [],
+    ngIngredients: [],
+    stapleItems: ["牛乳", "卵", "納豆", "食パン", "バナナ"],
+    members: [],
+    portionOverrides: null,
+    localPrefWeights: {}
+  });
+
+  function _cleanLocalStr(v, maxLen) {
+    return String(v || "").replace(/[<>]/g, "").trim().slice(0, maxLen || 32);
+  }
+
+  function sanitizeLocalMember(m, idx) {
+    const ageGroup = SEASON_DRI_STANDARDS[m?.ageGroup] ? m.ageGroup : "adult_f";
+    const dri = SEASON_DRI_STANDARDS[ageGroup];
+    let goal = ["growth", "muscle", "maintain", "diet"].includes(m?.goal) ? m.goal : (dri.isGrowth ? "growth" : "maintain");
+    // 成長期安全ガード：18歳未満は減量モードを強制ブロック
+    if (dri.isMinor && goal === "diet") goal = "growth";
+    const activity = ["low", "normal", "high"].includes(m?.activity) ? m.activity : "normal";
+    const hRaw = Number(m?.heightCm || 0);
+    const wRaw = Number(m?.weightKg || 0);
+    const heightCm = hRaw >= 70 && hRaw <= 220 ? Math.round(hRaw) : 0;
+    const weightKg = wRaw >= 10 && wRaw <= 180 ? Math.round(wRaw * 10) / 10 : 0;
+    const likes = Array.isArray(m?.likes)
+      ? m.likes.map((x) => _cleanLocalStr(x, 20)).filter(Boolean).slice(0, 12)
+      : [];
+    const dislikes = Array.isArray(m?.dislikes)
+      ? m.dislikes.map((x) => _cleanLocalStr(x, 20)).filter(Boolean).slice(0, 12)
+      : [];
+    return {
+      id: _cleanLocalStr(m?.id || `mem-${idx + 1}`, 32),
+      label: _cleanLocalStr(m?.label || dri.label, 24) || dri.label,
+      ageGroup,
+      activity,
+      goal,
+      heightCm,
+      weightKg,
+      likes,
+      dislikes
+    };
+  }
+
+  function computeMemberDri(member) {
+    const clean = sanitizeLocalMember(member || {}, 0);
+    const driSrc = _liveR2DriStandards || SEASON_DRI_STANDARDS;
+    const base = driSrc[clean.ageGroup] || SEASON_DRI_STANDARDS[clean.ageGroup] || SEASON_DRI_STANDARDS.adult_f;
+    const actMult = clean.activity === "high" ? 1.12 : clean.activity === "low" ? 0.92 : 1.0;
+    let goalMult = 1.0;
+    if (clean.goal === "growth" || clean.goal === "muscle") goalMult = 1.07;
+    else if (clean.goal === "diet" && !base.isMinor) goalMult = 0.88;
+
+    let bodyAdj = 1.0;
+    if (!base.isMinor && clean.heightCm > 0 && clean.weightKg > 0) {
+      const refW = ((clean.heightCm / 100) ** 2) * 22;
+      bodyAdj = Math.max(0.88, Math.min(1.15, clean.weightKg / Math.max(35, refW)));
+    }
+    const rawKcal = Math.round((base.kcal * actMult * goalMult * bodyAdj) / 10) * 10;
+    // 18歳未満は基準の90%未満に落とさない安全ガード
+    const minSafeKcal = base.isMinor ? Math.round(base.kcal * 0.9) : 1200;
+    const targetKcal = Math.max(minSafeKcal, Math.min(3400, rawKcal));
+    const targetP = Math.round(base.p_g * (clean.goal === "muscle" || clean.goal === "growth" ? 1.1 : 1.0));
+
+    return {
+      ...base,
+      memberId: clean.id,
+      memberLabel: clean.label,
+      goal: clean.goal,
+      targetKcal,
+      targetP,
+      targetSaltMax: base.saltMax_g,
+      targetCalc: base.calc_mg,
+      targetIron: base.iron_mg,
+      targetVitD: base.vitD_ug,
+      targetVitC: base.vitC_mg,
+      targetFiber: base.fiber_g
+    };
+  }
+
+  function computeAidLevel(profile) {
+    const fp = profile || {};
+    const members = Array.isArray(fp.members) ? fp.members : [];
+    const weights = fp.localPrefWeights && typeof fp.localPrefWeights === "object" ? fp.localPrefWeights : {};
+    let score = 20; // ゼロ入力でも標準動作（Lv.1）
+
+    if (members.length > 0) score += 25;
+    if (members.some((m) => m.heightCm > 0 || m.weightKg > 0)) score += 15;
+    if (members.some((m) => (m.likes || []).length > 0 || (m.dislikes || []).length > 0)) score += 15;
+    if ((fp.allergens || []).length > 0 || (fp.ngIngredients || []).length > 0) score += 10;
+    if (fp.cookStyle && fp.cookStyle !== "variety") score += 5;
+    const learnedCnt = Object.keys(weights).length;
+    score += Math.min(15, learnedCnt * 3); // 行動ログ学習でも自動でエイド上昇
+
+    score = Math.min(100, score);
+    if (score >= 75) {
+      return { level: 3, score, label: "Lv.3 MAXフル適応", nextHint: "家族別盛り付け・成長期DRI・好み学習がフル稼働中！" };
+    }
+    if (score >= 45) {
+      return { level: 2, score, label: "Lv.2 家族カスタム", nextHint: "身長体重や好き嫌いを足すとLv.3 MAXへ進化します" };
+    }
+    return { level: 1, score, label: "Lv.1 ゼロ入力標準", nextHint: "家族年代を1人入れるだけで成長期DRI・盛り付け提案が解放！" };
+  }
+
+  // 塩分罠を防ぐ家族別盛り付け比率＆火不使用10秒ちょい足し算出
+  function computeFamilyServingPlan(members, baseDayNut) {
+    const list = Array.isArray(members) && members.length ? members : [];
+    const baseKcal = Math.max(900, Number(baseDayNut?.kcal || 1750));
+    const baseCalcMg = Number(baseDayNut?.calcMg ?? ((Number(baseDayNut?.calc || 55) / 100) * 650));
+    const baseIronMg = Number(baseDayNut?.ironMg ?? ((Number(baseDayNut?.iron || 55) / 100) * 7.5));
+    const baseP = Number(baseDayNut?.p || 55);
+
+    const plans = list.map((m) => {
+      const dri = computeMemberDri(m);
+      const ratio = dri.targetKcal / baseKcal;
+      const minM = dri.isMinor ? 0.9 : 0.7;
+      const stapleMult = Math.max(minM, Math.min(1.6, Math.round(ratio * 10) / 10));
+      const mainMult = Math.max(minM, Math.min(1.4, Math.round((1 + (ratio - 1) * 0.7) * 10) / 10));
+      // 汁物・濃い味タレは全員1.0倍固定（大盛り塩分オーバーを構造遮断）
+      const soupSaltMult = 1.0;
+
+      const addons = [];
+      if (dri.targetCalc - baseCalcMg * mainMult >= 150) {
+        addons.push({ label: "🥛 牛乳200ml（Ca+220mg）", key: "milk" });
+      }
+      if (dri.targetIron - baseIronMg * mainMult >= 2.2) {
+        addons.push({ label: "🫘 納豆1パック（鉄+1.7mg・P+8g）", key: "natto" });
+      }
+      if (dri.targetP - baseP * mainMult >= 8 || (dri.isGrowth && ratio >= 1.25)) {
+        addons.push({ label: "🥚 ゆで卵1個（P+6.7g・無塩）", key: "egg" });
+      }
+      if (dri.isGrowth && addons.length < 2) {
+        addons.push({ label: "🐟 ちりめんじゃこ大1（Ca+52mg・VitD）", key: "jako" });
+      }
+
+      return {
+        memberId: dri.memberId,
+        label: dri.memberLabel,
+        ageLabel: dri.label,
+        isGrowth: dri.isGrowth,
+        targetKcal: dri.targetKcal,
+        targetCalc: dri.targetCalc,
+        targetIron: dri.targetIron,
+        targetSaltMax: dri.targetSaltMax,
+        stapleMult,
+        mainMult,
+        soupSaltMult,
+        addons: addons.slice(0, 2)
+      };
+    });
+
+    const totalMainMult = plans.reduce((s, p) => s + p.mainMult, 0);
+    const recommendedServings = plans.length
+      ? Math.max(0.5, Math.min(8, Math.round(totalMainMult * 2) / 2))
+      : 2.0;
+
+    return { plans, recommendedServings };
+  }
+
+  function loadLocalFamilyProfile() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LOCAL_FAMILY_PROFILE_KEY) || "null");
+      if (raw && typeof raw === "object") {
+        const members = Array.isArray(raw.members) ? raw.members.slice(0, 8).map(sanitizeLocalMember) : [];
+        const weights = {};
+        if (raw.localPrefWeights && typeof raw.localPrefWeights === "object") {
+          Object.entries(raw.localPrefWeights).slice(0, 80).forEach(([k, v]) => {
+            const num = Number(v);
+            if (!isNaN(num)) weights[_cleanLocalStr(k, 40)] = Math.max(-5, Math.min(5, Math.round(num * 10) / 10));
+          });
+        }
+        return {
+          servings: Math.max(0.5, Math.min(8, Math.round(Number(raw.servings || 2) * 2) / 2)),
+          goalPreset: ["standard", "light", "active", "child"].includes(raw.goalPreset) ? raw.goalPreset : "standard",
+          kcalGoal: Math.max(1000, Math.min(3500, Number(raw.kcalGoal || 1850))),
+          cookStyle: ["repeat", "variety", "branch"].includes(raw.cookStyle) ? raw.cookStyle : "variety",
+          allergens: Array.isArray(raw.allergens) ? raw.allergens.slice(0, 12).map((x) => _cleanLocalStr(x, 20)).filter(Boolean) : [],
+          ngIngredients: Array.isArray(raw.ngIngredients) ? raw.ngIngredients.slice(0, 20).map((x) => _cleanLocalStr(x, 24)).filter(Boolean) : [],
+          stapleItems: Array.isArray(raw.stapleItems) && raw.stapleItems.length
+            ? raw.stapleItems.slice(0, 20).map((x) => _cleanLocalStr(x, 24)).filter(Boolean)
+            : [...DEFAULT_SEASON_FAMILY_PROFILE.stapleItems],
+          members,
+          portionOverrides: raw.portionOverrides && typeof raw.portionOverrides === "object" ? raw.portionOverrides : null,
+          localPrefWeights: weights
+        };
+      }
+    } catch {}
+    return {
+      ...DEFAULT_SEASON_FAMILY_PROFILE,
+      allergens: [],
+      ngIngredients: [],
+      stapleItems: [...DEFAULT_SEASON_FAMILY_PROFILE.stapleItems],
+      members: [],
+      localPrefWeights: {}
+    };
+  }
+
+  function persistLocalFamilyProfile(profile) {
+    const prev = loadLocalFamilyProfile();
+    const members = Array.isArray(profile?.members)
+      ? profile.members.slice(0, 8).map(sanitizeLocalMember)
+      : prev.members;
+    const rawWeights = profile?.localPrefWeights && typeof profile.localPrefWeights === "object"
+      ? profile.localPrefWeights
+      : prev.localPrefWeights;
+    const cleanWeights = {};
+    Object.entries(rawWeights || {}).slice(0, 80).forEach(([k, v]) => {
+      const num = Number(v);
+      if (!isNaN(num)) cleanWeights[_cleanLocalStr(k, 40)] = Math.max(-5, Math.min(5, Math.round(num * 10) / 10));
+    });
+
+    const clean = {
+      servings: Math.max(0.5, Math.min(8, Math.round(Number(profile?.servings ?? prev.servings ?? 2) * 2) / 2)),
+      goalPreset: ["standard", "light", "active", "child"].includes(profile?.goalPreset) ? profile.goalPreset : prev.goalPreset,
+      kcalGoal: Math.max(1000, Math.min(3500, Number(profile?.kcalGoal ?? prev.kcalGoal ?? 1850))),
+      cookStyle: ["repeat", "variety", "branch"].includes(profile?.cookStyle) ? profile.cookStyle : prev.cookStyle,
+      allergens: Array.isArray(profile?.allergens) ? profile.allergens.slice(0, 12).map((x) => _cleanLocalStr(x, 20)).filter(Boolean) : prev.allergens,
+      ngIngredients: Array.isArray(profile?.ngIngredients) ? profile.ngIngredients.slice(0, 20).map((x) => _cleanLocalStr(x, 24)).filter(Boolean) : prev.ngIngredients,
+      stapleItems: Array.isArray(profile?.stapleItems) && profile.stapleItems.length
+        ? profile.stapleItems.slice(0, 20).map((x) => _cleanLocalStr(x, 24)).filter(Boolean)
+        : prev.stapleItems,
+      members,
+      portionOverrides: profile?.portionOverrides !== undefined ? profile.portionOverrides : prev.portionOverrides,
+      localPrefWeights: cleanWeights
+    };
+    try {
+      localStorage.setItem(LOCAL_FAMILY_PROFILE_KEY, JSON.stringify(clean));
+    } catch {}
+    return clean;
+  }
+
+  function recordLocalPreferenceSignal(tagKey, delta) {
+    const key = _cleanLocalStr(tagKey, 40);
+    if (!key) return { ok: false };
+    const fp = loadLocalFamilyProfile();
+    const cur = Number(fp.localPrefWeights[key] || 0);
+    fp.localPrefWeights[key] = Math.max(-5, Math.min(5, Math.round((cur + Number(delta || 0.5)) * 10) / 10));
+    const saved = persistLocalFamilyProfile(fp);
+    return { ok: true, profile: saved };
+  }
+
+  const SEASON_FRIDGE_SEED = [
+    { id: "fr-1", name: "霜降り白菜", urgent: true },
+    { id: "fr-2", name: "冬大根", urgent: false }
+  ];
+
+  const SEASON_SHARED_PLANS_SEED = [
+    {
+      id: "splan-1",
+      title: "冬大根1本＆白菜1/2玉をムダなく使い切る北河内7日間",
+      author: "枚方ママ（3人家族）",
+      area: "大阪府枚方市",
+      tags: ["冬野菜使い切り", "途中分岐", "食品ロスゼロ"],
+      note: "火曜の共通仕込み（大根×鶏）から水曜のスープへ分岐。平日の洗い物を減らしながら食材11種で回せました！",
+      importedCount: 42,
+      basedOnTitle: "",
+      createdAt: "2026-12-03",
+      weekMeals: [
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-1"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-base-a", side: "rec-side-1", soup: "rec-soup-1", staple: "stp-rice", extras: ["rec-prep-1"] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-3"] }, lunch: { main: "rec-base-a", side: "rec-side-1", soup: "", staple: "stp-rice", extras: [], isLeftover: true }, dinner: { main: "rec-6", side: "rec-side-2", soup: "rec-base-b", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "light" }, dinner: { main: "rec-1", side: "rec-side-3", soup: "rec-soup-1", staple: "stp-rice", extras: ["rec-prep-2"] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: [] }, lunch: { main: "rec-1", side: "rec-side-3", soup: "", staple: "stp-rice", extras: [], isLeftover: true }, dinner: { main: "rec-karaage-shiokoji", side: "rec-side-1", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-1"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-2", side: "rec-side-2", soup: "", staple: "stp-udon", extras: ["rec-prep-2"] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-3"] }, lunch: { main: "rec-4", side: "", soup: "rec-soup-1", staple: "stp-rice", extras: [] }, dinner: { main: "rec-7", side: "rec-side-4", soup: "rec-5", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "light" }, dinner: { main: "rec-6", side: "rec-side-4", soup: "rec-5", staple: "stp-rice", extras: ["rec-prep-2"] } }
+      ]
+    },
+    {
+      id: "splan-2",
+      title: "洗い物最小＆高たんぱく！15分時短ワーカーの1週間",
+      author: "寝屋川エンジニア",
+      area: "大阪府寝屋川市",
+      tags: ["高たんぱく", "時短15分", "ポリ袋調理"],
+      note: "ポリ袋×塩麹からあげと真鱈豆乳鍋が主軸。平日昼は社食前提、夜だけしっかりたんぱく質＆VitDを補給する構成です。",
+      importedCount: 29,
+      basedOnTitle: "",
+      createdAt: "2026-12-04",
+      weekMeals: [
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-karaage-shiokoji", side: "rec-side-4", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-3"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-2", side: "rec-side-2", soup: "", staple: "stp-rice", extras: ["rec-prep-2"] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-7", side: "rec-side-4", soup: "rec-base-b", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: [] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-4", side: "rec-side-2", soup: "rec-soup-1", staple: "stp-rice", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-1"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-1", side: "rec-side-3", soup: "rec-5", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-3"] }, lunch: { main: "rec-base-a", side: "rec-side-1", soup: "", staple: "stp-udon", extras: [] }, dinner: { main: "rec-karaage-komeko", side: "rec-side-2", soup: "rec-soup-1", staple: "stp-rice", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, lunch: { main: "rec-3", side: "rec-side-1", soup: "", staple: "stp-toast", extras: [] }, dinner: { main: "rec-2", side: "rec-side-4", soup: "rec-5", staple: "stp-zakkoku", extras: ["rec-prep-2"] } }
+      ]
+    },
+    {
+      id: "splan-3",
+      title: "規格外みかん＆冬魚でぽかぽか冬の栄養チャージ1週間",
+      author: "ひらかた太陽農園",
+      area: "大阪府枚方市",
+      tags: ["規格外レスキュー", "冬のVitD/C", "節約"],
+      note: "みかん1箱と冬大根・白菜をフル活用！子どもも食べやすい甘酢チキン＆重ね蒸しを中心に組んでいます。",
+      importedCount: 18,
+      basedOnTitle: "冬大根1本＆白菜1/2玉をムダなく使い切る北河内7日間",
+      createdAt: "2026-12-05",
+      weekMeals: [
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-2"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "light" }, dinner: { main: "rec-4", side: "rec-side-1", soup: "rec-soup-1", staple: "stp-rice", extras: ["rec-prep-2"] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-2"] }, lunch: { main: "rec-4", side: "rec-side-1", soup: "", staple: "stp-rice", extras: [], isLeftover: true }, dinner: { main: "rec-1", side: "rec-side-2", soup: "rec-5", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-1"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "light" }, dinner: { main: "rec-6", side: "rec-side-1", soup: "rec-soup-1", staple: "stp-rice", extras: ["rec-prep-2"] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-3"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-base-a", side: "rec-side-3", soup: "rec-base-b", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "light" }, dinner: { main: "rec-2", side: "rec-side-4", soup: "", staple: "stp-rice", extras: ["rec-prep-2"] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: [] }, lunch: { main: "rec-6", side: "", soup: "rec-5", staple: "stp-udon", extras: [] }, dinner: { main: "rec-7", side: "rec-side-1", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-2"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "light" }, dinner: { main: "rec-1", side: "rec-side-2", soup: "rec-soup-1", staple: "stp-rice", extras: ["rec-prep-2"] } }
+      ]
+    }
+  ];
+
+  function sanitizeSharedWeekMeals(weekMeals) {
+    const cleanSlot = (m) => ({
+      main: String(m?.main || "").slice(0, 48),
+      side: String(m?.side || "").slice(0, 48),
+      soup: String(m?.soup || "").slice(0, 48),
+      staple: String(m?.staple || "").slice(0, 48),
+      extras: Array.isArray(m?.extras) ? m.extras.slice(0, 6).map((x) => String(x).slice(0, 48)).filter(Boolean) : [],
+      isLeftover: Boolean(m?.isLeftover)
+      // 個人の外食メモ(quickMode)や手入力買物メモは共有時に自動除外
+    });
+    if (!Array.isArray(weekMeals) || weekMeals.length !== 7) return buildDefaultSeasonWeekMeals();
+    return weekMeals.map((d) => ({
+      breakfast: cleanSlot(d?.breakfast),
+      lunch: cleanSlot(d?.lunch),
+      dinner: cleanSlot(d?.dinner)
+    }));
+  }
+
+
+  // --- v2.7.5 SSOT：八訂コア食材・調味料（tbspG/tspG・実量mg/μg・direct/hiddenアレルゲン・調理損失係数） ---
+  const SEASON_ADULT_DRI_REF = Object.freeze({
+    vitD_ug: 8.5,
+    vitC_mg: 100,
+    iron_mg: 7.5,
+    fiber_g: 18,
+    calc_mg: 650
+  });
+
+  const SEASON_NUTRITION_MASTER = Object.freeze({
+    ingredients: [
+      { id: "ing_daikon", name: "大根", aliases: ["冬大根", "青首大根"], aisle: "青果", unitGrams: 1000, unitName: "本", wasteRate: 0.10, per100g: { kcal: 18, p: 0.5, f: 0.1, c: 4.1, saltG: 0, vitD_ug: 0, vitC_mg: 12, iron_mg: 0.2, fiber_g: 1.4, calc_mg: 24 }, direct: [], hidden: [] },
+      { id: "ing_hakusai", name: "白菜", aliases: ["霜降り白菜"], aisle: "青果", unitGrams: 2000, unitName: "玉", wasteRate: 0.08, per100g: { kcal: 13, p: 0.8, f: 0.1, c: 3.2, saltG: 0, vitD_ug: 0, vitC_mg: 19, iron_mg: 0.3, fiber_g: 1.3, calc_mg: 43 }, direct: [], hidden: [] },
+      { id: "ing_spinach", name: "ほうれん草", aliases: ["ちぢみほうれん草"], aisle: "青果", unitGrams: 200, unitName: "束", wasteRate: 0.10, per100g: { kcal: 18, p: 2.2, f: 0.4, c: 3.1, saltG: 0, vitD_ug: 0, vitC_mg: 35, iron_mg: 2.0, fiber_g: 2.8, calc_mg: 49 }, direct: [], hidden: [] },
+      { id: "ing_broccoli", name: "ブロッコリー", aliases: [], aisle: "青果", unitGrams: 250, unitName: "株", wasteRate: 0.40, per100g: { kcal: 37, p: 5.4, f: 0.6, c: 6.6, saltG: 0, vitD_ug: 0, vitC_mg: 140, iron_mg: 1.3, fiber_g: 5.1, calc_mg: 50 }, direct: [], hidden: [] },
+      { id: "ing_renkon", name: "れんこん", aliases: ["蓮根"], aisle: "青果", unitGrams: 150, unitName: "節", wasteRate: 0.15, per100g: { kcal: 66, p: 1.9, f: 0.1, c: 15.5, saltG: 0, vitD_ug: 0, vitC_mg: 48, iron_mg: 0.5, fiber_g: 2.0, calc_mg: 19 }, direct: [], hidden: [] },
+      { id: "ing_shungiku", name: "春菊", aliases: ["菊菜"], aisle: "青果", unitGrams: 150, unitName: "束", wasteRate: 0.05, per100g: { kcal: 20, p: 2.3, f: 0.3, c: 3.9, saltG: 0, vitD_ug: 0, vitC_mg: 19, iron_mg: 1.7, fiber_g: 3.2, calc_mg: 120 }, direct: [], hidden: [] },
+      { id: "ing_negi", name: "長ねぎ", aliases: ["白ねぎ", "ねぎ"], aisle: "青果", unitGrams: 100, unitName: "本", wasteRate: 0.15, per100g: { kcal: 34, p: 1.4, f: 0.1, c: 7.9, saltG: 0, vitD_ug: 0, vitC_mg: 14, iron_mg: 0.4, fiber_g: 2.2, calc_mg: 31 }, direct: [], hidden: [] },
+      { id: "ing_onion", name: "玉ねぎ", aliases: ["新玉ねぎ"], aisle: "青果", unitGrams: 200, unitName: "個", wasteRate: 0.10, per100g: { kcal: 33, p: 1.0, f: 0.1, c: 8.4, saltG: 0, vitD_ug: 0, vitC_mg: 8, iron_mg: 0.2, fiber_g: 1.5, calc_mg: 21 }, direct: [], hidden: [] },
+      { id: "ing_mikan", name: "みかん", aliases: ["完熟みかん", "温州みかん"], aisle: "青果", unitGrams: 100, unitName: "個", wasteRate: 0.20, per100g: { kcal: 49, p: 0.7, f: 0.1, c: 12.0, saltG: 0, vitD_ug: 0, vitC_mg: 32, iron_mg: 0.2, fiber_g: 1.0, calc_mg: 21 }, direct: [], hidden: [] },
+      { id: "ing_apple", name: "りんご", aliases: ["蜜入りりんご"], aisle: "青果", unitGrams: 250, unitName: "個", wasteRate: 0.15, per100g: { kcal: 53, p: 0.2, f: 0.2, c: 15.5, saltG: 0, vitD_ug: 0, vitC_mg: 4, iron_mg: 0.1, fiber_g: 1.4, calc_mg: 4 }, direct: [], hidden: [] },
+      { id: "ing_chicken_thigh", name: "鶏もも肉", aliases: ["鶏肉", "若鶏もも"], aisle: "肉・魚", unitGrams: 280, unitName: "枚", wasteRate: 0, per100g: { kcal: 190, p: 16.6, f: 14.2, c: 0, saltG: 0.2, vitD_ug: 0.3, vitC_mg: 2, iron_mg: 0.6, fiber_g: 0, calc_mg: 6 }, direct: [], hidden: [] },
+      { id: "ing_chicken_breast", name: "鶏むね肉", aliases: ["とりむね"], aisle: "肉・魚", unitGrams: 280, unitName: "枚", wasteRate: 0, per100g: { kcal: 133, p: 21.3, f: 5.9, c: 0, saltG: 0.1, vitD_ug: 0.2, vitC_mg: 1, iron_mg: 0.4, fiber_g: 0, calc_mg: 4 }, direct: [], hidden: [] },
+      { id: "ing_pork_belly", name: "豚バラ", aliases: ["豚バラ薄切り", "豚肉"], aisle: "肉・魚", unitGrams: 100, unitName: "g", wasteRate: 0, per100g: { kcal: 366, p: 14.4, f: 35.4, c: 0.1, saltG: 0.1, vitD_ug: 0.5, vitC_mg: 2, iron_mg: 0.6, fiber_g: 0, calc_mg: 4 }, direct: [], hidden: [] },
+      { id: "ing_pork_koma", name: "豚こま", aliases: ["豚こま肉", "豚切り落とし"], aisle: "肉・魚", unitGrams: 100, unitName: "g", wasteRate: 0, per100g: { kcal: 216, p: 18.7, f: 15.1, c: 0.2, saltG: 0.1, vitD_ug: 0.4, vitC_mg: 2, iron_mg: 0.8, fiber_g: 0, calc_mg: 5 }, direct: [], hidden: [] },
+      { id: "ing_buri", name: "ぶり", aliases: ["寒ぶり", "鰤"], aisle: "肉・魚", unitGrams: 90, unitName: "切れ", wasteRate: 0, per100g: { kcal: 222, p: 21.4, f: 17.6, c: 0.3, saltG: 0.1, vitD_ug: 8.0, vitC_mg: 2, iron_mg: 1.3, fiber_g: 0, calc_mg: 5 }, direct: [], hidden: [] },
+      { id: "ing_salmon", name: "鮭", aliases: ["塩鮭", "銀鮭", "白鮭"], aisle: "肉・魚", unitGrams: 80, unitName: "切れ", wasteRate: 0, per100g: { kcal: 124, p: 22.3, f: 4.1, c: 0.1, saltG: 1.2, vitD_ug: 32.0, vitC_mg: 1, iron_mg: 0.5, fiber_g: 0, calc_mg: 10 }, direct: [], hidden: [] },
+      { id: "ing_tara", name: "たら", aliases: ["真鱈", "真だら"], aisle: "肉・魚", unitGrams: 90, unitName: "切れ", wasteRate: 0, per100g: { kcal: 72, p: 17.6, f: 0.2, c: 0.1, saltG: 0.3, vitD_ug: 1.0, vitC_mg: 1, iron_mg: 0.3, fiber_g: 0, calc_mg: 42 }, direct: [], hidden: [] },
+      { id: "ing_oyster", name: "牡蠣", aliases: ["かき", "加熱用牡蠣"], aisle: "肉・魚", unitGrams: 20, unitName: "粒", wasteRate: 0, per100g: { kcal: 58, p: 6.9, f: 1.8, c: 4.9, saltG: 0.8, vitD_ug: 0.0, vitC_mg: 4, iron_mg: 2.1, fiber_g: 0, calc_mg: 88 }, direct: [], hidden: [] },
+      { id: "ing_egg", name: "卵", aliases: ["たまご", "玉子", "鶏卵"], aisle: "日配・乳製品", unitGrams: 55, unitName: "個", wasteRate: 0.12, per100g: { kcal: 142, p: 12.2, f: 10.2, c: 0.4, saltG: 0.4, vitD_ug: 3.8, vitC_mg: 0, iron_mg: 1.5, fiber_g: 0, calc_mg: 46 }, direct: ["卵"], hidden: [] },
+      { id: "ing_tofu", name: "豆腐", aliases: ["木綿豆腐", "絹ごし豆腐"], aisle: "日配・乳製品", unitGrams: 300, unitName: "丁", wasteRate: 0, per100g: { kcal: 73, p: 7.0, f: 4.9, c: 1.5, saltG: 0, vitD_ug: 0, vitC_mg: 0, iron_mg: 1.5, fiber_g: 1.1, calc_mg: 93 }, direct: [], hidden: [] },
+      { id: "ing_aburaage", name: "油揚げ", aliases: ["うすあげ"], aisle: "日配・乳製品", unitGrams: 30, unitName: "枚", wasteRate: 0, per100g: { kcal: 377, p: 23.4, f: 34.4, c: 0.4, saltG: 0, vitD_ug: 0, vitC_mg: 0, iron_mg: 4.2, fiber_g: 1.1, calc_mg: 310 }, direct: [], hidden: [] },
+      { id: "ing_milk", name: "牛乳", aliases: ["ミルク"], aisle: "日配・乳製品", unitGrams: 200, unitName: "ml", wasteRate: 0, per100g: { kcal: 61, p: 3.3, f: 3.8, c: 4.8, saltG: 0.1, vitD_ug: 0.3, vitC_mg: 1, iron_mg: 0, fiber_g: 0, calc_mg: 110 }, direct: ["乳"], hidden: [] },
+      { id: "ing_cheese", name: "チーズ", aliases: ["ピザ用チーズ", "スライスチーズ"], aisle: "日配・乳製品", unitGrams: 20, unitName: "枚", wasteRate: 0, per100g: { kcal: 313, p: 22.7, f: 26.0, c: 1.3, saltG: 2.8, vitD_ug: 0.3, vitC_mg: 0, iron_mg: 0.3, fiber_g: 0, calc_mg: 630 }, direct: ["乳"], hidden: [] },
+      { id: "ing_chikuwa", name: "ちくわ", aliases: ["竹輪", "かまぼこ", "ハム", "ウインナー"], aisle: "日配・乳製品", unitGrams: 30, unitName: "本", wasteRate: 0, per100g: { kcal: 121, p: 12.2, f: 2.1, c: 13.5, saltG: 2.1, vitD_ug: 0.2, vitC_mg: 0, iron_mg: 0.4, fiber_g: 0, calc_mg: 22 }, direct: [], hidden: ["卵", "小麦", "乳"] },
+      { id: "ing_rice", name: "ご飯", aliases: ["白米", "米", "雑穀米"], aisle: "その他", unitGrams: 150, unitName: "杯", wasteRate: 0, per100g: { kcal: 156, p: 2.5, f: 0.3, c: 37.1, saltG: 0, vitD_ug: 0, vitC_mg: 0, iron_mg: 0.1, fiber_g: 1.5, calc_mg: 3 }, direct: [], hidden: [] },
+      { id: "ing_bread", name: "食パン", aliases: ["トースト", "パン"], aisle: "その他", unitGrams: 60, unitName: "枚", wasteRate: 0, per100g: { kcal: 248, p: 8.9, f: 4.1, c: 46.4, saltG: 1.2, vitD_ug: 0, vitC_mg: 0, iron_mg: 0.6, fiber_g: 4.2, calc_mg: 29 }, direct: ["小麦"], hidden: ["乳"] },
+      { id: "ing_udon", name: "うどん", aliases: ["冷凍うどん"], aisle: "その他", unitGrams: 200, unitName: "玉", wasteRate: 0, per100g: { kcal: 95, p: 2.6, f: 0.4, c: 21.6, saltG: 0.3, vitD_ug: 0, vitC_mg: 0, iron_mg: 0.2, fiber_g: 0.8, calc_mg: 9 }, direct: ["小麦"], hidden: [] },
+      { id: "ing_shirasu", name: "ちりめんじゃこ", aliases: ["じゃこ", "しらす"], aisle: "肉・魚", unitGrams: 10, unitName: "大さじ", wasteRate: 0, per100g: { kcal: 185, p: 40.5, f: 3.5, c: 0.4, saltG: 6.1, vitD_ug: 61.0, vitC_mg: 0, iron_mg: 1.8, fiber_g: 0, calc_mg: 520 }, direct: [], hidden: ["えび", "かに"] }
+    ],
+    seasonings: [
+      { id: "seas_shoyu", name: "しょうゆ", aliases: ["醤油", "丸大豆しょうゆ", "濃口しょうゆ"], role: "taste", tbspG: 18, tspG: 6, per100g: { kcal: 71, p: 7.7, f: 0, c: 10.1, saltG: 14.5 }, direct: [], hidden: ["小麦"] },
+      { id: "seas_mirin", name: "本みりん", aliases: ["みりん"], role: "taste", tbspG: 18, tspG: 6, per100g: { kcal: 241, p: 0.3, f: 0, c: 43.2, saltG: 0 }, direct: [], hidden: [] },
+      { id: "seas_sake", name: "料理酒", aliases: ["酒", "清酒"], role: "taste", tbspG: 15, tspG: 5, per100g: { kcal: 107, p: 0.4, f: 0, c: 4.5, saltG: 2.0 }, direct: [], hidden: [] },
+      { id: "seas_miso", name: "みそ", aliases: ["合わせみそ", "熟成合わせみそ", "味噌"], role: "taste", tbspG: 18, tspG: 6, per100g: { kcal: 192, p: 12.5, f: 6.0, c: 21.9, saltG: 12.4 }, direct: [], hidden: ["小麦"] },
+      { id: "seas_shiokoji", name: "塩麹", aliases: ["生塩麹"], role: "taste", tbspG: 18, tspG: 6, per100g: { kcal: 148, p: 2.9, f: 0.4, c: 33.4, saltG: 10.5 }, direct: [], hidden: [] },
+      { id: "seas_ponzu", name: "ポン酢", aliases: ["無添加ポン酢", "ゆずポン"], role: "taste", tbspG: 18, tspG: 6, per100g: { kcal: 62, p: 3.1, f: 0, c: 12.5, saltG: 8.5 }, direct: [], hidden: ["小麦"] },
+      { id: "seas_mentsuyu", name: "めんつゆ", aliases: ["めんつゆ(3倍濃縮)", "白だし"], role: "taste", tbspG: 18, tspG: 6, per100g: { kcal: 96, p: 4.6, f: 0, c: 19.5, saltG: 11.2 }, direct: [], hidden: ["小麦"] },
+      { id: "seas_sugar", name: "砂糖", aliases: ["きび砂糖", "ザラメ", "上白糖"], role: "taste", tbspG: 9, tspG: 3, per100g: { kcal: 391, p: 0, f: 0, c: 99.3, saltG: 0 }, direct: [], hidden: [] },
+      { id: "seas_salt", name: "塩", aliases: ["食塩", "天然塩"], role: "taste", tbspG: 18, tspG: 6, per100g: { kcal: 0, p: 0, f: 0, c: 0, saltG: 99.5 }, direct: [], hidden: [] },
+      { id: "seas_vinegar", name: "酢", aliases: ["純米酢", "米酢"], role: "taste", tbspG: 15, tspG: 5, per100g: { kcal: 25, p: 0.1, f: 0, c: 2.4, saltG: 0 }, direct: [], hidden: [] },
+      { id: "seas_gochujang", name: "コチュジャン", aliases: ["豆板醤"], role: "taste", tbspG: 18, tspG: 6, per100g: { kcal: 215, p: 4.4, f: 1.5, c: 46.0, saltG: 6.4 }, direct: [], hidden: ["小麦"] },
+      { id: "seas_butter", name: "バター", aliases: ["有塩バター"], role: "taste", tbspG: 12, tspG: 4, per100g: { kcal: 700, p: 0.6, f: 81.0, c: 0.2, saltG: 1.9 }, direct: ["乳"], hidden: [] },
+      { id: "seas_consomme", name: "コンソメ", aliases: ["鶏ガラスープの素", "カレールウ", "シチュールウ"], role: "taste", tbspG: 9, tspG: 3, per100g: { kcal: 220, p: 9.0, f: 1.5, c: 42.0, saltG: 44.0 }, direct: [], hidden: ["小麦", "乳"] },
+      { id: "seas_mayo", name: "マヨネーズ", aliases: [], role: "taste", tbspG: 12, tspG: 4, per100g: { kcal: 670, p: 1.5, f: 75.3, c: 3.6, saltG: 1.9 }, direct: ["卵"], hidden: [] },
+      { id: "seas_katakuriko", name: "片栗粉", aliases: ["米粉", "製菓用米粉"], role: "structure", tbspG: 9, tspG: 3, per100g: { kcal: 330, p: 0.1, f: 0.1, c: 81.6, saltG: 0 }, direct: [], hidden: [] },
+      { id: "seas_flour", name: "小麦粉", aliases: ["薄力粉", "パン粉"], role: "structure", tbspG: 9, tspG: 3, per100g: { kcal: 349, p: 8.3, f: 1.5, c: 75.8, saltG: 0 }, direct: ["小麦"], hidden: [] },
+      { id: "seas_oil", name: "油", aliases: ["ごま油", "純正ごま油", "オリーブ油", "米油", "揚げ油", "サラダ油"], role: "structure", tbspG: 12, tspG: 4, per100g: { kcal: 899, p: 0, f: 100.0, c: 0, saltG: 0 }, direct: [], hidden: [] },
+      { id: "seas_goma", name: "いりごま", aliases: ["すりごま", "白ごま", "黒ごま"], role: "structure", tbspG: 9, tspG: 3, per100g: { kcal: 605, p: 20.3, f: 54.2, c: 18.5, saltG: 0 }, direct: [], hidden: [] },
+      { id: "seas_water", name: "水", aliases: ["だし汁", "かつおだし"], role: "structure", tbspG: 15, tspG: 5, per100g: { kcal: 0, p: 0, f: 0, c: 0, saltG: 0 }, direct: [], hidden: [] }
+    ],
+    cookingModifiers: {
+      boil:  { vitC: 0.55, fiber: 0.95, oilAbsorbKcal: 0,   oilAbsorbF: 0.0 },
+      steam: { vitC: 0.85, fiber: 1.00, oilAbsorbKcal: 0,   oilAbsorbF: 0.0 },
+      stir:  { vitC: 0.80, fiber: 1.00, oilAbsorbKcal: 45,  oilAbsorbF: 5.0 },
+      fry:   { vitC: 0.75, fiber: 1.00, oilAbsorbKcal: 115, oilAbsorbF: 12.8 },
+      raw:   { vitC: 1.00, fiber: 1.00, oilAbsorbKcal: 0,   oilAbsorbF: 0.0 }
+    }
+  });
+
+  const SEASON_SCIENCE_COLUMNS_SEED = [
+    {
+      id: "sci-1",
+      tag: "調理科学 × 八訂成分表",
+      readMin: 1,
+      date: "2026-12-06",
+      title: "なぜ「茹でる」より「レンチン・蒸し」はビタミンCが約1.5倍残るの？",
+      summary: "ほうれん草やブロッコリーのビタミンCは水に溶け出す（水溶性）性質があります。たっぷりのお湯で茹でると約45%が茹で汁へ流出しますが、電子レンジ加熱や蓋つき蒸し焼きなら約85%をキープできます。",
+      keyFact: "八訂目安：ほうれん草100gのVitCは「生35mg → 茹で19mg（残存55%）／ 蒸し・レンチン約30mg（残存85%）」。みそ汁など汁ごと飲む調理も流出ゼロで優秀です！",
+      searchKw: "ほうれん草",
+      source: "日本食品標準成分表（八訂）調理変化ベース"
+    },
+    {
+      id: "sci-2",
+      tag: "味こさ・減塩の科学",
+      readMin: 1,
+      date: "2026-12-06",
+      title: "「大さじ1＝15g」はウソ！？醤油18g vs 砂糖9gの重さの罠",
+      summary: "大さじ1は「体積15ml」ですが、重さは調味料の比重で2倍も違います。しょうゆ・みりん・みそは18g、油は12g、砂糖や片栗粉は9g。EN•joyでは比重ごとに厳密計算し、さらに「片栗粉・油・水」は構造固定にして味だけ安全に変えられる設計にしています。",
+      keyFact: "しょうゆ大さじ1（18g）の食塩相当量は約2.6g。同じ大さじ1でも、塩麹は約1.9g、無添加ポン酢は約1.5gと旨みを活かしつつ減塩できます。",
+      searchKw: "塩麹",
+      source: "文部科学省 食品成分データベース・調味料比重表"
+    },
+    {
+      id: "sci-3",
+      tag: "成長期の栄養学",
+      readMin: 1,
+      date: "2026-12-06",
+      title: "成長期（中学生）のカルシウムは成人の1.5倍！でも「全部大盛り」は塩分罠",
+      summary: "厚労省「日本人の食事摂取基準」では、12〜14歳男子のカルシウム推奨量は1,000mg（成人女性650mgの約1.5倍）、女子の鉄分は12.0mgと非常に高水準です。ただし料理全体を1.5倍盛りにすると塩分まで1.5倍になるため、「ご飯＆無塩ちょい足し（牛乳・納豆・卵・じゃこ）を増やし、汁物は1.0倍固定」が理想です。",
+      keyFact: "火を使わない10秒ちょい足し例：牛乳200ml（Ca 220mg）＋ちりめんじゃこ大1（Ca 52mg・VitD 6.1μg）＋ゆで卵1個（たんぱく6.7g）。",
+      searchKw: "じゃこ",
+      source: "厚生労働省「日本人の食事摂取基準」参考"
+    }
+  ];
+
+  function findMasterIngredient(name) {
+    const raw = String(name || "").trim();
+    if (!raw) return null;
+    return (
+      (_liveR2NutritionMaster?.ingredients || SEASON_NUTRITION_MASTER.ingredients).find(
+        (m) => raw.includes(m.name) || m.name.includes(raw) || (m.aliases || []).some((a) => raw.includes(a) || a.includes(raw))
+      ) || null
+    );
+  }
+
+  function findMasterSeasoning(name) {
+    const raw = String(name || "").trim();
+    if (!raw) return null;
+    return (
+      (_liveR2NutritionMaster?.seasonings || SEASON_NUTRITION_MASTER.seasonings).find(
+        (m) => raw.includes(m.name) || m.name.includes(raw) || (m.aliases || []).some((a) => raw.includes(a) || a.includes(raw))
+      ) || null
+    );
+  }
+
+  function parseSeasoningGrams(qtyText, masterSeas) {
+    const s = String(qtyText || "").trim();
+    const tbspG = Number(masterSeas?.tbspG || 15);
+    const tspG = Number(masterSeas?.tspG || 5);
+    const mTb = s.match(/大さじ?\s*(\d+(?:\.\d+)?)/);
+    if (mTb) return parseFloat(mTb[1]) * tbspG;
+    const mTs = s.match(/小さじ?\s*(\d+(?:\.\d+)?)/);
+    if (mTs) return parseFloat(mTs[1]) * tspG;
+    const mG = s.match(/(\d+(?:\.\d+)?)\s*(?:g|ｇ)/i);
+    if (mG) return parseFloat(mG[1]);
+    const mMl = s.match(/(\d+(?:\.\d+)?)\s*ml/i);
+    if (mMl) return parseFloat(mMl[1]) * (tbspG / 15);
+    if (/少々|ひとつまみ/.test(s)) return 0.5;
+    if (/適量/.test(s)) return masterSeas?.role === "structure" ? 8 : tspG;
+    return tspG;
+  }
+
+  function inferFtaAxesFromRecipe(rec) {
+    const blocks = Array.isArray(rec?.blocks) ? rec.blocks : [];
+    const blob = `${rec?.title || ""} ${(rec?.steps || []).join(" ")} ${blocks.map((b) => `${b.label || ""} ${b.text || ""}`).join(" ")}`;
+    const primaryIng = Array.isArray(rec?.ingredients) && rec.ingredients[0] ? rec.ingredients[0].name : "";
+    const masterIng = findMasterIngredient(primaryIng);
+
+    let heat = "stir";
+    if (/揚|からあげ|唐揚|フリット/.test(blob)) heat = "fry";
+    else if (/蒸|レンジ|600W|500W|チン|グラタン/.test(blob)) heat = "steam";
+    else if (/煮|鍋|みそ汁|スープ|汁|茹/.test(blob)) heat = "boil";
+    else if (/和え|サラダ|コールスロー|そのまま|浅漬/.test(blob) && !/焼|炒|煮|蒸|揚|レンジ/.test(blob)) heat = "raw";
+
+    let shape = "bite";
+    if (/みじん|ミンチ|挽肉/.test(blob)) shape = "mince";
+    else if (/おろし|すり|ペースト/.test(blob)) shape = "grate";
+    else if (/千切り|細切り|薄切り|いちょう/.test(blob)) shape = "slice";
+    else if (/ちぎ|丸ごと|そのまま/.test(blob)) shape = "rough";
+
+    const equip = [];
+    if (/レンジ|600W|500W|チン/.test(blob) && !/フライパン|鍋|揚|グリル|トースター/.test(blob)) equip.push("microwave");
+    if (/フライパン/.test(blob) && !/鍋|トースター|グリル/.test(blob)) equip.push("onepan");
+    if (/ハサミ|ちぎ|包丁いらず|まな板不要|そのまま/.test(blob) || !/切|千切り|みじん|いちょう/.test(blob)) equip.push("noknife");
+    if (heat === "raw") equip.push("nofire");
+
+    return {
+      primaryIngId: masterIng?.id || "ing_other",
+      primaryIngName: masterIng?.name || primaryIng || "その他",
+      heat,
+      shape,
+      style: rec?.style || "any",
+      equip
+    };
+  }
+
+  function calculateRecipeNutrition(ingredients, seasonings, blocks, dishType, title) {
+    const axes = inferFtaAxesFromRecipe({ ingredients, seasonings, blocks, dishType, title });
+    const mod = SEASON_NUTRITION_MASTER.cookingModifiers[axes.heat] || SEASON_NUTRITION_MASTER.cookingModifiers.stir;
+
+    const real = { kcal: 0, p: 0, f: 0, c: 0, saltG: 0, vitD_ug: 0, vitC_mg: 0, iron_mg: 0, fiber_g: 0, calc_mg: 0 };
+    let matchedCount = 0;
+
+    (ingredients || []).forEach((ig) => {
+      const m = findMasterIngredient(ig?.name);
+      if (!m) return;
+      matchedCount += 1;
+      const qty = Math.max(0.05, Number(ig?.qty || 1));
+      const unit = String(ig?.unit || "");
+      let grams = qty * Number(m.unitGrams || 100);
+      if (/^(g|ｇ|ml)$/i.test(unit)) grams = qty;
+      const edibleG = grams * (1 - Number(m.wasteRate || 0));
+      const ratio = edibleG / 100;
+      const p100 = m.per100g;
+      real.kcal    += p100.kcal * ratio;
+      real.p       += p100.p * ratio;
+      real.f       += p100.f * ratio;
+      real.c       += p100.c * ratio;
+      real.saltG   += p100.saltG * ratio;
+      real.vitD_ug += p100.vitD_ug * ratio;
+      real.vitC_mg += p100.vitC_mg * ratio * mod.vitC;
+      real.iron_mg += p100.iron_mg * ratio;
+      real.fiber_g += p100.fiber_g * ratio * mod.fiber;
+      real.calc_mg += p100.calc_mg * ratio;
+    });
+
+    (seasonings || []).forEach((sg) => {
+      const m = findMasterSeasoning(sg?.name);
+      if (!m) return;
+      matchedCount += 1;
+      const g = parseSeasoningGrams(sg?.qtyText, m);
+      const ratio = g / 100;
+      const p100 = m.per100g;
+      real.kcal  += p100.kcal * ratio;
+      real.p     += p100.p * ratio;
+      real.f     += p100.f * ratio;
+      real.c     += p100.c * ratio;
+      real.saltG += p100.saltG * ratio;
+    });
+
+    // 油が調味料欄に明記されていない炒め・揚げ物だけ吸油係数を適用（二重カウント防止）
+    const hasExplicitOil = (seasonings || []).some((sg) => /油|バター|マヨ/.test(String(sg?.name || "")));
+    if (matchedCount > 0 && !hasExplicitOil) {
+      real.kcal += Number(mod.oilAbsorbKcal || 0);
+      real.f    += Number(mod.oilAbsorbF || 0);
+    }
+
+    const r1 = (v) => Math.round(v * 10) / 10;
+    const nutritionReal = {
+      kcal: Math.round(real.kcal),
+      p: r1(real.p),
+      f: r1(real.f),
+      c: r1(real.c),
+      saltG: r1(real.saltG),
+      vitD_ug: r1(real.vitD_ug),
+      vitC_mg: Math.round(real.vitC_mg),
+      iron_mg: r1(real.iron_mg),
+      fiber_g: r1(real.fiber_g),
+      calc_mg: Math.round(real.calc_mg)
+    };
+
+    const pct = (val, ref) => Math.min(100, Math.round((val / ref) * 100));
+    return {
+      matchedCount,
+      ftaAxes: axes,
+      nutritionReal,
+      kcal: nutritionReal.kcal,
+      p: Math.round(nutritionReal.p),
+      f: Math.round(nutritionReal.f),
+      c: Math.round(nutritionReal.c),
+      saltG: nutritionReal.saltG,
+      vitD: pct(nutritionReal.vitD_ug, SEASON_ADULT_DRI_REF.vitD_ug),
+      vitC: pct(nutritionReal.vitC_mg, SEASON_ADULT_DRI_REF.vitC_mg),
+      iron: pct(nutritionReal.iron_mg, SEASON_ADULT_DRI_REF.iron_mg),
+      fiber: pct(nutritionReal.fiber_g, SEASON_ADULT_DRI_REF.fiber_g),
+      calc: pct(nutritionReal.calc_mg, SEASON_ADULT_DRI_REF.calc_mg)
+    };
+  }
+
+  function getEffectiveTasteMult(rec, myTastePref) {
+    const pref = ["thin", "normal", "thick"].includes(myTastePref) ? myTastePref : "normal";
+    const s = Number(rec?.saltG || 0);
+    const baseCode = s <= 1.1 ? "thin" : s <= 1.8 ? "normal" : "thick";
+    if (pref === "thick" && baseCode === "thin") return 1.25;
+    if (pref === "thin" && baseCode === "thick") return 0.8;
+    return 1.0;
+  }
+
+  function detectAllergensDetailed(rec, familyProfile) {
+    if (!rec || !familyProfile) return { direct: [], hidden: [] };
+    const selectedAl = new Set(familyProfile.allergens || []);
+    const ngList = (familyProfile.ngIngredients || []).map((x) => String(x || "").trim()).filter(Boolean);
+    const directSet = new Set();
+    const hiddenSet = new Set();
+
+    const directKwMap = {
+      "卵": /卵|たまご|玉子|マヨネーズ|オムレツ|だし巻き/,
+      "乳": /牛乳|チーズ|バター|ヨーグルト|クリーム|ミルク|生クリーム/,
+      "小麦": /小麦|パン|トースト|うどん|パスタ|麺|薄力粉|パン粉|グラタン/,
+      "えび": /えび|エビ|海老/,
+      "かに": /かに|カニ|蟹/,
+      "そば": /そば|蕎麦/,
+      "落花生": /落花生|ピーナッツ/,
+      "くるみ": /くるみ|クルミ|胡桃/
+    };
+    const hiddenKwMap = {
+      "小麦": /しょうゆ|醤油|みそ|味噌|めんつゆ|ポン酢|白だし|コンソメ|コチュジャン|ちくわ|かまぼこ/,
+      "乳": /コンソメ|シチュールウ|カレールウ|ハム|ウインナー|食パン/,
+      "卵": /ちくわ|かまぼこ|ハム|ウインナー/
+    };
+
+    (rec.ingredients || []).forEach((ig) => {
+      const m = findMasterIngredient(ig?.name);
+      if (m) {
+        (m.direct || []).forEach((a) => { if (selectedAl.has(a)) directSet.add(a); });
+        (m.hidden || []).forEach((a) => { if (selectedAl.has(a) && !directSet.has(a)) hiddenSet.add(a); });
+      }
+      const n = String(ig?.name || "");
+      selectedAl.forEach((a) => {
+        if (directKwMap[a] && directKwMap[a].test(n)) directSet.add(a);
+        else if (hiddenKwMap[a] && hiddenKwMap[a].test(n) && !directSet.has(a)) hiddenSet.add(a);
+      });
+    });
+
+    (rec.seasonings || []).forEach((sg) => {
+      const m = findMasterSeasoning(sg?.name);
+      if (m) {
+        (m.direct || []).forEach((a) => { if (selectedAl.has(a)) directSet.add(a); });
+        (m.hidden || []).forEach((a) => { if (selectedAl.has(a) && !directSet.has(a)) hiddenSet.add(a); });
+      }
+      const n = String(sg?.name || "");
+      selectedAl.forEach((a) => {
+        if (directKwMap[a] && directKwMap[a].test(n)) directSet.add(a);
+        else if (hiddenKwMap[a] && hiddenKwMap[a].test(n) && !directSet.has(a)) hiddenSet.add(a);
+      });
+    });
+
+    const fullBlob = `${rec.title || ""} ${(rec.ingredients || []).map((i) => i.name).join(" ")} ${(rec.seasonings || []).map((s) => s.name).join(" ")}`;
+    selectedAl.forEach((a) => {
+      if (directKwMap[a] && directKwMap[a].test(rec.title || "")) directSet.add(a);
+    });
+    ngList.forEach((ng) => {
+      if (fullBlob.includes(ng)) directSet.add(ng);
+    });
+    directSet.forEach((a) => hiddenSet.delete(a));
+    return { direct: Array.from(directSet), hidden: Array.from(hiddenSet) };
+  }
+
+  function enrichRecipeWithMaster(rec, forceAuto = false) {
+    if (!rec) return rec;
+    const out = { ...rec };
+    if (!out.ftaAxes) {
+      out.ftaAxes = inferFtaAxesFromRecipe(out);
+    }
+    if (forceAuto || out.nutritionMode === "auto") {
+      const calc = calculateRecipeNutrition(out.ingredients, out.seasonings, out.blocks, out.dishType, out.title);
+      if (calc.matchedCount > 0 && calc.kcal > 0) {
+        out.nutritionMode = "auto";
+        out.nutritionReal = calc.nutritionReal;
+        out.kcal = calc.kcal;
+        out.p = calc.p;
+        out.f = calc.f;
+        out.c = calc.c;
+        out.saltG = calc.saltG;
+        out.vitD = calc.vitD;
+        out.vitC = calc.vitC;
+        out.iron = calc.iron;
+        out.fiber = calc.fiber;
+        out.calc = calc.calc;
+        out.ftaAxes = calc.ftaAxes;
+        return out;
+      }
+    }
+    if (!out.nutritionMode) out.nutritionMode = "manual";
+    if (!out.nutritionReal) {
+      out.nutritionReal = {
+        kcal: Number(out.kcal || 0),
+        p: Number(out.p || 0),
+        f: Number(out.f || 0),
+        c: Number(out.c || 0),
+        saltG: Number(out.saltG || 0),
+        vitD_ug: Math.round((Number(out.vitD || 0) / 100) * SEASON_ADULT_DRI_REF.vitD_ug * 10) / 10,
+        vitC_mg: Math.round((Number(out.vitC || 0) / 100) * SEASON_ADULT_DRI_REF.vitC_mg),
+        iron_mg: Math.round((Number(out.iron || 0) / 100) * SEASON_ADULT_DRI_REF.iron_mg * 10) / 10,
+        fiber_g: Math.round((Number(out.fiber || 0) / 100) * SEASON_ADULT_DRI_REF.fiber_g * 10) / 10,
+        calc_mg: Math.round((Number(out.calc || 0) / 100) * SEASON_ADULT_DRI_REF.calc_mg)
+      };
+    }
+    return out;
+  }
+
   function createEmptySeasonMeal() {
     return { main: "", side: "", soup: "", staple: "", extras: [] };
   }
@@ -3469,8 +4385,13 @@ return {
     }
 
     let seasonalItems = SEASON_MASTER_SEED.map((x) => ({ ...x }));
-    let recipes = SEASON_RECIPES_SEED.map((x) => ({ ...x }));
+    let recipes = [...SEASON_V26_EXTRA_RECIPES, ...SEASON_RECIPES_SEED].map((x) => ({ ...x }));
     let newsList = Array.isArray(draft.season_news) ? draft.season_news : [];
+    let marcheEvents = Array.isArray(draft.season_marches) ? draft.season_marches : [];
+    let scienceColumns = SEASON_SCIENCE_COLUMNS_SEED.map((x) => ({ ...x }));
+    let r2WantedTopics = null;
+    let dataCredits = [];
+    let vegRetail8 = [];
     let syncNote = "12ヶ月図鑑・八訂栄養";
 
     // R2 静的データがあれば自動マージ（enjoy_seasonal_master / recipes_index / enjoy_daily_feed）
@@ -3494,15 +4415,68 @@ return {
           syncNote = "R2 / IndexedDB 同期済";
         }
         const df = synced?.data?.dailyFeed;
-        if (df && Array.isArray(df.news) && df.news.length) {
-          newsList = df.news.map((n, idx) => ({
+        const rawNews = Array.isArray(df?.news) && df.news.length ? df.news : (Array.isArray(df?.newsList) ? df.newsList : []);
+        if (rawNews.length) {
+          newsList = rawNews.map((n, idx) => ({
             id: "r2-nw-" + idx,
-            date: SEC.sanitizePlainText(n.published || todayYmd(), 20),
-            tag: SEC.sanitizePlainText(n.source || "農食ニュース", 24),
+            date: SEC.sanitizePlainText(n.published || n.date || todayYmd(), 20),
+            tag: SEC.sanitizePlainText(n.tag || n.source || "農食ニュース", 24),
             title: SEC.sanitizePlainText(n.title || "", 90),
             summary: SEC.sanitizePlainText(n.summary || "", 240),
-            source: "R2自動収集",
+            source: SEC.sanitizePlainText(n.source || "R2自動収集", 32),
             url: SEC.sanitizeUrl(n.url || "")
+          }));
+          syncNote = "R2 / IndexedDB 同期済";
+        }
+        const rawMarches = Array.isArray(df?.marche_events) && df.marche_events.length
+          ? df.marche_events
+          : (Array.isArray(df?.marcheEvents) ? df.marcheEvents : []);
+        if (rawMarches.length) {
+          marcheEvents = rawMarches.map((m, idx) => ({
+            id: "r2-mc-" + idx,
+            date: SEC.sanitizePlainText(m.date || todayYmd(), 24),
+            area: SEC.sanitizePlainText(m.area || "関西", 24),
+            place: SEC.sanitizePlainText(m.place || m.title || "", 90),
+            time: SEC.sanitizePlainText(m.time || "", 24),
+            note: SEC.sanitizePlainText(m.note || "", 200),
+            url: SEC.sanitizeUrl(m.url || "")
+          }));
+          syncNote = "R2 / IndexedDB 同期済";
+        }
+        if (Array.isArray(df?.vegRetail8)) vegRetail8 = df.vegRetail8;
+        const r2Sci = synced?.data?.scienceColumns?.columns;
+        if (Array.isArray(r2Sci) && r2Sci.length) {
+          scienceColumns = r2Sci.map((c, idx) => ({
+            id: SEC.sanitizePlainText(c.id || `sci-r2-${idx}`, 24),
+            tag: SEC.sanitizePlainText(c.tag || "食の科学", 32),
+            readMin: Number(c.readMin || 1),
+            date: SEC.sanitizePlainText(c.date || todayYmd(), 16),
+            title: SEC.sanitizePlainText(c.title || "", 120),
+            summary: SEC.sanitizePlainText(c.summary || "", 360),
+            keyFact: SEC.sanitizePlainText(c.keyFact || "", 260),
+            searchKw: SEC.sanitizePlainText(c.searchKw || "", 24),
+            source: SEC.sanitizePlainText(c.source || "八訂成分表", 80)
+          }));
+          syncNote = "R2 / IndexedDB 同期済";
+        }
+        const r2W = synced?.data?.wantedTopics?.topics;
+        if (Array.isArray(r2W) && r2W.length) {
+          r2WantedTopics = r2W.map((w, idx) => ({
+            id: SEC.sanitizePlainText(w.id || `wanted-r2-${idx}`, 32),
+            targetMonth: Number(w.targetMonth || (((new Date().getMonth() + 2) % 12) + 1)),
+            shunName: SEC.sanitizePlainText(w.shunName || "", 32),
+            wastePct: Number(w.wastePct || 15),
+            theme: SEC.sanitizePlainText(w.theme || "", 90),
+            img: seasonalItems.find((s) => s.name.includes(w.shunName || ""))?.img || ""
+          }));
+        }
+        const r2Cred = synced?.data?.creditsManifest?.credits;
+        if (Array.isArray(r2Cred) && r2Cred.length) {
+          dataCredits = r2Cred.map((cr) => ({
+            sourceId: SEC.sanitizePlainText(cr.sourceId || "", 40),
+            name: SEC.sanitizePlainText(cr.name || "", 80),
+            creditText: SEC.sanitizePlainText(cr.creditText || "", 200),
+            exactCreditRequired: Boolean(cr.exactCreditRequired)
           }));
         }
       } catch {}
@@ -3529,8 +4503,18 @@ return {
       shoppingList: shopping,
       boughtChecks: draft.season_bought_checks && typeof draft.season_bought_checks === "object" ? draft.season_bought_checks : {},
       newsList,
-      marcheEvents: Array.isArray(draft.season_marches) ? draft.season_marches : [],
-      guides: [...SEASON_FALLBACK_GUIDES]
+      marcheEvents,
+      guides: [...SEASON_FALLBACK_GUIDES],
+      wantedTopics: r2WantedTopics || buildWantedTopicsForMonth(new Date().getMonth() + 1, seasonalItems),
+      photoRequests: Array.isArray(draft.season_photo_requests) ? draft.season_photo_requests : SEASON_PHOTO_REQUESTS_SEED.map((x) => ({ ...x })),
+      recipeReports: Array.isArray(draft.season_recipe_reports) ? draft.season_recipe_reports : SEASON_RECIPE_REPORTS_SEED.map((x) => ({ ...x })),
+      myTastePref: draft.season_my_taste_pref || "normal",
+      familyProfile: loadLocalFamilyProfile(),
+      fridgeItems: Array.isArray(draft.season_fridge_items) ? draft.season_fridge_items : SEASON_FRIDGE_SEED.map((x) => ({ ...x })),
+      sharedPlans: Array.isArray(draft.season_shared_plans) ? draft.season_shared_plans : SEASON_SHARED_PLANS_SEED.map((x) => ({ ...x })),
+      scienceColumns,
+      dataCredits,
+      vegRetail8
     };
   }
 
@@ -3690,6 +4674,265 @@ return {
     return { ok: true, shoppingList: clean };
   }
 
+
+  function submitPhotoRequest(payload) {
+    const title = SEC.sanitizePlainText(payload?.title || "", 70);
+    if (!title) return { ok: false, error: "料理のひとことタイトルを入力してください" };
+    if (!payload?.selfMadeConfirmed) return { ok: false, error: "ご自身で作った料理の写真であることを確認してください" };
+    const item = {
+      id: "preq-" + Date.now(),
+      title,
+      memo: SEC.sanitizePlainText(payload?.memo || "", 220),
+      photoUrl: payload?.photoUrl || "https://picsum.photos/seed/preq-" + (Date.now() % 999) + "/480/320",
+      author: _currentProfile?.display_name || "あなた",
+      area: _currentProfile?.public_area || "関西",
+      createdAt: todayYmd(),
+      status: "open",
+      selfMadeConfirmed: true,
+      drafts: []
+    };
+    recordUserSignal("season_photo_request", { tab: "season", targetId: item.id });
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.submitPhotoRequest) {
+      return window.ENJOY_DEMO_DB.submitPhotoRequest(item);
+    }
+    const draft = loadDraftStore();
+    if (!Array.isArray(draft.season_photo_requests)) draft.season_photo_requests = SEASON_PHOTO_REQUESTS_SEED.map((x) => ({ ...x }));
+    draft.season_photo_requests.unshift(item);
+    saveDraftStoreNow();
+    return { ok: true, request: item };
+  }
+
+  function submitDetectiveDraft(reqId, payload) {
+    const title = SEC.sanitizePlainText(payload?.title || "", 70);
+    if (!reqId || !title) return { ok: false, error: "レシピ名を入力してください" };
+    const draftObj = {
+      id: "dr-" + Date.now(),
+      author: _currentProfile?.display_name || "あなた（特定班）",
+      title,
+      dishType: ["main", "side", "soup", "staple", "prep"].includes(payload?.dishType) ? payload.dishType : "main",
+      timeMin: Math.max(3, Math.min(180, Number(payload?.timeMin || 15))),
+      kcal: Math.max(40, Math.min(2000, Number(payload?.kcal || 340))),
+      saltG: Math.max(0, Number(payload?.saltG ?? 1.6)),
+      ingredients: Array.isArray(payload?.ingredients) ? payload.ingredients : [],
+      seasonings: Array.isArray(payload?.seasonings) ? payload.seasonings : [],
+      blocks: Array.isArray(payload?.blocks) ? payload.blocks : [],
+      note: SEC.sanitizePlainText(payload?.note || "", 140),
+      createdAt: todayYmd()
+    };
+    recordUserSignal("season_detective_draft", { tab: "season", targetId: reqId });
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.submitDetectiveDraft) {
+      return window.ENJOY_DEMO_DB.submitDetectiveDraft(reqId, draftObj);
+    }
+    const store = loadDraftStore();
+    if (!Array.isArray(store.season_photo_requests)) store.season_photo_requests = SEASON_PHOTO_REQUESTS_SEED.map((x) => ({ ...x }));
+    store.season_photo_requests = store.season_photo_requests.map((r) =>
+      r.id === reqId ? { ...r, drafts: [draftObj, ...(r.drafts || [])] } : r
+    );
+    saveDraftStoreNow();
+    return { ok: true, draft: draftObj };
+  }
+
+  function approveDetectiveDraft(reqId, draftId) {
+    if (!reqId || !draftId) return { ok: false, error: "対象が見つかりません" };
+    recordUserSignal("season_approve_detective", { tab: "season", targetId: reqId });
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.approveDetectiveDraft) {
+      return window.ENJOY_DEMO_DB.approveDetectiveDraft(reqId, draftId);
+    }
+    const store = loadDraftStore();
+    if (!Array.isArray(store.season_photo_requests)) store.season_photo_requests = SEASON_PHOTO_REQUESTS_SEED.map((x) => ({ ...x }));
+    const req = store.season_photo_requests.find((x) => x.id === reqId);
+    const dr = req?.drafts?.find((d) => d.id === draftId);
+    if (!req || !dr) return { ok: false, error: "レシピ案が見つかりません" };
+    req.status = "approved";
+    const labels = { main: "主菜", side: "副菜", soup: "みそ汁・汁物", staple: "ご飯・主食", prep: "作り置き" };
+    const newRecipe = {
+      id: "ur-det-" + Date.now(),
+      title: dr.title,
+      dishType: dr.dishType || "main",
+      dishLabel: labels[dr.dishType] || "主菜",
+      style: "any",
+      mealFit: ["lunch", "dinner"],
+      timeMin: Number(dr.timeMin || 15),
+      keepDays: 2,
+      shunIds: [],
+      img: req.photoUrl,
+      photoType: "real",
+      author: `📸 ${req.author} × 🕵️ ${dr.author}`,
+      isOfficial: false,
+      kcal: Number(dr.kcal || 340),
+      p: 18, f: 12, c: 26,
+      saltG: Number(dr.saltG || 1.6),
+      vitD: 15, vitC: 25, iron: 18, fiber: 20, calc: 16,
+      hasBranch: false, baseGroupId: "", branchTitle: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      ingredients: dr.ingredients || [],
+      seasonings: dr.seasonings || [],
+      blocks: dr.blocks || [],
+      steps: (dr.blocks || []).map((b) => b.text).filter(Boolean)
+    };
+    if (!Array.isArray(store.season_user_recipes)) store.season_user_recipes = [];
+    store.season_user_recipes.unshift(enrichRecipeWithMaster(newRecipe, true));
+    saveDraftStoreNow();
+    return { ok: true, recipe: newRecipe };
+  }
+
+  function submitRecipeReport(payload) {
+    const recipeId = SEC.sanitizePlainText(payload?.recipeId || "", 60);
+    if (!recipeId) return { ok: false, error: "対象レシピが不明です" };
+    const rep = {
+      id: "rep-" + Date.now(),
+      recipeId,
+      accuracy: ["perfect", "thin", "thick"].includes(payload?.accuracy) ? payload.accuracy : "perfect",
+      effort: ["easy", "normal", "hard"].includes(payload?.effort) ? payload.effort : "normal",
+      repeat: ["again", "arrange", "once"].includes(payload?.repeat) ? payload.repeat : "again",
+      memo: SEC.sanitizePlainText(payload?.memo || "", 120),
+      photoUrl: payload?.photoUrl || "",
+      author: _currentProfile?.display_name || "あなた",
+      isMine: true,
+      createdAt: todayYmd()
+    };
+    recordUserSignal("season_recipe_report", { tab: "season", targetId: recipeId, tag: rep.repeat });
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.submitRecipeReport) {
+      return window.ENJOY_DEMO_DB.submitRecipeReport(rep);
+    }
+    const store = loadDraftStore();
+    if (!Array.isArray(store.season_recipe_reports)) store.season_recipe_reports = SEASON_RECIPE_REPORTS_SEED.map((x) => ({ ...x }));
+    store.season_recipe_reports.unshift(rep);
+    saveDraftStoreNow();
+    return { ok: true, report: rep };
+  }
+
+  function setMyTastePref(pref) {
+    const clean = ["thin", "normal", "thick"].includes(pref) ? pref : "normal";
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.setMyTastePref) {
+      return window.ENJOY_DEMO_DB.setMyTastePref(clean);
+    }
+    const store = loadDraftStore();
+    store.season_my_taste_pref = clean;
+    saveDraftStoreNow();
+    return { ok: true, pref: clean };
+  }
+
+
+  function saveFamilyProfile(profile) {
+    const saved = persistLocalFamilyProfile(profile);
+    return { ok: true, profile: saved };
+  }
+
+  function saveFridgeItems(items) {
+    const clean = Array.isArray(items)
+      ? items.slice(0, 60).map((it, idx) => ({
+          id: it?.id ? String(it.id) : `fr-${idx}-${Date.now()}`,
+          name: SEC.sanitizePlainText(it?.name || "", 36),
+          urgent: Boolean(it?.urgent)
+        })).filter((x) => x.name)
+      : [];
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.saveFridgeItems) {
+      return window.ENJOY_DEMO_DB.saveFridgeItems(clean);
+    }
+    const store = loadDraftStore();
+    store.season_fridge_items = clean;
+    saveDraftStoreNow();
+    return { ok: true, fridgeItems: clean };
+  }
+
+  function shareWeeklyPlan(payload) {
+    const title = SEC.sanitizePlainText(payload?.title || "", 70);
+    if (!title) return { ok: false, error: "1週間献立のタイトルを入力してください" };
+    const tags = Array.isArray(payload?.tags)
+      ? payload.tags.slice(0, 5).map((t) => SEC.sanitizePlainText(t, 20)).filter(Boolean)
+      : ["みんなの献立"];
+    const plan = {
+      id: "splan-" + Date.now(),
+      title,
+      author: _currentProfile?.display_name || "あなた",
+      area: _currentProfile?.public_area || "関西",
+      tags: tags.length ? tags : ["みんなの献立"],
+      note: SEC.sanitizePlainText(payload?.note || "", 180),
+      importedCount: 0,
+      basedOnTitle: SEC.sanitizePlainText(payload?.basedOnTitle || "", 70),
+      createdAt: todayYmd(),
+      weekMeals: sanitizeSharedWeekMeals(payload?.weekMeals)
+    };
+    recordUserSignal("season_share_weekly_plan", { tab: "season", targetId: plan.id });
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.shareWeeklyPlan) {
+      return window.ENJOY_DEMO_DB.shareWeeklyPlan(plan);
+    }
+    const store = loadDraftStore();
+    if (!Array.isArray(store.season_shared_plans)) store.season_shared_plans = SEASON_SHARED_PLANS_SEED.map((x) => ({ ...x }));
+    store.season_shared_plans.unshift(plan);
+    saveDraftStoreNow();
+    return { ok: true, plan };
+  }
+
+  function markSharedPlanImported(planId) {
+    if (!planId) return { ok: false };
+    recordUserSignal("season_import_weekly_plan", { tab: "season", targetId: planId });
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.markSharedPlanImported) {
+      return window.ENJOY_DEMO_DB.markSharedPlanImported(planId);
+    }
+    const store = loadDraftStore();
+    if (!Array.isArray(store.season_shared_plans)) store.season_shared_plans = SEASON_SHARED_PLANS_SEED.map((x) => ({ ...x }));
+    store.season_shared_plans = store.season_shared_plans.map((p) =>
+      p.id === planId ? { ...p, importedCount: Number(p.importedCount || 0) + 1 } : p
+    );
+    saveDraftStoreNow();
+    return { ok: true };
+  }
+
+
+  function exportLocalSeasonBackup() {
+    const profile = loadLocalFamilyProfile();
+    let myTastePref = "normal";
+    let fridgeItems = [];
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.getLocalSeasonExtras) {
+      const ex = window.ENJOY_DEMO_DB.getLocalSeasonExtras();
+      myTastePref = ex.myTastePref || "normal";
+      fridgeItems = ex.fridgeItems || [];
+    } else {
+      const store = loadDraftStore();
+      myTastePref = store.season_my_taste_pref || "normal";
+      fridgeItems = Array.isArray(store.season_fridge_items) ? store.season_fridge_items : [];
+    }
+    return JSON.stringify(
+      {
+        schemaVersion: "enjoy_season_local_v275",
+        exportedAt: new Date().toISOString(),
+        familyProfile: profile,
+        myTastePref,
+        fridgeItems
+      },
+      null,
+      2
+    );
+  }
+
+  function importLocalSeasonBackup(rawJsonStr) {
+    try {
+      const parsed = JSON.parse(String(rawJsonStr || ""));
+      if (!parsed || typeof parsed !== "object" || !parsed.familyProfile) {
+        return { ok: false, error: "バックアップJSONの形式が正しくありません" };
+      }
+      const fp = parsed.familyProfile;
+      const safeProfile = persistLocalFamilyProfile({
+        servings: fp.servings,
+        goalPreset: fp.goalPreset,
+        kcalGoal: fp.kcalGoal,
+        allergens: Array.isArray(fp.allergens) ? fp.allergens.map((x) => SEC.sanitizePlainText(x, 20)).filter(Boolean) : [],
+        ngIngredients: Array.isArray(fp.ngIngredients) ? fp.ngIngredients.map((x) => SEC.sanitizePlainText(x, 24)).filter(Boolean) : [],
+        stapleItems: Array.isArray(fp.stapleItems) ? fp.stapleItems.map((x) => SEC.sanitizePlainText(x, 24)).filter(Boolean) : [],
+        cookStyle: fp.cookStyle,
+        members: Array.isArray(fp.members) ? fp.members : [],
+        portionOverrides: fp.portionOverrides || null,
+        localPrefWeights: fp.localPrefWeights || {}
+      });
+      if (parsed.myTastePref) setMyTastePref(parsed.myTastePref);
+      if (Array.isArray(parsed.fridgeItems)) saveFridgeItems(parsed.fridgeItems);
+      return { ok: true, profile: safeProfile };
+    } catch {
+      return { ok: false, error: "JSONの読み取りに失敗しました（貼り付け漏れがないかご確認ください）" };
+    }
+  }
+
   window.ENJOY_STORE = Object.freeze({
     getSeasonData,
     voteSeasonPhoto,
@@ -3697,6 +4940,28 @@ return {
     submitUserRecipe,
     saveWeeklyMenu,
     saveShoppingList,
+    submitPhotoRequest,
+    submitDetectiveDraft,
+    approveDetectiveDraft,
+    submitRecipeReport,
+    setMyTastePref,
+    saveFamilyProfile,
+    saveFridgeItems,
+    shareWeeklyPlan,
+    markSharedPlanImported,
+    SEASON_NUTRITION_MASTER,
+    calculateRecipeNutrition,
+    inferFtaAxesFromRecipe,
+    getEffectiveTasteMult,
+    detectAllergensDetailed,
+    enrichRecipeWithMaster,
+    exportLocalSeasonBackup,
+    importLocalSeasonBackup,
+    SEASON_DRI_STANDARDS,
+    computeAidLevel,
+    computeMemberDri,
+    computeFamilyServingPlan,
+    recordLocalPreferenceSignal,
     init,
     isDemo: () => ENV.isDemoMode(),
     getSessionUser: () => _sessionUser,

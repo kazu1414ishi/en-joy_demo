@@ -1454,6 +1454,549 @@
     }
   ];
 
+
+  const SEASON_V26_EXTRA_RECIPES = [
+    {
+      id: "rec-karaage-base", parentDishId: "dish-karaage", parentTitle: "基本のからあげ",
+      variantLabel: "👑 王道・醤油にんにく", isOfficial: true, author: "EN•joyシェフAI",
+      title: "基本のからあげ（王道・醤油にんにく）", dishType: "main", dishLabel: "主菜",
+      style: "jp", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 3,
+      shunIds: [], img: "https://picsum.photos/seed/en-karaage1/480/320", photoType: "real",
+      kcal: 420, p: 28, f: 24, c: 22, saltG: 1.9, vitD: 8, vitC: 6, iron: 14, fiber: 4, calc: 8,
+      hasBranch: false, baseGroupId: "", branchTitle: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      cookMethods: ["fry"], shapes: ["bite"],
+      ingredients: [{ name: "鶏もも肉", qty: 180, unit: "g", aisle: "肉・魚", safety: "heat_core" }],
+      seasonings: [
+        { name: "しょうゆ", qtyText: "大さじ1", role: "taste", brandNote: "丸大豆しょうゆだと香りが段違い" },
+        { name: "料理酒", qtyText: "大さじ1", role: "taste" },
+        { name: "おろしにんにく・生姜", qtyText: "各小さじ0.5", role: "taste" },
+        { name: "片栗粉", qtyText: "大さじ2", role: "structure" },
+        { name: "揚げ油", qtyText: "適量", role: "structure" }
+      ],
+      blocks: [
+        { type: "prep", label: "ひと口大に切る", text: "鶏もも肉をひと口大（約30g）に切る", timerSec: 0 },
+        { type: "season", label: "下味揉み込み", text: "ポリ袋に醤油・酒・にんにく生姜を入れ揉み込み10分置く", timerSec: 600 },
+        { type: "prep", label: "衣づけ", text: "片栗粉を全体に薄くまぶす", timerSec: 0 },
+        { type: "cook", label: "揚げる（170℃）", text: "170℃の油で4分揚げ、最後30秒だけ強火でカリッと仕上げる", timerSec: 270 }
+      ],
+      steps: ["鶏もも肉をひと口大に切る", "醤油・酒・にんにく生姜を揉み込み10分置く", "片栗粉をまぶし170℃で4分30秒揚げる"]
+    },
+    {
+      id: "rec-karaage-shiokoji", parentDishId: "dish-karaage", parentTitle: "基本のからあげ",
+      variantLabel: "⚡ ポリ袋×塩麹（洗い物ゼロ）", isOfficial: false, author: "ひらかた太陽農園",
+      title: "ポリ袋で洗い物ゼロ！塩麹やわらかからあげ", dishType: "main", dishLabel: "主菜",
+      style: "jp", mealFit: ["lunch", "dinner"], timeMin: 15, keepDays: 3,
+      shunIds: [], img: "https://picsum.photos/seed/en-karaage2/480/320", photoType: "real",
+      kcal: 385, p: 29, f: 20, c: 20, saltG: 1.5, vitD: 8, vitC: 6, iron: 14, fiber: 4, calc: 8,
+      hasBranch: true, baseGroupId: "br-karaage-koji", branchTitle: "子ども用（そのまま）⇄ 大人用（黒胡椒＆ゆず皮）",
+      sharedSteps: ["ポリ袋で鶏肉と塩麹を揉み込み、片栗粉を袋のまま振る"],
+      branchPoint: "【揚げ上がり後】大人用だけ粗挽き黒胡椒＋冬至ゆず皮をパラリ！",
+      arrangeLinks: [], cookMethods: ["fry", "bake"], shapes: ["bite"],
+      ingredients: [{ name: "鶏もも肉", qty: 180, unit: "g", aisle: "肉・魚", safety: "heat_core" }],
+      seasonings: [
+        { name: "塩麹", qtyText: "大さじ1", role: "taste", brandNote: "生塩麹だと驚くほど柔らかく仕上がる！" },
+        { name: "片栗粉", qtyText: "大さじ2", role: "structure" },
+        { name: "米油（揚げ焼き用）", qtyText: "大さじ3", role: "structure" }
+      ],
+      blocks: [
+        { type: "prep", label: "キッチンバサミで切る", text: "ポリ袋の上からキッチンバサミで鶏肉をひと口大に切る（まな板不要）", timerSec: 0 },
+        { type: "season", label: "塩麹揉み込み", text: "塩麹を加えて10回揉み、5分置く", timerSec: 300 },
+        { type: "cook", label: "揚げ焼き（中火）", text: "フライパンに米油大さじ3を熱し、片面3分ずつ揚げ焼き", timerSec: 360 },
+        { type: "branch", label: "途中分岐", text: "子ども用を取り分け、大人用には黒胡椒＆ゆず皮を振る", timerSec: 0 }
+      ],
+      steps: ["キッチンバサミで鶏肉を切る", "ポリ袋で塩麹を揉み込み5分置く", "米油大さじ3で片面3分ずつ揚げ焼き"]
+    },
+    {
+      id: "rec-karaage-komeko", parentDishId: "dish-karaage", parentTitle: "基本のからあげ",
+      variantLabel: "🌾 米粉ザクザク（グルテンフリー）", isOfficial: false, author: "寝屋川キッチン",
+      title: "冷めてもザクザク！米粉の油淋鶏風からあげ", dishType: "main", dishLabel: "主菜",
+      style: "any", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 3,
+      shunIds: [], img: "https://picsum.photos/seed/en-karaage3/480/320", photoType: "real",
+      kcal: 395, p: 27, f: 21, c: 24, saltG: 2.2, vitD: 8, vitC: 10, iron: 14, fiber: 6, calc: 10,
+      hasBranch: false, baseGroupId: "", branchTitle: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+      cookMethods: ["fry"], shapes: ["bite"],
+      ingredients: [{ name: "鶏もも肉", qty: 180, unit: "g", aisle: "肉・魚", safety: "heat_core" }, { name: "長ねぎ", qty: 0.25, unit: "本", aisle: "青果" }],
+      seasonings: [
+        { name: "しょうゆ", qtyText: "大さじ1.2", role: "taste" },
+        { name: "純米酢", qtyText: "大さじ1", role: "taste" },
+        { name: "きび砂糖", qtyText: "小さじ1", role: "taste" },
+        { name: "製菓用米粉", qtyText: "大さじ2.5", role: "structure" }
+      ],
+      blocks: [
+        { type: "prep", label: "切る・ねぎみじん", text: "鶏肉はひと口大、長ねぎはみじん切りにする", timerSec: 0 },
+        { type: "cook", label: "米粉で揚げる", text: "米粉をまぶして170℃で4分ザクザクに揚げる", timerSec: 240 },
+        { type: "season", label: "ねぎ甘酢ダレ", text: "醤油・酢・砂糖・みじんねぎを混ぜて熱々にかける", timerSec: 0 }
+      ],
+      steps: ["鶏肉を切り、長ねぎをみじん切り", "米粉をまぶして4分揚げる", "ねぎ甘酢ダレをかけて完成"]
+    }
+  ];
+
+  const SEASON_PHOTO_REQUESTS_SEED = [
+    {
+      id: "preq-1",
+      title: "大根と豚バラのめんつゆバター炒め、家族が秒で完食した！",
+      memo: "冬大根1/4本を薄切りにして豚バラと炒めて、めんつゆとバター少し入れたら最高だった。分量計ってないけど誰かレシピにして〜！",
+      photoUrl: "https://picsum.photos/seed/preq-daikon/480/320",
+      author: "枚方ママ（写真ポイ投げ）",
+      area: "大阪府枚方市",
+      createdAt: "2026-12-04",
+      status: "open",
+      selfMadeConfirmed: true,
+      drafts: [
+        {
+          id: "dr-1",
+          author: "料理特定班・タカシ",
+          title: "冬大根と豚バラのコク旨めんつゆバター炒め",
+          dishType: "main",
+          timeMin: 12,
+          kcal: 360,
+          saltG: 1.8,
+          ingredients: [
+            { name: "冬大根", qty: 0.25, unit: "本", aisle: "青果" },
+            { name: "豚バラ薄切り", qty: 150, unit: "g", aisle: "肉・魚" }
+          ],
+          seasonings: [
+            { name: "めんつゆ(3倍濃縮)", qtyText: "大さじ1.5", role: "taste" },
+            { name: "有塩バター", qtyText: "10g", role: "taste" }
+          ],
+          blocks: [
+            { type: "prep", label: "薄いいちょう切り", text: "大根は3mmの薄いいちょう切り、豚バラは4cm幅に切る", timerSec: 0 },
+            { type: "cook", label: "中火で炒める", text: "フライパンで豚バラを炒め、大根を加えて蓋をして4分蒸し焼き", timerSec: 240 },
+            { type: "season", label: "めんつゆ＆バター", text: "めんつゆ大1.5とバター10gを絡めて強火で30秒照りを出す", timerSec: 30 }
+          ],
+          note: "大根を3mm薄切りにすると下茹でなしで4分でトロッと仕上がります！",
+          createdAt: "2026-12-05"
+        }
+      ]
+    },
+    {
+      id: "preq-2",
+      title: "規格外みかんを丸ごとトースターで焼いたらスイーツになった",
+      memo: "皮ごとトースターで少し焦げ目つくまで焼いて、シナモンとはちみつ少し垂らしただけ！",
+      photoUrl: "https://picsum.photos/seed/preq-mikan/480/320",
+      author: "交野ベジ好き",
+      area: "大阪府交野市",
+      createdAt: "2026-12-05",
+      status: "open",
+      selfMadeConfirmed: true,
+      drafts: []
+    }
+  ];
+
+  const SEASON_RECIPE_REPORTS_SEED = [
+    { id: "rep-1", recipeId: "rec-karaage-base", accuracy: "perfect", effort: "normal", repeat: "again", memo: "最後30秒の強火で本当にカリカリ！", author: "寝屋川パパ", createdAt: "2026-12-02" },
+    { id: "rep-2", recipeId: "rec-karaage-shiokoji", accuracy: "perfect", effort: "easy", repeat: "again", memo: "ポリ袋だけで洗い物ゼロが神。子どもも爆食い！", author: "枚方ママ", createdAt: "2026-12-03" },
+    { id: "rep-3", recipeId: "rec-karaage-shiokoji", accuracy: "perfect", effort: "easy", repeat: "again", memo: "冷めても柔らかくてお弁当に最強でした", author: "北河内OL", createdAt: "2026-12-04" },
+    { id: "rep-4", recipeId: "rec-1", accuracy: "perfect", effort: "normal", repeat: "again", memo: "余熱保温15分で大根しみしみ！", author: "京都グルメ", createdAt: "2026-12-01" },
+    { id: "rep-5", recipeId: "rec-6", accuracy: "thin", effort: "easy", repeat: "again", memo: "少し薄味に感じたので大人用はポン酢多めが◎", author: "濃いめ派ケンジ", createdAt: "2026-12-03" }
+  ];
+
+  function buildWantedTopicsForMonth(currentMonth, seasonalItems) {
+    const targetMonth = ((Number(currentMonth || 12) + 1) % 12) + 1;
+    const pool = (seasonalItems || [])
+      .filter((s) => Array.isArray(s.months) && s.months.includes(targetMonth))
+      .sort((a, b) => Number(b.wastePct || 0) - Number(a.wastePct || 0))
+      .slice(0, 3);
+    const angles = [
+      "10分で使い切る！規格外レスキューおかず",
+      "子どもも完食！途中分岐アレンジ",
+      "フライパン1つ・洗い物最小メイン"
+    ];
+    return pool.map((s, idx) => ({
+      id: `wanted-${targetMonth}-${s.id}`,
+      targetMonth,
+      shunId: s.id,
+      shunName: s.name,
+      wastePct: Number(s.wastePct || 12),
+      img: s.img,
+      theme: `${s.name}：${angles[idx % angles.length]}`,
+      reward: "👑 公式採用で本番月の旬カルテにクレジット掲載！"
+    }));
+  }
+
+
+  const LOCAL_FAMILY_PROFILE_KEY = "enjoy_season_local_profile_v27";
+
+  // 厚労省「日本人の食事摂取基準」ベースの年代・性別別目安（成長期のCa・鉄・塩分上限を厳密保持）
+  const SEASON_DRI_STANDARDS = Object.freeze({
+    infant:    { id: "infant",    label: "幼児（3〜5歳）",       kcal: 1300, p_g: 25, saltMax_g: 3.5, vitD_ug: 3.5, vitC_mg: 50,  iron_mg: 5.5,  calc_mg: 600,  fiber_g: 8,  isMinor: true,  isGrowth: true },
+    elem_low:  { id: "elem_low",  label: "小学低学年（6〜8歳）", kcal: 1600, p_g: 35, saltMax_g: 4.5, vitD_ug: 5.0, vitC_mg: 65,  iron_mg: 6.5,  calc_mg: 650,  fiber_g: 11, isMinor: true,  isGrowth: true },
+    elem_high: { id: "elem_high", label: "小学高学年（9〜11歳）",kcal: 2100, p_g: 50, saltMax_g: 5.5, vitD_ug: 6.5, vitC_mg: 80,  iron_mg: 9.0,  calc_mg: 750,  fiber_g: 13, isMinor: true,  isGrowth: true },
+    jr_m:      { id: "jr_m",      label: "中学生・男（12〜14歳）",kcal: 2600, p_g: 65, saltMax_g: 6.5, vitD_ug: 8.0, vitC_mg: 95,  iron_mg: 10.0, calc_mg: 1000, fiber_g: 17, isMinor: true,  isGrowth: true },
+    jr_f:      { id: "jr_f",      label: "中学生・女（12〜14歳）",kcal: 2400, p_g: 55, saltMax_g: 6.0, vitD_ug: 8.0, vitC_mg: 95,  iron_mg: 12.0, calc_mg: 800,  fiber_g: 16, isMinor: true,  isGrowth: true },
+    hs_m:      { id: "hs_m",      label: "高校生・男（15〜17歳）",kcal: 2800, p_g: 65, saltMax_g: 7.5, vitD_ug: 9.0, vitC_mg: 100, iron_mg: 10.0, calc_mg: 800,  fiber_g: 19, isMinor: true,  isGrowth: true },
+    hs_f:      { id: "hs_f",      label: "高校生・女（15〜17歳）",kcal: 2300, p_g: 55, saltMax_g: 6.5, vitD_ug: 8.5, vitC_mg: 100, iron_mg: 10.5, calc_mg: 650,  fiber_g: 18, isMinor: true,  isGrowth: true },
+    adult_m:   { id: "adult_m",   label: "成人・男",             kcal: 2250, p_g: 65, saltMax_g: 7.5, vitD_ug: 8.5, vitC_mg: 100, iron_mg: 7.5,  calc_mg: 750,  fiber_g: 21, isMinor: false, isGrowth: false },
+    adult_f:   { id: "adult_f",   label: "成人・女",             kcal: 1850, p_g: 50, saltMax_g: 6.5, vitD_ug: 8.5, vitC_mg: 100, iron_mg: 10.5, calc_mg: 650,  fiber_g: 18, isMinor: false, isGrowth: false },
+    senior:    { id: "senior",    label: "シニア（65歳〜）",     kcal: 1750, p_g: 60, saltMax_g: 6.5, vitD_ug: 8.5, vitC_mg: 100, iron_mg: 7.0,  calc_mg: 700,  fiber_g: 19, isMinor: false, isGrowth: false }
+  });
+
+  const DEFAULT_SEASON_FAMILY_PROFILE = Object.freeze({
+    servings: 2.0,
+    goalPreset: "standard",
+    kcalGoal: 1850,
+    cookStyle: "variety",
+    allergens: [],
+    ngIngredients: [],
+    stapleItems: ["牛乳", "卵", "納豆", "食パン", "バナナ"],
+    members: [],
+    portionOverrides: null,
+    localPrefWeights: {}
+  });
+
+  function _cleanLocalStr(v, maxLen) {
+    return String(v || "").replace(/[<>]/g, "").trim().slice(0, maxLen || 32);
+  }
+
+  function sanitizeLocalMember(m, idx) {
+    const ageGroup = SEASON_DRI_STANDARDS[m?.ageGroup] ? m.ageGroup : "adult_f";
+    const dri = SEASON_DRI_STANDARDS[ageGroup];
+    let goal = ["growth", "muscle", "maintain", "diet"].includes(m?.goal) ? m.goal : (dri.isGrowth ? "growth" : "maintain");
+    // 成長期安全ガード：18歳未満は減量モードを強制ブロック
+    if (dri.isMinor && goal === "diet") goal = "growth";
+    const activity = ["low", "normal", "high"].includes(m?.activity) ? m.activity : "normal";
+    const hRaw = Number(m?.heightCm || 0);
+    const wRaw = Number(m?.weightKg || 0);
+    const heightCm = hRaw >= 70 && hRaw <= 220 ? Math.round(hRaw) : 0;
+    const weightKg = wRaw >= 10 && wRaw <= 180 ? Math.round(wRaw * 10) / 10 : 0;
+    const likes = Array.isArray(m?.likes)
+      ? m.likes.map((x) => _cleanLocalStr(x, 20)).filter(Boolean).slice(0, 12)
+      : [];
+    const dislikes = Array.isArray(m?.dislikes)
+      ? m.dislikes.map((x) => _cleanLocalStr(x, 20)).filter(Boolean).slice(0, 12)
+      : [];
+    return {
+      id: _cleanLocalStr(m?.id || `mem-${idx + 1}`, 32),
+      label: _cleanLocalStr(m?.label || dri.label, 24) || dri.label,
+      ageGroup,
+      activity,
+      goal,
+      heightCm,
+      weightKg,
+      likes,
+      dislikes
+    };
+  }
+
+  function computeMemberDri(member) {
+    const clean = sanitizeLocalMember(member || {}, 0);
+    const base = SEASON_DRI_STANDARDS[clean.ageGroup] || SEASON_DRI_STANDARDS.adult_f;
+    const actMult = clean.activity === "high" ? 1.12 : clean.activity === "low" ? 0.92 : 1.0;
+    let goalMult = 1.0;
+    if (clean.goal === "growth" || clean.goal === "muscle") goalMult = 1.07;
+    else if (clean.goal === "diet" && !base.isMinor) goalMult = 0.88;
+
+    let bodyAdj = 1.0;
+    if (!base.isMinor && clean.heightCm > 0 && clean.weightKg > 0) {
+      const refW = ((clean.heightCm / 100) ** 2) * 22;
+      bodyAdj = Math.max(0.88, Math.min(1.15, clean.weightKg / Math.max(35, refW)));
+    }
+    const rawKcal = Math.round((base.kcal * actMult * goalMult * bodyAdj) / 10) * 10;
+    // 18歳未満は基準の90%未満に落とさない安全ガード
+    const minSafeKcal = base.isMinor ? Math.round(base.kcal * 0.9) : 1200;
+    const targetKcal = Math.max(minSafeKcal, Math.min(3400, rawKcal));
+    const targetP = Math.round(base.p_g * (clean.goal === "muscle" || clean.goal === "growth" ? 1.1 : 1.0));
+
+    return {
+      ...base,
+      memberId: clean.id,
+      memberLabel: clean.label,
+      goal: clean.goal,
+      targetKcal,
+      targetP,
+      targetSaltMax: base.saltMax_g,
+      targetCalc: base.calc_mg,
+      targetIron: base.iron_mg,
+      targetVitD: base.vitD_ug,
+      targetVitC: base.vitC_mg,
+      targetFiber: base.fiber_g
+    };
+  }
+
+  function computeAidLevel(profile) {
+    const fp = profile || {};
+    const members = Array.isArray(fp.members) ? fp.members : [];
+    const weights = fp.localPrefWeights && typeof fp.localPrefWeights === "object" ? fp.localPrefWeights : {};
+    let score = 20; // ゼロ入力でも標準動作（Lv.1）
+
+    if (members.length > 0) score += 25;
+    if (members.some((m) => m.heightCm > 0 || m.weightKg > 0)) score += 15;
+    if (members.some((m) => (m.likes || []).length > 0 || (m.dislikes || []).length > 0)) score += 15;
+    if ((fp.allergens || []).length > 0 || (fp.ngIngredients || []).length > 0) score += 10;
+    if (fp.cookStyle && fp.cookStyle !== "variety") score += 5;
+    const learnedCnt = Object.keys(weights).length;
+    score += Math.min(15, learnedCnt * 3); // 行動ログ学習でも自動でエイド上昇
+
+    score = Math.min(100, score);
+    if (score >= 75) {
+      return { level: 3, score, label: "Lv.3 MAXフル適応", nextHint: "家族別盛り付け・成長期DRI・好み学習がフル稼働中！" };
+    }
+    if (score >= 45) {
+      return { level: 2, score, label: "Lv.2 家族カスタム", nextHint: "身長体重や好き嫌いを足すとLv.3 MAXへ進化します" };
+    }
+    return { level: 1, score, label: "Lv.1 ゼロ入力標準", nextHint: "家族年代を1人入れるだけで成長期DRI・盛り付け提案が解放！" };
+  }
+
+  // 塩分罠を防ぐ家族別盛り付け比率＆火不使用10秒ちょい足し算出
+  function computeFamilyServingPlan(members, baseDayNut) {
+    const list = Array.isArray(members) && members.length ? members : [];
+    const baseKcal = Math.max(900, Number(baseDayNut?.kcal || 1750));
+    const baseCalcMg = Number(baseDayNut?.calcMg ?? ((Number(baseDayNut?.calc || 55) / 100) * 650));
+    const baseIronMg = Number(baseDayNut?.ironMg ?? ((Number(baseDayNut?.iron || 55) / 100) * 7.5));
+    const baseP = Number(baseDayNut?.p || 55);
+
+    const plans = list.map((m) => {
+      const dri = computeMemberDri(m);
+      const ratio = dri.targetKcal / baseKcal;
+      const minM = dri.isMinor ? 0.9 : 0.7;
+      const stapleMult = Math.max(minM, Math.min(1.6, Math.round(ratio * 10) / 10));
+      const mainMult = Math.max(minM, Math.min(1.4, Math.round((1 + (ratio - 1) * 0.7) * 10) / 10));
+      // 汁物・濃い味タレは全員1.0倍固定（大盛り塩分オーバーを構造遮断）
+      const soupSaltMult = 1.0;
+
+      const addons = [];
+      if (dri.targetCalc - baseCalcMg * mainMult >= 150) {
+        addons.push({ label: "🥛 牛乳200ml（Ca+220mg）", key: "milk" });
+      }
+      if (dri.targetIron - baseIronMg * mainMult >= 2.2) {
+        addons.push({ label: "🫘 納豆1パック（鉄+1.7mg・P+8g）", key: "natto" });
+      }
+      if (dri.targetP - baseP * mainMult >= 8 || (dri.isGrowth && ratio >= 1.25)) {
+        addons.push({ label: "🥚 ゆで卵1個（P+6.7g・無塩）", key: "egg" });
+      }
+      if (dri.isGrowth && addons.length < 2) {
+        addons.push({ label: "🐟 ちりめんじゃこ大1（Ca+52mg・VitD）", key: "jako" });
+      }
+
+      return {
+        memberId: dri.memberId,
+        label: dri.memberLabel,
+        ageLabel: dri.label,
+        isGrowth: dri.isGrowth,
+        targetKcal: dri.targetKcal,
+        targetCalc: dri.targetCalc,
+        targetIron: dri.targetIron,
+        targetSaltMax: dri.targetSaltMax,
+        stapleMult,
+        mainMult,
+        soupSaltMult,
+        addons: addons.slice(0, 2)
+      };
+    });
+
+    const totalMainMult = plans.reduce((s, p) => s + p.mainMult, 0);
+    const recommendedServings = plans.length
+      ? Math.max(0.5, Math.min(8, Math.round(totalMainMult * 2) / 2))
+      : 2.0;
+
+    return { plans, recommendedServings };
+  }
+
+  function loadLocalFamilyProfile() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LOCAL_FAMILY_PROFILE_KEY) || "null");
+      if (raw && typeof raw === "object") {
+        const members = Array.isArray(raw.members) ? raw.members.slice(0, 8).map(sanitizeLocalMember) : [];
+        const weights = {};
+        if (raw.localPrefWeights && typeof raw.localPrefWeights === "object") {
+          Object.entries(raw.localPrefWeights).slice(0, 80).forEach(([k, v]) => {
+            const num = Number(v);
+            if (!isNaN(num)) weights[_cleanLocalStr(k, 40)] = Math.max(-5, Math.min(5, Math.round(num * 10) / 10));
+          });
+        }
+        return {
+          servings: Math.max(0.5, Math.min(8, Math.round(Number(raw.servings || 2) * 2) / 2)),
+          goalPreset: ["standard", "light", "active", "child"].includes(raw.goalPreset) ? raw.goalPreset : "standard",
+          kcalGoal: Math.max(1000, Math.min(3500, Number(raw.kcalGoal || 1850))),
+          cookStyle: ["repeat", "variety", "branch"].includes(raw.cookStyle) ? raw.cookStyle : "variety",
+          allergens: Array.isArray(raw.allergens) ? raw.allergens.slice(0, 12).map((x) => _cleanLocalStr(x, 20)).filter(Boolean) : [],
+          ngIngredients: Array.isArray(raw.ngIngredients) ? raw.ngIngredients.slice(0, 20).map((x) => _cleanLocalStr(x, 24)).filter(Boolean) : [],
+          stapleItems: Array.isArray(raw.stapleItems) && raw.stapleItems.length
+            ? raw.stapleItems.slice(0, 20).map((x) => _cleanLocalStr(x, 24)).filter(Boolean)
+            : [...DEFAULT_SEASON_FAMILY_PROFILE.stapleItems],
+          members,
+          portionOverrides: raw.portionOverrides && typeof raw.portionOverrides === "object" ? raw.portionOverrides : null,
+          localPrefWeights: weights
+        };
+      }
+    } catch {}
+    return {
+      ...DEFAULT_SEASON_FAMILY_PROFILE,
+      allergens: [],
+      ngIngredients: [],
+      stapleItems: [...DEFAULT_SEASON_FAMILY_PROFILE.stapleItems],
+      members: [],
+      localPrefWeights: {}
+    };
+  }
+
+  function persistLocalFamilyProfile(profile) {
+    const prev = loadLocalFamilyProfile();
+    const members = Array.isArray(profile?.members)
+      ? profile.members.slice(0, 8).map(sanitizeLocalMember)
+      : prev.members;
+    const rawWeights = profile?.localPrefWeights && typeof profile.localPrefWeights === "object"
+      ? profile.localPrefWeights
+      : prev.localPrefWeights;
+    const cleanWeights = {};
+    Object.entries(rawWeights || {}).slice(0, 80).forEach(([k, v]) => {
+      const num = Number(v);
+      if (!isNaN(num)) cleanWeights[_cleanLocalStr(k, 40)] = Math.max(-5, Math.min(5, Math.round(num * 10) / 10));
+    });
+
+    const clean = {
+      servings: Math.max(0.5, Math.min(8, Math.round(Number(profile?.servings ?? prev.servings ?? 2) * 2) / 2)),
+      goalPreset: ["standard", "light", "active", "child"].includes(profile?.goalPreset) ? profile.goalPreset : prev.goalPreset,
+      kcalGoal: Math.max(1000, Math.min(3500, Number(profile?.kcalGoal ?? prev.kcalGoal ?? 1850))),
+      cookStyle: ["repeat", "variety", "branch"].includes(profile?.cookStyle) ? profile.cookStyle : prev.cookStyle,
+      allergens: Array.isArray(profile?.allergens) ? profile.allergens.slice(0, 12).map((x) => _cleanLocalStr(x, 20)).filter(Boolean) : prev.allergens,
+      ngIngredients: Array.isArray(profile?.ngIngredients) ? profile.ngIngredients.slice(0, 20).map((x) => _cleanLocalStr(x, 24)).filter(Boolean) : prev.ngIngredients,
+      stapleItems: Array.isArray(profile?.stapleItems) && profile.stapleItems.length
+        ? profile.stapleItems.slice(0, 20).map((x) => _cleanLocalStr(x, 24)).filter(Boolean)
+        : prev.stapleItems,
+      members,
+      portionOverrides: profile?.portionOverrides !== undefined ? profile.portionOverrides : prev.portionOverrides,
+      localPrefWeights: cleanWeights
+    };
+    try {
+      localStorage.setItem(LOCAL_FAMILY_PROFILE_KEY, JSON.stringify(clean));
+    } catch {}
+    return clean;
+  }
+
+  function recordLocalPreferenceSignal(tagKey, delta) {
+    const key = _cleanLocalStr(tagKey, 40);
+    if (!key) return { ok: false };
+    const fp = loadLocalFamilyProfile();
+    const cur = Number(fp.localPrefWeights[key] || 0);
+    fp.localPrefWeights[key] = Math.max(-5, Math.min(5, Math.round((cur + Number(delta || 0.5)) * 10) / 10));
+    const saved = persistLocalFamilyProfile(fp);
+    return { ok: true, profile: saved };
+  }
+
+  const SEASON_FRIDGE_SEED = [
+    { id: "fr-1", name: "霜降り白菜", urgent: true },
+    { id: "fr-2", name: "冬大根", urgent: false }
+  ];
+
+  const SEASON_SHARED_PLANS_SEED = [
+    {
+      id: "splan-1",
+      title: "冬大根1本＆白菜1/2玉をムダなく使い切る北河内7日間",
+      author: "枚方ママ（3人家族）",
+      area: "大阪府枚方市",
+      tags: ["冬野菜使い切り", "途中分岐", "食品ロスゼロ"],
+      note: "火曜の共通仕込み（大根×鶏）から水曜のスープへ分岐。平日の洗い物を減らしながら食材11種で回せました！",
+      importedCount: 42,
+      basedOnTitle: "",
+      createdAt: "2026-12-03",
+      weekMeals: [
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-1"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-base-a", side: "rec-side-1", soup: "rec-soup-1", staple: "stp-rice", extras: ["rec-prep-1"] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-3"] }, lunch: { main: "rec-base-a", side: "rec-side-1", soup: "", staple: "stp-rice", extras: [], isLeftover: true }, dinner: { main: "rec-6", side: "rec-side-2", soup: "rec-base-b", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "light" }, dinner: { main: "rec-1", side: "rec-side-3", soup: "rec-soup-1", staple: "stp-rice", extras: ["rec-prep-2"] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: [] }, lunch: { main: "rec-1", side: "rec-side-3", soup: "", staple: "stp-rice", extras: [], isLeftover: true }, dinner: { main: "rec-karaage-shiokoji", side: "rec-side-1", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-1"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-2", side: "rec-side-2", soup: "", staple: "stp-udon", extras: ["rec-prep-2"] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-3"] }, lunch: { main: "rec-4", side: "", soup: "rec-soup-1", staple: "stp-rice", extras: [] }, dinner: { main: "rec-7", side: "rec-side-4", soup: "rec-5", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "light" }, dinner: { main: "rec-6", side: "rec-side-4", soup: "rec-5", staple: "stp-rice", extras: ["rec-prep-2"] } }
+      ]
+    },
+    {
+      id: "splan-2",
+      title: "洗い物最小＆高たんぱく！15分時短ワーカーの1週間",
+      author: "寝屋川エンジニア",
+      area: "大阪府寝屋川市",
+      tags: ["高たんぱく", "時短15分", "ポリ袋調理"],
+      note: "ポリ袋×塩麹からあげと真鱈豆乳鍋が主軸。平日昼は社食前提、夜だけしっかりたんぱく質＆VitDを補給する構成です。",
+      importedCount: 29,
+      basedOnTitle: "",
+      createdAt: "2026-12-04",
+      weekMeals: [
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-karaage-shiokoji", side: "rec-side-4", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-3"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-2", side: "rec-side-2", soup: "", staple: "stp-rice", extras: ["rec-prep-2"] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-7", side: "rec-side-4", soup: "rec-base-b", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: [] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-4", side: "rec-side-2", soup: "rec-soup-1", staple: "stp-rice", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-1"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-1", side: "rec-side-3", soup: "rec-5", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-3"] }, lunch: { main: "rec-base-a", side: "rec-side-1", soup: "", staple: "stp-udon", extras: [] }, dinner: { main: "rec-karaage-komeko", side: "rec-side-2", soup: "rec-soup-1", staple: "stp-rice", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, lunch: { main: "rec-3", side: "rec-side-1", soup: "", staple: "stp-toast", extras: [] }, dinner: { main: "rec-2", side: "rec-side-4", soup: "rec-5", staple: "stp-zakkoku", extras: ["rec-prep-2"] } }
+      ]
+    },
+    {
+      id: "splan-3",
+      title: "規格外みかん＆冬魚でぽかぽか冬の栄養チャージ1週間",
+      author: "ひらかた太陽農園",
+      area: "大阪府枚方市",
+      tags: ["規格外レスキュー", "冬のVitD/C", "節約"],
+      note: "みかん1箱と冬大根・白菜をフル活用！子どもも食べやすい甘酢チキン＆重ね蒸しを中心に組んでいます。",
+      importedCount: 18,
+      basedOnTitle: "冬大根1本＆白菜1/2玉をムダなく使い切る北河内7日間",
+      createdAt: "2026-12-05",
+      weekMeals: [
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-2"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "light" }, dinner: { main: "rec-4", side: "rec-side-1", soup: "rec-soup-1", staple: "stp-rice", extras: ["rec-prep-2"] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-2"] }, lunch: { main: "rec-4", side: "rec-side-1", soup: "", staple: "stp-rice", extras: [], isLeftover: true }, dinner: { main: "rec-1", side: "rec-side-2", soup: "rec-5", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-1"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "light" }, dinner: { main: "rec-6", side: "rec-side-1", soup: "rec-soup-1", staple: "stp-rice", extras: ["rec-prep-2"] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: ["rec-prep-3"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "eatout" }, dinner: { main: "rec-base-a", side: "rec-side-3", soup: "rec-base-b", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "light" }, dinner: { main: "rec-2", side: "rec-side-4", soup: "", staple: "stp-rice", extras: ["rec-prep-2"] } },
+        { breakfast: { main: "rec-m-morning-egg", side: "", soup: "rec-soup-tomato", staple: "stp-toast", extras: [] }, lunch: { main: "rec-6", side: "", soup: "rec-5", staple: "stp-udon", extras: [] }, dinner: { main: "rec-7", side: "rec-side-1", soup: "rec-soup-1", staple: "stp-zakkoku", extras: [] } },
+        { breakfast: { main: "rec-m-morning-salmon", side: "", soup: "rec-soup-1", staple: "stp-zakkoku", extras: ["rec-prep-2"] }, lunch: { main: "", side: "", soup: "", staple: "", extras: [], quickMode: "light" }, dinner: { main: "rec-1", side: "rec-side-2", soup: "rec-soup-1", staple: "stp-rice", extras: ["rec-prep-2"] } }
+      ]
+    }
+  ];
+
+  function sanitizeSharedWeekMeals(weekMeals) {
+    const cleanSlot = (m) => ({
+      main: String(m?.main || "").slice(0, 48),
+      side: String(m?.side || "").slice(0, 48),
+      soup: String(m?.soup || "").slice(0, 48),
+      staple: String(m?.staple || "").slice(0, 48),
+      extras: Array.isArray(m?.extras) ? m.extras.slice(0, 6).map((x) => String(x).slice(0, 48)).filter(Boolean) : [],
+      isLeftover: Boolean(m?.isLeftover)
+      // 個人の外食メモ(quickMode)や手入力買物メモは共有時に自動除外
+    });
+    if (!Array.isArray(weekMeals) || weekMeals.length !== 7) return buildDefaultSeasonWeekMeals();
+    return weekMeals.map((d) => ({
+      breakfast: cleanSlot(d?.breakfast),
+      lunch: cleanSlot(d?.lunch),
+      dinner: cleanSlot(d?.dinner)
+    }));
+  }
+
+  const SEASON_SCIENCE_COLUMNS_SEED = [
+    {
+      id: "sci-1",
+      tag: "調理科学 × 八訂成分表",
+      readMin: 1,
+      date: "2026-12-06",
+      title: "なぜ「茹でる」より「レンチン・蒸し」はビタミンCが約1.5倍残るの？",
+      summary: "ほうれん草やブロッコリーのビタミンCは水に溶け出す（水溶性）性質があります。たっぷりのお湯で茹でると約45%が茹で汁へ流出しますが、電子レンジ加熱や蓋つき蒸し焼きなら約85%をキープできます。",
+      keyFact: "八訂目安：ほうれん草100gのVitCは「生35mg → 茹で19mg（残存55%）／ 蒸し・レンチン約30mg（残存85%）」。みそ汁など汁ごと飲む調理も流出ゼロで優秀です！",
+      searchKw: "ほうれん草",
+      source: "日本食品標準成分表（八訂）調理変化ベース"
+    },
+    {
+      id: "sci-2",
+      tag: "味こさ・減塩の科学",
+      readMin: 1,
+      date: "2026-12-06",
+      title: "「大さじ1＝15g」はウソ！？醤油18g vs 砂糖9gの重さの罠",
+      summary: "大さじ1は「体積15ml」ですが、重さは調味料の比重で2倍も違います。しょうゆ・みりん・みそは18g、油は12g、砂糖や片栗粉は9g。EN•joyでは比重ごとに厳密計算し、さらに「片栗粉・油・水」は構造固定にして味だけ安全に変えられる設計にしています。",
+      keyFact: "しょうゆ大さじ1（18g）の食塩相当量は約2.6g。同じ大さじ1でも、塩麹は約1.9g、無添加ポン酢は約1.5gと旨みを活かしつつ減塩できます。",
+      searchKw: "塩麹",
+      source: "文部科学省 食品成分データベース・調味料比重表"
+    },
+    {
+      id: "sci-3",
+      tag: "成長期の栄養学",
+      readMin: 1,
+      date: "2026-12-06",
+      title: "成長期（中学生）のカルシウムは成人の1.5倍！でも「全部大盛り」は塩分罠",
+      summary: "厚労省「日本人の食事摂取基準」では、12〜14歳男子のカルシウム推奨量は1,000mg（成人女性650mgの約1.5倍）、女子の鉄分は12.0mgと非常に高水準です。ただし料理全体を1.5倍盛りにすると塩分まで1.5倍になるため、「ご飯＆無塩ちょい足し（牛乳・納豆・卵・じゃこ）を増やし、汁物は1.0倍固定」が理想です。",
+      keyFact: "火を使わない10秒ちょい足し例：牛乳200ml（Ca 220mg）＋ちりめんじゃこ大1（Ca 52mg・VitD 6.1μg）＋ゆで卵1個（たんぱく6.7g）。",
+      searchKw: "じゃこ",
+      source: "厚生労働省「日本人の食事摂取基準」参考"
+    }
+  ];
+
+
   function createEmptySeasonMeal() {
     return { main: "", side: "", soup: "", staple: "", extras: [] };
   }
@@ -1478,7 +2021,12 @@
 
   mem.votedSeasonPhotoIds = ["demo-sp-1"];
   mem.seasonItems = SEASON_MASTER_SEED.map((x) => clone(x));
-  mem.seasonRecipes = SEASON_RECIPES_SEED.map((x) => clone(x));
+  mem.seasonRecipes = [...SEASON_V26_EXTRA_RECIPES, ...SEASON_RECIPES_SEED].map((x) => clone(x));
+  mem.seasonPhotoRequests = SEASON_PHOTO_REQUESTS_SEED.map((x) => clone(x));
+  mem.seasonRecipeReports = SEASON_RECIPE_REPORTS_SEED.map((x) => clone(x));
+  mem.seasonMyTastePref = "normal";
+  mem.seasonFridgeItems = SEASON_FRIDGE_SEED.map((x) => clone(x));
+  mem.seasonSharedPlans = SEASON_SHARED_PLANS_SEED.map((x) => clone(x));
   mem.seasonWeeklyMenu = buildDefaultSeasonWeekMeals();
   mem.seasonWeekGoal = "immune";
   mem.seasonBoughtChecks = {};
@@ -1572,7 +2120,15 @@
         boughtChecks: clone(mem.seasonBoughtChecks || {}),
         newsList: clone(mem.seasonNews || []),
         marcheEvents: clone(mem.seasonMarches || []),
-        guides: clone(mem.seasonGuides || [])
+        guides: clone(mem.seasonGuides || []),
+        wantedTopics: buildWantedTopicsForMonth(new Date().getMonth() + 1, mem.seasonItems || []),
+        photoRequests: clone(mem.seasonPhotoRequests || []),
+        recipeReports: clone(mem.seasonRecipeReports || []),
+        myTastePref: mem.seasonMyTastePref || "normal",
+        familyProfile: loadLocalFamilyProfile(),
+        fridgeItems: clone(mem.seasonFridgeItems || []),
+        sharedPlans: clone(mem.seasonSharedPlans || []),
+        scienceColumns: SEASON_SCIENCE_COLUMNS_SEED.map((x) => clone(x))
       };
     },
     voteSeasonPhoto(photoId) {
@@ -1601,6 +2157,75 @@
       mem.seasonShopping = clone(list);
       if (boughtChecks && typeof boughtChecks === "object") mem.seasonBoughtChecks = clone(boughtChecks);
       return { ok: true, shoppingList: clone(list) };
+    },
+    submitPhotoRequest(item) {
+      mem.seasonPhotoRequests.unshift(clone(item));
+      return { ok: true, request: clone(item) };
+    },
+    submitDetectiveDraft(reqId, draftObj) {
+      mem.seasonPhotoRequests = (mem.seasonPhotoRequests || []).map((r) =>
+        r.id === reqId ? { ...r, drafts: [clone(draftObj), ...(r.drafts || [])] } : r
+      );
+      return { ok: true, draft: clone(draftObj) };
+    },
+    approveDetectiveDraft(reqId, draftId) {
+      const req = (mem.seasonPhotoRequests || []).find((x) => x.id === reqId);
+      const dr = req?.drafts?.find((d) => d.id === draftId);
+      if (!req || !dr) return { ok: false, error: "レシピ案が見つかりません" };
+      req.status = "approved";
+      const labels = { main: "主菜", side: "副菜", soup: "みそ汁・汁物", staple: "ご飯・主食", prep: "作り置き" };
+      const newRecipe = {
+        id: "ur-det-" + Date.now(),
+        title: dr.title,
+        dishType: dr.dishType || "main",
+        dishLabel: labels[dr.dishType] || "主菜",
+        style: "any",
+        mealFit: ["lunch", "dinner"],
+        timeMin: Number(dr.timeMin || 15),
+        keepDays: 2,
+        shunIds: [],
+        img: req.photoUrl,
+        photoType: "real",
+        author: `📸 ${req.author} × 🕵️ ${dr.author}`,
+        isOfficial: false,
+        kcal: Number(dr.kcal || 340),
+        p: 18, f: 12, c: 26,
+        saltG: Number(dr.saltG || 1.6),
+        vitD: 15, vitC: 25, iron: 18, fiber: 20, calc: 16,
+        hasBranch: false, baseGroupId: "", branchTitle: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
+        ingredients: clone(dr.ingredients || []),
+        seasonings: clone(dr.seasonings || []),
+        blocks: clone(dr.blocks || []),
+        steps: (dr.blocks || []).map((b) => b.text).filter(Boolean)
+      };
+      const enriched = window.ENJOY_STORE?.enrichRecipeWithMaster ? window.ENJOY_STORE.enrichRecipeWithMaster(newRecipe, true) : newRecipe;
+      mem.seasonRecipes.unshift(enriched);
+      return { ok: true, recipe: clone(newRecipe) };
+    },
+    submitRecipeReport(rep) {
+      mem.seasonRecipeReports.unshift(clone(rep));
+      return { ok: true, report: clone(rep) };
+    },
+    setMyTastePref(pref) {
+      mem.seasonMyTastePref = pref;
+      return { ok: true, pref };
+    },
+    saveFridgeItems(items) {
+      mem.seasonFridgeItems = clone(items);
+      return { ok: true, fridgeItems: clone(items) };
+    },
+    shareWeeklyPlan(plan) {
+      mem.seasonSharedPlans.unshift(clone(plan));
+      return { ok: true, plan: clone(plan) };
+    },
+    markSharedPlanImported(planId) {
+      mem.seasonSharedPlans = (mem.seasonSharedPlans || []).map((p) =>
+        p.id === planId ? { ...p, importedCount: Number(p.importedCount || 0) + 1 } : p
+      );
+      return { ok: true };
+    },
+    getLocalSeasonExtras() {
+      return { myTastePref: mem.seasonMyTastePref || "normal", fridgeItems: clone(mem.seasonFridgeItems || []) };
     },
 
     getPreferences() {

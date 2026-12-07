@@ -156,6 +156,7 @@
     // タブ切替時はバーを戻して先頭へ
     document.getElementById("topHeader")?.classList.remove("is-hidden");
     document.getElementById("bottomNav")?.classList.remove("is-hidden");
+    document.body.classList.remove("bars-hidden");
     window.scrollTo({ top: 0, behavior: "auto" });
 
     syncIndicators();
@@ -180,6 +181,7 @@
       hidden = flag;
       header.classList.toggle("is-hidden", flag);
       nav.classList.toggle("is-hidden", flag);
+      document.body.classList.toggle("bars-hidden", flag);
     };
 
     window.addEventListener(
@@ -532,12 +534,33 @@
         }
 
         <div>
-          <div class="menu-group-title">データ管理</div>
+          <div class="menu-group-title">データ管理 ＆ AI検証</div>
           <div class="menu-list">
+            <button type="button" class="menu-row" id="menuControlRoomOpenBtn" style="background:#0f1f18;color:#ecfdf5;border:1px solid #10b981;border-radius:12px;">
+              <div class="menu-row-text">
+                <strong style="color:#6ee7b7;">🎛️ 集中管理室（分析ON/OFF・制御盤）</strong>
+                <small style="color:#a7f3d0;">作業ロック切替・PID/ガバナー調整・分析結果</small>
+              </div>
+              <span>🟢</span>
+            </button>
+            <button type="button" class="menu-row" id="menuAiPartnerHubBtn">
+              <div class="menu-row-text">
+                <strong>AIパートナー残高 ＆ 記憶ノート</strong>
+                <small>残りpt確認・エンちゃん傾向分析・クラウド同期</small>
+              </div>
+              <span>🤖</span>
+            </button>
+            <button type="button" class="menu-row" id="menuExportAiBundleBtn">
+              <div class="menu-row-text">
+                <strong>AI/ML大検証用マイデータ書き出し</strong>
+                <small>LOCAL_ONLY自動抽象化・TEAM_ONLY除外済JSON</small>
+              </div>
+              <span>📦</span>
+            </button>
             <button type="button" class="menu-row" id="menuCacheResetBtn">
               <div class="menu-row-text">
-                <strong>キャッシュ＆仮データの掃除</strong>
-                <small>ログイン状態は維持したまま最新化します</small>
+                <strong>静的キャッシュの最新化</strong>
+                <small>ログイン・買い物リスト・開発室は保護して更新</small>
               </div>
               <span>↻</span>
             </button>
@@ -591,8 +614,171 @@
       closeAllDrawers();
       showToast("管理人室は「旬・レシピ」移行時に接続します");
     });
+    drawer.querySelector("#menuAiPartnerHubBtn")?.addEventListener("click", async () => {
+      closeAllDrawers();
+      const [cred, snap] = await Promise.all([
+        STORE.getAiCreditStatus?.(true),
+        STORE.getUserMemoryNotesSnapshot?.()
+      ]);
+
+      const renderHubHtml = (c, s) => {
+        const cloudChips = (s?.cloudTags || []).map((t) => `
+          <span class="season-badge is-green" style="display:inline-flex;align-items:center;gap:5px;">
+            ${SEC.escapeHtml(String(t))}
+            <button type="button" data-del-mem="${SEC.escapeHtml(String(t))}" style="border:none;background:transparent;cursor:pointer;font-weight:900;color:#2f4136;padding:0 2px;">×</button>
+          </span>
+        `).join("");
+        const localChips = (s?.localWeights || []).map((w) => `
+          <span class="season-badge" style="display:inline-flex;align-items:center;gap:5px;">
+            ${SEC.escapeHtml(w.label)} (${w.weight >= 0 ? "+" : ""}${w.weight})
+            <button type="button" data-del-mem="${SEC.escapeHtml(w.key)}" style="border:none;background:transparent;cursor:pointer;font-weight:900;color:#5a554e;padding:0 2px;">×</button>
+          </span>
+        `).join("");
+
+        return `
+          <div style="display:grid;gap:12px;">
+            <div class="card" style="padding:11px 13px;background:#f4f8f5;border:1.5px solid #bfd3c6;display:grid;gap:5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                <strong style="font-size:13.5px;">🎫 AIクレジット残高（${SEC.escapeHtml((c?.planTier || "free").toUpperCase())}）</strong>
+                <span class="season-badge is-green">${c?.authenticated ? "クラウド接続中" : "未ログイン"}</span>
+              </div>
+              <div style="font-size:13px;font-weight:800;color:#1f1c18;">
+                本日残り：<strong>${c?.dailyRemainingPt ?? 5} / ${c?.dailyLimitPt ?? 5} pt</strong> ／ 今月残り：<strong>${c?.monthlyRemainingPt ?? 30} / ${c?.monthlyLimitPt ?? 30} pt</strong>
+                ${c?.bonusRemainingPt ? `（＋チャージ ${c.bonusRemainingPt} pt）` : ""}
+              </div>
+              <div class="muted-text" style="font-size:11px;">※ポイント消費は必ず『(1pt)』表記のあるボタンを押した時だけサーバー側で行われます。</div>
+            </div>
+
+            ${s?.enchanMessage ? `
+              <div class="card" style="padding:10px 12px;background:#fffbf5;border:1px solid #ead8c3;font-size:12.5px;display:grid;gap:4px;">
+                <strong>🐣 エンちゃんの分析メモ：</strong>
+                <div>${SEC.escapeHtml(s.enchanMessage)}</div>
+                ${s.exploreTip ? `<div style="color:#7c2d12;font-size:11.5px;font-weight:800;">🎯 20%新鮮お試し提案：${SEC.escapeHtml(s.exploreTip)}</div>` : ""}
+              </div>
+            ` : ""}
+
+            <div style="display:grid;gap:6px;">
+              <strong style="font-size:12.5px;">📒 学習済みの記憶ノート（×でいつでも削除・リセット可能）</strong>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${cloudChips || localChips ? (cloudChips + localChips) : `<span class="muted-text" style="font-size:12px;">まだ記憶タグはありません。献立選びや下の分析ボタンで少しずつ育ちます🌱</span>`}
+              </div>
+            </div>
+
+            <div style="display:grid;gap:8px;padding-top:4px;border-top:1px dashed var(--line);">
+              <button type="button" class="btn btn-primary btn-full" id="aiHubRefreshMemBtn">
+                ✨ エンちゃんに今の傾向を分析してもらう (1pt)
+              </button>
+              <button type="button" class="btn btn-soft btn-full" id="aiHubSyncSigBtn">
+                ☁️ 行動シグナルをクラウドへ即時同期（未同期 ${s?.unsyncedSignalsCount || 0} / 全 ${s?.totalSignalsCount || 0}件）
+              </button>
+            </div>
+          </div>
+        `;
+      };
+
+      const bindHubInner = (bodyEl, curCred, curSnap) => {
+        bodyEl.querySelectorAll("[data-del-mem]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const k = btn.getAttribute("data-del-mem");
+            await STORE.removeUserMemoryTag?.(k);
+            const nextSnap = await STORE.getUserMemoryNotesSnapshot?.();
+            bodyEl.innerHTML = renderHubHtml(curCred, nextSnap);
+            bindHubInner(bodyEl, curCred, nextSnap);
+            showToast("記憶ノートからタグを削除しました");
+          });
+        });
+
+        bodyEl.querySelector("#aiHubSyncSigBtn")?.addEventListener("click", async (ev) => {
+          const b = ev.currentTarget;
+          b.disabled = true;
+          b.textContent = "☁️ クラウド器①へ同期中...";
+          const r = await STORE.flushBehaviorSignalsToCloud?.(true);
+          const nextSnap = await STORE.getUserMemoryNotesSnapshot?.();
+          bodyEl.innerHTML = renderHubHtml(curCred, nextSnap);
+          bindHubInner(bodyEl, curCred, nextSnap);
+          showToast(r?.ok ? `☁️ ${r.synced}件のシグナルをクラウド同期しました！` : "ログイン後にクラウド同期されます");
+        });
+
+        bodyEl.querySelector("#aiHubRefreshMemBtn")?.addEventListener("click", async (ev) => {
+          const b = ev.currentTarget;
+          b.disabled = true;
+          b.textContent = "🐣 エンちゃんが傾向を分析中...";
+          const bundleJson = STORE.exportAiVerificationBundle ? JSON.parse(STORE.exportAiVerificationBundle()) : {};
+          const res = await STORE.callAiGateway?.("memory_refresh", {
+            constraints: bundleJson.abstractedMealConstraints || {},
+            pantry: bundleJson.pantryStockCategories || {},
+            recentSignals: (bundleJson.behaviorSignals || []).slice(0, 18)
+          });
+          if (!res?.ok) {
+            b.disabled = false;
+            b.textContent = "✨ エンちゃんに今の傾向を分析してもらう (1pt)";
+            showToast(res?.message || "分析に失敗しました");
+            return;
+          }
+          const [nextCred, nextSnap] = await Promise.all([
+            STORE.getAiCreditStatus?.(false),
+            STORE.getUserMemoryNotesSnapshot?.()
+          ]);
+          bodyEl.innerHTML = renderHubHtml(nextCred, nextSnap);
+          bindHubInner(bodyEl, nextCred, nextSnap);
+          showToast(`✨ 記憶ノートを更新しました！（モデル: ${res.modelId}）`);
+        });
+      };
+
+      openModal("🤖 AIパートナー残高 ＆ エンちゃんの記憶ノート", renderHubHtml(cred, snap), (bodyEl) => {
+        bindHubInner(bodyEl, cred, snap);
+      });
+    });
+
+    const crBtn = drawer.querySelector("#menuControlRoomOpenBtn");
+    if (crBtn) {
+      crBtn.style.display = (window.ENJOY_CONTROL_ROOM?.isAuthorized?.() ?? false) ? "" : "none";
+      crBtn.addEventListener("click", () => { closeAllDrawers(); window.ENJOY_CONTROL_ROOM?.open?.(); });
+    }
+    drawer.querySelector("#menuExportAiBundleBtn")?.addEventListener("click", () => {
+      closeAllDrawers();
+      const jsonStr = typeof STORE.exportAiVerificationBundle === "function"
+        ? STORE.exportAiVerificationBundle()
+        : "{}";
+      openModal(
+        "📦 AI/ML大検証用マイデータ書き出し",
+        `
+          <p class="muted-text" style="margin:0;font-size:12px;">
+            家族カルテ（LOCAL_ONLY）は匿名制約タグへ抽象化され、開発室の原価・配合・非公開トーク（TEAM_ONLY）は物理除外されています。このまま <code>C:\\ENjoy_Research</code> の大検証ベンチへ投入できます。
+          </p>
+          <textarea id="aiVerifyBundleText" class="field-textarea" rows="8" readonly style="font-family:monospace;font-size:11.5px;">${SEC.escapeHtml(jsonStr)}</textarea>
+          <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:8px;">
+            <button type="button" class="btn btn-soft" id="aiVerifyCopyBtn">📋 コピー</button>
+            <button type="button" class="btn btn-primary" id="aiVerifyDlBtn">💾 JSONファイル保存</button>
+          </div>
+        `,
+        (bodyEl) => {
+          bodyEl.querySelector("#aiVerifyCopyBtn")?.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(jsonStr);
+              showToast("検証用JSONをクリップボードへコピーしました！");
+            } catch {
+              bodyEl.querySelector("#aiVerifyBundleText")?.select();
+              showToast("テキストを選択しました（Ctrl+Cでコピーできます）");
+            }
+          });
+          bodyEl.querySelector("#aiVerifyDlBtn")?.addEventListener("click", () => {
+            const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "my_ai_verify_bundle.json";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1200);
+            showToast("my_ai_verify_bundle.json を保存しました！");
+          });
+        }
+      );
+    });
     drawer.querySelector("#menuCacheResetBtn")?.addEventListener("click", () => {
-      if (window.confirm("端末キャッシュと仮データを掃除して再読み込みしますか？（ログイン状態は維持されます）")) {
+      if (window.confirm("R2静的キャッシュを最新化して再読み込みしますか？（ログイン・買い物リスト・開発ルームは保護されます）")) {
         STORE.resetLocalCachesOnly();
       }
     });
@@ -653,7 +839,16 @@
     await STORE.init();
     mountDemoBannerIfNeeded();
     syncIndicators();
-    await switchTab("home");
+    const params = new URLSearchParams(window.location.search);
+    const reqTab = params.get("tab") || "home";
+    const openTarget = params.get("open") || "";
+    const initTab = CFG.TABS.some((t) => t.id === reqTab) ? reqTab : "home";
+    await switchTab(initTab);
+    if (openTarget) {
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent("enjoy:deeplink", { detail: { tab: initTab, open: openTarget } }));
+      }, 90);
+    }
   }
 // ---------------------------------------------------------
   // A案：タブ再タップ（スクロール中→トップ復帰 / 最上部→2階層目ぐるぐる切替）

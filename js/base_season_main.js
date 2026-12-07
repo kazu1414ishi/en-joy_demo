@@ -35,6 +35,7 @@
   let recipeCatFilter = "all";        // 'all' | 'main' | 'side' | 'soup' | 'staple' | 'prep' | 'branch'
   let recipeEquipFilter = "all";      // 'all' | 'microwave' | 'onepan' | 'noknife' | 'nofire'
   let recipeSortMode = "score";       // 'score' | 'pioneer' | 'quick'
+  let recipePantryOnly = false;
   let recipeSearchQ = "";
   let selectedVariantByGroup = {};    // parentKey -> recipeId
 
@@ -225,6 +226,11 @@
   let builderCookDays = 5;
   let builderDerived = null;
   let expandedScienceId = "";           // 'news' | 'marche' | 'guide'
+  let v4HubMode = "current";            // 'current' | 'my_lists' | 'public_lists'
+  let v4CurrentPane = "set";            // 'set' | 'prep'
+  let v4BuilderOpen = false;
+  let v4ShowDayAssignFor = "";
+  let _v4WorkingDraft = null;
   let marcheAreaFilter = "all";
 
   // クッキングモード用ランタイム（モーダル終了時に必ず掃除）
@@ -511,7 +517,7 @@
 
   function detectAutoEquipTags(r) {
     const blocks = getRecipeBlocks(r);
-    const blob = blocks.map((b) => `${b.label || ""} ${b.text || ""}`).join(" ") + " " + (r.title || "");
+    const blob = blocks.map((b) => `${b.label || ""} ${b.text || ""}`).join(" ") + " " + (r.title || "") + " " + ((r.equipList || []).join(" "));
     const tags = [];
     if (/レンジ|600W|500W|チン/.test(blob) && !/フライパン|鍋|揚|グリル|トースター/.test(blob)) {
       tags.push({ id: "microwave", label: "⚡ レンチン完結" });
@@ -1496,7 +1502,7 @@
       };
       if (parsedAmt) tCur.amounts.push(parsedAmt);
       if (!tCur.days.includes(item.dayIdx)) tCur.days.push(item.dayIdx);
-      const uKey = `${item.dayIdx}::${item.rec.id}`;
+      const uKey = `${item.itemId || item.dayIdx}::${item.rec.id}`;
       if (!tCur.usages.some((u) => u.uKey === uKey)) {
         tCur.usages.push({
           uKey,
@@ -1859,129 +1865,134 @@
     }));
   }
 
-  function openSlotPickerModal(dayIdx, slotType, data) {
+  function openV4RecipePickerModal(opts, data) {
     const allRecipes = Array.isArray(data?.recipes) ? data.recipes : [];
+    const slotType = ["main", "side", "soup"].includes(opts?.slotType) ? opts.slotType : "main";
     const slotMeta = {
       main: { label: "主菜", accept: ["main"] },
       side: { label: "副菜", accept: ["side", "prep"] },
       soup: { label: "汁物", accept: ["soup"] }
-    }[slotType] || { label: "主菜", accept: ["main"] };
-
-    const wk = getSafeWeekFromData(data);
-    const curId = wk[dayIdx]?.dinner?.[slotType] || "";
+    }[slotType];
+    const curId = String(opts?.currentId || "");
     const favIds = Array.isArray(data?.householdSettings?.favoriteRecipeIds) ? data.householdSettings.favoriteRecipeIds : [];
     const sm = getCurrentSeasonMeta();
     const typeMatchCount = allRecipes.filter((r) => slotMeta.accept.includes(r.dishType || "main")).length;
-    let query = "";
-    let filterTab = typeMatchCount <= 2 ? "all" : "match"; // match / all / fav / low
-    let sortBy = "season"; // season / quick
 
-    openSafeModal(`${DAYS_JP[dayIdx]}曜・${slotMeta.label}を選ぶ`, `<div id="v3PickerRoot"></div>`, (modalEl) => {
-      const root = modalEl.querySelector("#v3PickerRoot");
+    let query = "";
+    let filterTab = typeMatchCount <= 2 ? "all" : "match"; // match / all / fav / light_prep / low_cost
+    let sortBy = "season"; // season / prep / quick
+
+    openSafeModal(opts?.title || `${slotMeta.label}を写真から選ぶ`, `<div id="v4PickerRoot"></div>`, () => {
+      const root = document.getElementById("v4PickerRoot");
       if (!root) return;
 
       const draw = () => {
         const q = query.trim().toLowerCase();
         const scored = allRecipes
           .filter((r) => {
+            if (r.dishType === "staple" && filterTab !== "all") return false;
             if (filterTab === "match" && !slotMeta.accept.includes(r.dishType || "main")) return false;
             if (filterTab === "fav" && !favIds.includes(r.id)) return false;
-            if (filterTab === "low" && getRecipeCostTier(r).tier === "high") return false;
+            if (filterTab === "low_cost" && getRecipeCostTier(r).tier === "high") return false;
+            if (filterTab === "light_prep" && computeRecipePrepCost(r).level === "heavy") return false;
             if (!q) return true;
             const blob = `${r.title} ${(r.ingredients || []).map((i) => i.name).join(" ")}`.toLowerCase();
             return blob.includes(q);
           })
           .map((r) => {
-            const blob = `${r.title} ${(r.ingredients || []).map((i) => i.name).join(" ")}`;
             let sc = slotMeta.accept.includes(r.dishType || "main") ? 18 : 0;
             sc += scoreRecipeBySeason(r, sm).score;
             if (favIds.includes(r.id)) sc += 8;
-            (strategyPillars || []).forEach((pl) => {
-              if (pl && blob.includes(pl)) sc += 5;
-            });
-            const mins = Number(r.timeMin || r.cookTime || 25);
-            return { r, sc, mins };
+            const prep = computeRecipePrepCost(r);
+            const mins = Number(r.timeMin || r.cookTime || 20);
+            return { r, sc, prep, mins };
           })
-          .sort((a, b) => (sortBy === "quick" ? a.mins - b.mins || b.sc - a.sc : b.sc - a.sc));
+          .sort((a, b) => {
+            if (sortBy === "prep") return a.prep.prepMin - b.prep.prepMin || b.sc - a.sc;
+            if (sortBy === "quick") return a.mins - b.mins || b.sc - a.sc;
+            return b.sc - a.sc;
+          });
 
         root.innerHTML = `
           <div style="display:grid;gap:10px;">
             <div style="display:flex;gap:6px;align-items:center;">
-              <input type="search" id="v3PickSearch" class="v3-input-yl" value="${SEC.escapeHtml(query)}" placeholder="食材・料理名で絞り込み" style="flex:1;" />
-              ${curId ? `<button type="button" class="season-btn-sm" id="v3PickClearBtn" style="color:#b91c1c;border-color:#fecaca;white-space:nowrap;">空にする</button>` : ""}
+              <input type="search" id="v4PickSearch" class="v3-input-yl" value="${SEC.escapeHtml(query)}" placeholder="食材・料理名で検索" style="flex:1;" />
+              ${opts?.allowClear && curId ? `<button type="button" class="season-btn-sm" id="v4PickClearBtn" style="color:#b91c1c;border-color:#fecaca;white-space:nowrap;">外す</button>` : ""}
             </div>
 
             <div class="v3-filter-bar">
               <div class="v3-filter-pills">
-                <button type="button" class="v3-filter-pill ${filterTab === "match" ? "active" : ""}" data-pk-tab="match">${slotMeta.label} (${typeMatchCount})</button>
-                <button type="button" class="v3-filter-pill ${filterTab === "all" ? "active" : ""}" data-pk-tab="all">すべて (${allRecipes.length})</button>
-                <button type="button" class="v3-filter-pill ${filterTab === "fav" ? "active" : ""}" data-pk-tab="fav">定番 (${favIds.length})</button>
-                <button type="button" class="v3-filter-pill ${filterTab === "low" ? "active" : ""}" data-pk-tab="low">節約</button>
+                <button type="button" class="v3-filter-pill ${filterTab === "match" ? "active" : ""}" data-v4pk-tab="match">${slotMeta.label} (${typeMatchCount})</button>
+                <button type="button" class="v3-filter-pill ${filterTab === "light_prep" ? "active" : ""}" data-v4pk-tab="light_prep">下準備ラク</button>
+                <button type="button" class="v3-filter-pill ${filterTab === "fav" ? "active" : ""}" data-v4pk-tab="fav">定番 (${favIds.length})</button>
+                <button type="button" class="v3-filter-pill ${filterTab === "low_cost" ? "active" : ""}" data-v4pk-tab="low_cost">節約</button>
+                <button type="button" class="v3-filter-pill ${filterTab === "all" ? "active" : ""}" data-v4pk-tab="all">すべて</button>
               </div>
-              <button type="button" class="v3-sort-pill" id="v3PickSortBtn">${sortBy === "quick" ? "時短順" : `${sm.badge}順`}</button>
+              <button type="button" class="v3-sort-pill" id="v4PickSortBtn">${sortBy === "prep" ? "仕込み短順" : sortBy === "quick" ? "時短順" : `${sm.badge}順`}</button>
             </div>
 
             <div class="v3-picker-scroll">
               ${scored.length ? `
                 <div class="v3-photo-grid-3">
-                  ${scored.slice(0, 48).map(({ r }) => renderVisualRecipeCard3Col(r, {
+                  ${scored.slice(0, 54).map(({ r, prep }) => renderVisualRecipeCard3Col(r, {
                     isFav: favIds.includes(r.id),
                     isSelected: r.id === curId,
                     trBadge: r.id === curId ? "選択中" : "",
-                    dataAttr: `data-pick-rid="${SEC.escapeHtml(r.id)}"`
+                    blText: `仕込${prep.prepMin}分·${Number(r.timeMin || 15)}分`,
+                    dataAttr: `data-v4pick-rid="${SEC.escapeHtml(r.id)}"`
                   })).join("")}
                 </div>
-              ` : `<div class="muted-text" style="text-align:center;padding:18px;font-size:12px;">候補が見つかりませんでした。「すべて」を押してみてください。</div>`}
+              ` : `<div class="muted-text" style="text-align:center;padding:18px;font-size:12px;">該当する料理がありません。「すべて」を押してみてください。</div>`}
             </div>
           </div>
         `;
 
-        const inp = root.querySelector("#v3PickSearch");
+        const inp = root.querySelector("#v4PickSearch");
         inp?.addEventListener("input", (e) => {
           query = e.target.value || "";
           draw();
-          const nextInp = root.querySelector("#v3PickSearch");
-          if (nextInp) {
-            nextInp.focus();
-            nextInp.setSelectionRange(query.length, query.length);
-          }
+          const ni = root.querySelector("#v4PickSearch");
+          if (ni) { ni.focus(); ni.setSelectionRange(query.length, query.length); }
         });
-        root.querySelectorAll("[data-pk-tab]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            filterTab = btn.getAttribute("data-pk-tab") || "all";
-            draw();
-          });
+        root.querySelectorAll("[data-v4pk-tab]").forEach((btn) => {
+          btn.addEventListener("click", () => { filterTab = btn.getAttribute("data-v4pk-tab") || "all"; draw(); });
         });
-        root.querySelector("#v3PickSortBtn")?.addEventListener("click", () => {
-          sortBy = sortBy === "season" ? "quick" : "season";
+        root.querySelector("#v4PickSortBtn")?.addEventListener("click", () => {
+          sortBy = sortBy === "season" ? "prep" : sortBy === "prep" ? "quick" : "season";
           draw();
         });
-        root.querySelector("#v3PickClearBtn")?.addEventListener("click", () => {
-          const next = getSafeWeekFromData(data);
-          if (next[dayIdx]?.dinner) next[dayIdx].dinner[slotType] = "";
-          STORE.saveWeeklyMenu(next, data.weekGoal || "strategy");
-          modalEl.remove();
-          SHELL.showToast(`${DAYS_JP[dayIdx]}曜の${slotMeta.label}を外しました`);
-          renderSeason();
+        root.querySelector("#v4PickClearBtn")?.addEventListener("click", () => {
+          SHELL.closeModal();
+          if (typeof opts?.onClear === "function") opts.onClear();
         });
-        root.querySelectorAll("[data-pick-rid]").forEach((btn) => {
+        root.querySelectorAll("[data-v4pick-rid]").forEach((btn) => {
           btn.addEventListener("click", () => {
-            const rid = btn.getAttribute("data-pick-rid") || "";
+            const rid = btn.getAttribute("data-v4pick-rid") || "";
             if (!rid) return;
-            const next = getSafeWeekFromData(data);
-            if (!next[dayIdx].dinner) next[dayIdx].dinner = createEmptyMeal();
-            next[dayIdx].dinner.quickMode = "";
-            next[dayIdx].dinner[slotType] = rid;
-            STORE.saveWeeklyMenu(next, data.weekGoal || "strategy");
-            STORE.recordUserSignal?.("meal_slot_pick", { tab: "season", targetId: rid, tag: slotType });
-            modalEl.remove();
-            SHELL.showToast(`${DAYS_JP[dayIdx]}曜の${slotMeta.label}を変更しました`);
-            renderSeason();
+            const picked = allRecipes.find((x) => x.id === rid);
+            SHELL.closeModal();
+            if (picked && typeof opts?.onPick === "function") opts.onPick(picked);
           });
         });
       };
+
       draw();
     });
+  }
+
+  function openSlotPickerModal(dayIdx, slotType, data) {
+    openV4RecipePickerModal({
+      title: `${DAYS_JP[dayIdx] || ""}曜・メニューを選ぶ`,
+      slotType,
+      onPick: (rec) => {
+        const next = getSafeWeekFromData(data);
+        if (!next[dayIdx].dinner) next[dayIdx].dinner = createEmptyMeal();
+        next[dayIdx].dinner.quickMode = "";
+        next[dayIdx].dinner[slotType] = rec.id;
+        STORE.saveWeeklyMenu(next, data.weekGoal || "strategy");
+        renderSeason();
+      }
+    }, data);
   }
 
   function extractRecipeCanonIngredients(rec) {
@@ -2137,602 +2148,2123 @@
     return { season: sm, items: list };
   }
 
-  function findBridgeCandidates(anchorRec, allRecipes) {
-    if (!anchorRec) return { sharedIngs: [], items: [] };
-    const aIngs = extractRecipeCanonIngredients(anchorRec);
-    const vegIngs = aIngs.filter((n) => !/鶏|豚|牛|肉|ぶり|鮭|さば|魚/.test(n));
-    const keys = vegIngs.length ? vegIngs : aIngs;
-    if (!keys.length) return { sharedIngs: [], items: [] };
+  const V4_PROTEIN_DEFS = Object.freeze([
+    { id: "鶏", label: "鶏肉", re: /鶏|とり|チキン|ささみ/ },
+    { id: "豚", label: "豚肉", re: /豚|ぶた|ポーク|ベーコン|ハム/ },
+    { id: "魚", label: "魚介", re: /鮭|さけ|ぶり|さば|たら|真鱈|牡蠣|魚|じゃこ|かつお/ },
+    { id: "ひき肉", label: "ひき肉", re: /ひき肉|挽肉|ミンチ|そぼろ/ },
+    { id: "豆腐", label: "豆腐・大豆", re: /豆腐|油揚げ|厚揚げ|豆乳|納豆/ },
+    { id: "卵", label: "卵", re: /卵|たまご|玉子/ }
+  ]);
 
-    const items = (allRecipes || [])
-      .filter((r) => r.id !== anchorRec.id)
-      .map((r) => {
-        const rIngs = extractRecipeCanonIngredients(r);
-        const hit = keys.find((k) => rIngs.includes(k) || (r.title || "").includes(k)) || "";
-        if (!hit) return null;
-        const cost = getRecipeCostTier(r);
-        const isMain = (r.dishType || "main") === "main";
-        // コスパ優先（節約・普段使いを上位、ごちそう高め枠は後回し）
-        let sc = (4 - cost.rank) * 20 + (isMain ? 5 : 2);
-        return { rec: r, hitIng: hit, cost, sc };
-      })
-      .filter(Boolean)
-      .sort((a, b) => b.sc - a.sc)
-      .slice(0, 4);
+  function computeRecipePrepCost(rec) {
+    if (!rec) return { prepMin: 4, cutCount: 0, actionCount: 0, level: "light", shortLabel: "仕込3分・ラク" };
+    const blocks = typeof getRecipeBlocks === "function" ? getRecipeBlocks(rec) : [];
+    const prepBlocks = blocks.filter((b) => b?.type === "prep" || String(b?.label || "").includes("下準備"));
+    const fullBlob = `${rec.title || ""} ${blocks.map((b) => `${b.label || ""} ${b.text || ""}`).join(" ")}`;
 
-    return { sharedIngs: keys, items };
-  }
+    const isNoKnife = /キッチンバサミ|手でちぎ|包丁いらず|まな板不要|そのまま/.test(fullBlob);
+    let cutCount = 0;
+    const heavyActions = [];
 
-  function buildWeekProposalByMode(mode, opts, allRecipes, familyProfile, householdSettings, style, cookDaysCount) {
-    const mealStyle = style || strategyStyle || "full";
-    const totalCookDays = Math.max(1, Math.min(7, Number(cookDaysCount) || 5));
-    const budgetMode = opts?.budgetMode || builderBudgetMode || "budget";
-    const ngWords = [...(familyProfile?.allergens || []), ...(familyProfile?.ngIngredients || [])].filter(Boolean);
-    const safeRecipes = (allRecipes || []).filter((r) => {
-      const blob = `${r.title} ${(r.ingredients || []).map((i) => i.name).join(" ")}`;
-      return !ngWords.some((ng) => blob.includes(ng));
-    });
-    const sm = getCurrentSeasonMeta();
-    const favIds = Array.isArray(householdSettings?.favoriteRecipeIds) ? householdSettings.favoriteRecipeIds : [];
-    const favSet = new Set(favIds);
-
-    const usedMain = new Set();
-    const usedSide = new Set();
-    const usedSoup = new Set();
-
-    const pickScored = (types, usedSet, scoreFn, allowHigh) => {
-      const pool = safeRecipes.filter((r) => types.includes(r.dishType || "main"));
-      const fresh = pool.filter((r) => !usedSet.has(r.id));
-      let base = fresh.length ? fresh : pool;
-      if (!allowHigh) {
-        const affordable = base.filter((r) => getRecipeCostTier(r).tier !== "high");
-        if (affordable.length) base = affordable;
-      }
-      if (!base.length) return null;
-      const ranked = base
-        .map((r) => ({ r, sc: scoreFn(r) + Math.random() * 0.4 }))
-        .sort((a, b) => b.sc - a.sc);
-      const hit = ranked[0]?.r || null;
-      if (hit) usedSet.add(hit.id);
-      return hit;
-    };
-
-    const seedSlots = [];
-    let fixedDay0Side = null;
-    let fixedDay0Soup = null;
-    let preferIngs = [];
-    let modeTitle = "お任せベース";
-
-    if (mode === "anchor" && opts?.anchorRec) {
-      const bLabel = budgetMode === "treat" ? "週末ごちそう" : budgetMode === "routine" ? "定番埋め" : "節約ロック";
-      modeTitle = `一品目から派生（${bLabel}）`;
-      const aRec = opts.anchorRec;
-      usedMain.add(aRec.id);
-      seedSlots.push({ rec: aRec, reason: "選んだ1品目" });
-
-      if (opts.secondRec && opts.secondRec.id !== aRec.id) {
-        const sRec = opts.secondRec;
-        const sType = sRec.dishType || "main";
-        if (sType === "soup") {
-          fixedDay0Soup = sRec;
-          usedSoup.add(sRec.id);
-        } else if (sType === "side" || sType === "prep") {
-          fixedDay0Side = sRec;
-          usedSide.add(sRec.id);
-        } else {
-          usedMain.add(sRec.id);
-          seedSlots.push({ rec: sRec, reason: opts.secondReason || "選んだ2品目" });
-        }
-      }
-
-      const aIngs = extractRecipeCanonIngredients(aRec);
-      preferIngs = aIngs.filter((n) => !/鶏|豚|牛|肉|ぶり|鮭|さば|魚/.test(n));
-      if (!preferIngs.length) preferIngs = aIngs;
-    } else if (mode === "ingredient") {
-      modeTitle = "食材使い切りベース";
-      preferIngs = Array.isArray(opts?.ingredients) ? opts.ingredients.filter(Boolean) : [];
-    } else if (mode === "routine") {
-      modeTitle = "普段の定番ベース";
-      const chosenIds = Array.isArray(opts?.favIds) ? opts.favIds : [];
-      chosenIds.slice(0, totalCookDays).forEach((rid) => {
-        const hit = safeRecipes.find((r) => r.id === rid);
-        if (hit && !usedMain.has(hit.id)) {
-          usedMain.add(hit.id);
-          seedSlots.push({ rec: hit, reason: "選んだ定番" });
-        }
+    if (Array.isArray(rec.prepTasks) && rec.prepTasks.length) {
+      rec.prepTasks.forEach((pt) => {
+        if (pt?.cut) cutCount += 1;
+        if (pt?.action && !heavyActions.includes(pt.action)) heavyActions.push(pt.action);
       });
     } else {
-      const mood = opts?.mood || "fav";
-      modeTitle = mood === "quick" ? "時短お任せベース" : mood === "balance" ? "バランスお任せベース" : "定番中心お任せベース";
+      prepBlocks.forEach((pb) => {
+        const clauses = String(pb?.text || "").split(/[。・\n]+/).map((c) => c.trim()).filter(Boolean);
+        clauses.forEach((cl) => {
+          const sp = extractPrepSpecFromText(cl);
+          if (!sp) return;
+          if (sp.cut && !isNoKnife) cutCount += 1;
+          (sp.actions || []).forEach((ac) => {
+            if (!heavyActions.includes(ac)) heavyActions.push(ac);
+          });
+        });
+      });
     }
 
-    const isBento = householdSettings?.routinePreset === "bento_weekday" || householdSettings?.staples?.lunch === "bento";
-    const isNoBreakfast = householdSettings?.routinePreset === "bento_weekday" || householdSettings?.staples?.breakfast === "none";
+    const extraHeavyRe = /下茹で|下ゆで|霜降り|アク抜き|あく抜き|すりおろ|塩もみ|水切り|衣づけ|片栗粉をまぶ/;
+    if (!heavyActions.length && extraHeavyRe.test(fullBlob)) {
+      const m = fullBlob.match(extraHeavyRe);
+      if (m) heavyActions.push(m[0].replace("片栗粉をまぶ", "衣づけ").replace("すりおろ", "すりおろし"));
+    }
 
-    const meta = [];
-    const week = Array.from({ length: 7 }, (_, d) => {
-      const baseDay = {
-        breakfast: isNoBreakfast ? { ...createEmptyMeal(), quickMode: "skip" } : createEmptyMeal(),
-        lunch: isBento && d >= 1 && d <= 4 ? { ...createEmptyMeal(), isLeftover: true, quickMode: "" } : { ...createEmptyMeal(), quickMode: "eatout" },
-        dinner: createEmptyMeal()
-      };
-      if (d >= totalCookDays) {
-        baseDay.dinner = { ...createEmptyMeal(), quickMode: "eatout" };
-        meta.push({ dayIdx: d, reason: "未定・外食", mainRec: null, sideRec: null, soupRec: null });
-        return baseDay;
-      }
+    let prepMin = isNoKnife ? 2 : Math.max(3, cutCount * 2 + heavyActions.length * 4);
+    const totalTime = Number(rec.timeMin || 15);
+    if (totalTime <= 8) prepMin = Math.min(prepMin, 3);
+    else if (totalTime >= 24 && heavyActions.length) prepMin = Math.max(prepMin, 11);
+    prepMin = Math.min(18, prepMin);
 
-      const isTreatDay = budgetMode === "treat" && d === totalCookDays - 1 && totalCookDays >= 2;
-      const allowHighToday = isTreatDay;
+    let level = "normal";
+    let shortLabel = `下準備${prepMin}分・切るだけ`;
+    if (prepMin <= 4 && !heavyActions.length) {
+      level = "light";
+      shortLabel = isNoKnife ? `下準備${prepMin}分・包丁不要` : `下準備${prepMin}分・ラク`;
+    } else if (prepMin >= 9 || heavyActions.length >= 1) {
+      level = "heavy";
+      shortLabel = `下準備${prepMin}分・${heavyActions[0] || "しっかり"}`;
+    }
+    return { prepMin, cutCount, actionCount: heavyActions.length, actions: heavyActions, level, shortLabel };
+  }
 
-      let mainRec = null;
-      let reason = "";
-      if (seedSlots[d]) {
-        mainRec = seedSlots[d].rec;
-        reason = seedSlots[d].reason;
-      } else {
-        mainRec = pickScored(["main"], usedMain, (r) => {
-          const rIngs = extractRecipeCanonIngredients(r);
-          const cost = getRecipeCostTier(r);
-          let sc = scoreRecipeBySeason(r, sm).score;
-          const hitIng = preferIngs.find((p) => rIngs.includes(p) || (r.title || "").includes(p));
-          if (hitIng) sc += 14;
-          if (isTreatDay) {
-            if (cost.tier === "high") sc += 24;
-          } else {
-            if (cost.tier === "low") sc += 10;
-            if (cost.tier === "high") sc -= 60;
-          }
-          if (budgetMode === "routine" && favSet.has(r.id)) sc += 18;
-          if (mode === "auto") {
-            const mood = opts?.mood || "fav";
-            if (mood === "fav" && favSet.has(r.id) && d < Math.max(1, totalCookDays - 1)) sc += 14;
-            if (mood === "quick") {
-              const t = Number(r.timeMin || r.cookTime || 20);
-              sc += t <= 15 ? 14 : t <= 20 ? 6 : 0;
-            }
-          } else if (mode === "routine") {
-            if (!favSet.has(r.id)) sc += 8;
-          }
-          return sc;
-        }, allowHighToday);
+  function mealSetItemsToCookItems(setItems, allRecipes) {
+    const slotMap = { main: "主菜", side: "副菜", soup: "汁物" };
+    const out = [];
+    (setItems || []).forEach((it, idx) => {
+      const rec = (allRecipes || []).find((r) => r.id === it.recipeId);
+      if (!rec) return;
+      const dIdx = Number.isInteger(it.assignedDay) && it.assignedDay >= 0 && it.assignedDay <= 6 ? it.assignedDay : -1;
+      out.push({
+        itemId: it.itemId || `msi-${idx}`,
+        dayIdx: dIdx,
+        dayLabel: dIdx >= 0 ? `${DAYS_JP[dIdx]}曜` : "",
+        slotKey: it.slotType || "main",
+        slotLabel: slotMap[it.slotType] || "主菜",
+        rec,
+        done: Boolean(it.done),
+        reason: it.reason || "",
+        cookKey: `v4item::${it.itemId || idx}`
+      });
+    });
+    return out;
+  }
 
-        if (mainRec) {
-          const rIngs = extractRecipeCanonIngredients(mainRec);
-          const hitIng = preferIngs.find((p) => rIngs.includes(p) || (mainRec.title || "").includes(p));
-          const cost = getRecipeCostTier(mainRec);
-          if (isTreatDay && cost.tier === "high") reason = "週末ごちそう枠";
-          else if (hitIng) reason = `${hitIng}を使い回し`;
-          else if (budgetMode === "routine" && favSet.has(mainRec.id)) reason = "わが家の定番";
-          else if (mode === "routine" && !favSet.has(mainRec.id)) reason = "今週のNEW枠";
-          else if (cost.tier === "low") reason = "節約・普段使い";
-          else reason = "バランス派生";
+  function buildPrepJudgeForSetItems(cookItems, prepMaster) {
+    const rules = Array.isArray(prepMaster?.rules) && prepMaster.rules.length ? prepMaster.rules : [
+      { ingredient: "きのこ類", aliases: ["しめじ", "えのき", "まいたけ", "しいたけ"], bestPrep: "freeze", reason: "冷凍で細胞壁が壊れ、加熱時の旨みがグッと増えます。" },
+      { ingredient: "鶏むね肉", aliases: ["鶏むね", "むね肉", "鶏もも"], bestPrep: "freeze_seasoned", reason: "後半に使う分は塩麹や酒で下味冷凍するとしっとり柔らかくなります。" },
+      { ingredient: "豚肉", aliases: ["豚こま", "豚バラ", "豚ロース"], bestPrep: "freeze_seasoned", reason: "下味冷凍しておくと忙しい日は焼くだけ5分で味しみ抜群！" },
+      { ingredient: "大根", aliases: ["冬大根", "だいこん"], bestPrep: "fridge_prep", reason: "前半用は半月・いちょう切りで冷蔵、後半用は冷凍すると10分で味しみ。" },
+      { ingredient: "ブロッコリー", aliases: ["ぶろっこりー"], bestPrep: "fridge_prep", reason: "レンジ2分硬め蒸し→冷蔵でVitC約85%キープ＆すぐ使えます。" },
+      { ingredient: "ほうれん草・葉物", aliases: ["ほうれん草", "白菜", "キャベツ", "小松菜"], bestPrep: "just_before", reason: "生カット放置はVitCが抜けやすいため、濡れペーパー冷蔵または下茹で冷凍へ。" }
+    ];
+    const usedMap = new Map();
+    (cookItems || []).forEach((ci, idx) => {
+      const rec = ci.rec;
+      const blob = `${rec.title} ${(rec.ingredients || []).map((i) => i.name).join(" ")}`;
+      rules.forEach((rule) => {
+        const hit = [rule.ingredient, ...(rule.aliases || [])].some((kw) => kw && blob.includes(kw));
+        if (hit) {
+          const cur = usedMap.get(rule.ingredient) || { rule, count: 0, maxOrder: 0 };
+          cur.count += 1;
+          cur.maxOrder = Math.max(cur.maxOrder, ci.dayIdx >= 0 ? ci.dayIdx : idx);
+          usedMap.set(rule.ingredient, cur);
         }
-      }
-      if (mainRec) baseDay.dinner.main = mainRec.id;
+      });
+    });
+    const out = [];
+    usedMap.forEach(({ rule, maxOrder }) => {
+      let kind = "fridge";
+      if (rule.bestPrep === "just_before") kind = "just_before";
+      else if (rule.bestPrep === "freeze" || (rule.bestPrep === "freeze_seasoned" && maxOrder >= 2)) kind = "freeze";
+      out.push({ kind, ingredient: rule.ingredient, reason: rule.reason || "" });
+    });
+    return out;
+  }
 
-      let sideRec = null;
-      let soupRec = null;
-      if (d === 0 && fixedDay0Side) {
-        sideRec = fixedDay0Side;
-        baseDay.dinner.side = sideRec.id;
-      } else if (mealStyle === "full") {
-        sideRec = pickScored(["side", "prep"], usedSide, (r) => {
-          let sc = scoreRecipeBySeason(r, sm).score;
-          if (favSet.has(r.id)) sc += 6;
-          if (preferIngs.some((p) => (r.title || "").includes(p))) sc += 8;
-          return sc;
-        }, false);
-        if (sideRec) baseDay.dinner.side = sideRec.id;
-      }
+  function computeSetPrepSummary(setItems, allRecipes, servings, prepMaster) {
+    const cookItems = mealSetItemsToCookItems(setItems, allRecipes);
+    const prepItems = buildPrepJudgeForSetItems(cookItems, prepMaster);
+    const prepBatches = buildPrepBatchGroups(cookItems, prepItems, servings || 2);
 
-      if (d === 0 && fixedDay0Soup) {
-        soupRec = fixedDay0Soup;
-        baseDay.dinner.soup = soupRec.id;
-      } else if (mealStyle === "one_soup" || mealStyle === "full") {
-        soupRec = pickScored(["soup"], usedSoup, (r) => {
-          let sc = scoreRecipeBySeason(r, sm).score;
-          if (favSet.has(r.id)) sc += 6;
-          if (preferIngs.some((p) => (r.title || "").includes(p))) sc += 8;
-          return sc;
-        }, false);
-        if (soupRec) baseDay.dinner.soup = soupRec.id;
-      }
-
-      meta.push({ dayIdx: d, reason, mainRec, sideRec, soupRec });
-      return baseDay;
+    let rawPrepMin = 0;
+    let heavyCount = 0;
+    cookItems.forEach((ci) => {
+      const pc = computeRecipePrepCost(ci.rec);
+      rawPrepMin += pc.prepMin;
+      if (pc.level === "heavy") heavyCount += 1;
     });
 
-    if (isBento) {
-      for (let d = 1; d < 5; d++) {
-        if (week[d - 1]?.dinner?.main) {
-          week[d].lunch.main = week[d - 1].dinner.main;
-          if (week[d - 1]?.dinner?.side) week[d].lunch.side = week[d - 1].dinner.side;
-          week[d].lunch.isLeftover = true;
-          week[d].lunch.quickMode = "";
+    let taskCount = 0;
+    let mergedCount = 0;
+    const mergedLabels = [];
+    prepBatches.forEach((grp) => {
+      grp.tasks.forEach((t) => {
+        taskCount += 1;
+        if (t.usages.length >= 2) {
+          mergedCount += 1;
+          mergedLabels.push(`${grp.name}（${t.label.split(" ／ ")[0]}×${t.usages.length}品）`);
         }
-      }
+      });
+    });
+
+    const savedMin = mergedCount * 3;
+    const totalPrepMin = Math.max(3, rawPrepMin - savedMin);
+    const avgPerDish = cookItems.length ? totalPrepMin / cookItems.length : 0;
+
+    let loadLevel = "normal";
+    let loadLabel = "ふつう";
+    if (avgPerDish <= 4.2 && heavyCount === 0) {
+      loadLevel = "light";
+      loadLabel = "ラク（時短向き）";
+    } else if (heavyCount >= 2 || totalPrepMin >= 36) {
+      loadLevel = "heavy";
+      loadLabel = "しっかり（忙しい週は『来週へ』推奨）";
     }
 
     return {
-      mode,
-      modeTitle,
-      opts: { ...(opts || {}), budgetMode },
-      week,
-      meta,
-      anchorIngs: preferIngs
+      totalPrepMin,
+      savedMin,
+      taskCount,
+      mergedCount,
+      mergedLabels: mergedLabels.slice(0, 3),
+      heavyCount,
+      loadLevel,
+      loadLabel,
+      prepBatches,
+      prepItems,
+      cookItems
     };
   }
 
+  function evaluateSetNutritionAndFix(setItems, allRecipes, familyProfile, myTastePref = "normal", budgetMode = "budget") {
+    const cookItems = mealSetItemsToCookItems(setItems, allRecipes);
+    const mains = cookItems.filter((x) => x.slotKey === "main");
+    const mealDenom = Math.max(1, mains.length || Math.ceil(cookItems.length / 2) || 1);
+    const usedIds = new Set(cookItems.map((x) => x.rec.id));
 
-  function buildDerivedWeekFromAnchor(anchorRec, allRecipes, familyProfile, householdSettings, style, cookDaysCount) {
-    const mealStyle = style || strategyStyle || "full";
-    const totalCookDays = Math.max(1, Math.min(7, Number(cookDaysCount) || 5));
-    const ngWords = [...(familyProfile?.allergens || []), ...(familyProfile?.ngIngredients || [])].filter(Boolean);
-    const safeRecipes = (allRecipes || []).filter((r) => {
-      const blob = `${r.title} ${(r.ingredients || []).map((i) => i.name).join(" ")}`;
-      return !ngWords.some((ng) => blob.includes(ng));
+    const sum = { kcal: 0, p: 0, f: 0, c: 0, saltG: 0, vitD: 0, vitC: 0, iron: 0, fiber: 0, calc: 0 };
+    cookItems.forEach((ci) => {
+      const r = ci.rec;
+      const tm = getEffectiveTasteMult(r, myTastePref);
+      sum.kcal += Number(r.kcal || 0);
+      sum.p += Number(r.p || 0);
+      sum.f += Number(r.f || 0);
+      sum.c += Number(r.c || 0);
+      sum.saltG += Number(r.saltG || 0) * tm;
+      sum.vitD += Number(r.vitD || 0);
+      sum.vitC += Number(r.vitC || 0);
+      sum.iron += Number(r.iron || 0);
+      sum.fiber += Number(r.fiber || 0);
+      sum.calc += Number(r.calc || 0);
     });
 
-    const anchorIngs = extractRecipeCanonIngredients(anchorRec);
-    const anchorVeg = anchorIngs.filter((n) => !/鶏|豚|牛|肉|ぶり|鮭|さば|魚/.test(n));
-    const usedMain = new Set(anchorRec ? [anchorRec.id] : []);
-    const usedSide = new Set();
-    const usedSoup = new Set();
-
-    const pickBest = (types, usedSet, preferIngs) => {
-      const pool = safeRecipes.filter((r) => types.includes(r.dishType || "main"));
-      const fresh = pool.filter((r) => !usedSet.has(r.id));
-      const base = fresh.length ? fresh : pool;
-      if (!base.length) return { rec: null, matchedIng: "" };
-      const scored = base
-        .map((r) => {
-          const rIngs = extractRecipeCanonIngredients(r);
-          const hit = (preferIngs || []).find((p) => rIngs.includes(p)) || "";
-          let sc = hit ? 12 : 2;
-          if (anchorRec && r.id !== anchorRec.id && r.flavorTag && r.flavorTag === anchorRec.flavorTag) sc -= 3;
-          return { rec: r, matchedIng: hit, sc: sc + Math.random() * 0.5 };
-        })
-        .sort((a, b) => b.sc - a.sc);
-      const top = scored[0];
-      if (top?.rec) usedSet.add(top.rec.id);
-      return top || { rec: null, matchedIng: "" };
+    // 1食平均（ご飯1杯 234kcal / P3.8g / C55.6g を加えた食卓基準）
+    const perMeal = {
+      kcal: Math.round(sum.kcal / mealDenom + 234),
+      p: Math.round(sum.p / mealDenom + 4),
+      f: Math.round(sum.f / mealDenom + 1),
+      c: Math.round(sum.c / mealDenom + 55),
+      saltG: Math.round((sum.saltG / mealDenom) * 10) / 10,
+      vitD: Math.min(100, Math.round((sum.vitD / mealDenom) * 1.8)),
+      vitC: Math.min(100, Math.round((sum.vitC / mealDenom) * 1.8)),
+      iron: Math.min(100, Math.round((sum.iron / mealDenom) * 1.8)),
+      fiber: Math.min(100, Math.round((sum.fiber / mealDenom + 6) * 1.7)),
+      calc: Math.min(100, Math.round((sum.calc / mealDenom) * 1.9))
     };
 
-    const isBento = householdSettings?.routinePreset === "bento_weekday" || householdSettings?.staples?.lunch === "bento";
-    const isNoBreakfast = householdSettings?.routinePreset === "bento_weekday" || householdSettings?.staples?.breakfast === "none";
+    const estDayNut = {
+      kcal: Math.round(perMeal.kcal * 2.55),
+      p: Math.round(perMeal.p * 2.4),
+      saltG: Math.round(perMeal.saltG * 2.4 * 10) / 10,
+      vitD: perMeal.vitD,
+      vitC: perMeal.vitC,
+      iron: perMeal.iron,
+      fiber: perMeal.fiber,
+      calc: perMeal.calc
+    };
 
-    const derivedMeta = [];
-    const nextWeek = Array.from({ length: 7 }, (_, d) => {
-      const baseDay = {
-        breakfast: isNoBreakfast ? { ...createEmptyMeal(), quickMode: "skip" } : createEmptyMeal(),
-        lunch: isBento && d >= 1 && d <= 4 ? { ...createEmptyMeal(), isLeftover: true, quickMode: "" } : { ...createEmptyMeal(), quickMode: "eatout" },
-        dinner: createEmptyMeal()
-      };
-      if (d >= totalCookDays) {
-        baseDay.dinner = { ...createEmptyMeal(), quickMode: "eatout" };
-        derivedMeta.push({ dayIdx: d, reason: "未定・外食", mainRec: null, sideRec: null, soupRec: null });
-        return baseDay;
-      }
+    const members = Array.isArray(familyProfile?.members) ? familyProfile.members : [];
+    const servingPlan = typeof STORE.computeFamilyServingPlan === "function"
+      ? STORE.computeFamilyServingPlan(members, estDayNut)
+      : { plans: [], recommendedServings: familyProfile?.servings || 2 };
 
-      let mainRec = null;
-      let reason = "";
-      if (d === 0 && anchorRec) {
-        mainRec = anchorRec;
-        reason = "選んだ1品目";
-      } else {
-        const picked = pickBest(["main"], usedMain, anchorVeg.length ? anchorVeg : anchorIngs);
-        mainRec = picked.rec;
-        reason = picked.matchedIng ? `${picked.matchedIng}を使い回し` : "味バランス派生";
-      }
-      if (mainRec) baseDay.dinner.main = mainRec.id;
+    const hasGrowth = members.some((m) => (STORE.SEASON_DRI_STANDARDS?.[m.ageGroup])?.isGrowth);
+    const gaps = [];
+    if (perMeal.iron < (hasGrowth ? 66 : 56)) gaps.push({ key: "iron", label: "鉄分", deficit: 75 - perMeal.iron });
+    if (perMeal.vitC < 60) gaps.push({ key: "vitC", label: "ビタミンC", deficit: 75 - perMeal.vitC });
+    if (perMeal.calc < (hasGrowth ? 68 : 52)) gaps.push({ key: "calc", label: "カルシウム", deficit: 75 - perMeal.calc });
+    if (perMeal.vitD < 52) gaps.push({ key: "vitD", label: "ビタミンD", deficit: 68 - perMeal.vitD });
+    if (perMeal.fiber < 55) gaps.push({ key: "fiber", label: "食物繊維", deficit: 70 - perMeal.fiber });
+    if (perMeal.p < 22) gaps.push({ key: "p", label: "たんぱく質", deficit: (26 - perMeal.p) * 3 });
+    gaps.sort((a, b) => b.deficit - a.deficit);
 
-      let sideRec = null;
-      let soupRec = null;
-      if (mealStyle === "full") {
-        const ps = pickBest(["side", "prep"], usedSide, anchorVeg);
-        sideRec = ps.rec;
-        if (sideRec) baseDay.dinner.side = sideRec.id;
-      }
-      if (mealStyle === "one_soup" || mealStyle === "full") {
-        const pso = pickBest(["soup"], usedSoup, anchorVeg);
-        soupRec = pso.rec;
-        if (soupRec) baseDay.dinner.soup = soupRec.id;
-      }
-      derivedMeta.push({ dayIdx: d, reason, mainRec, sideRec, soupRec });
-      return baseDay;
-    });
+    const memberChecks = members.length
+      ? servingPlan.plans.map((pl) => {
+          const mIssues = [];
+          if (pl.isGrowth && perMeal.calc < 68) mIssues.push("Ca");
+          if (pl.isGrowth && perMeal.iron < 66) mIssues.push("鉄");
+          if (!pl.isGrowth && gaps[0] && gaps[0].deficit > 18) mIssues.push(gaps[0].label.replace("ビタミン", "Vit"));
+          if (perMeal.saltG * 2.3 > pl.targetSaltMax + 0.6) mIssues.push("塩分注意");
+          return {
+            label: pl.label,
+            isGrowth: pl.isGrowth,
+            ok: mIssues.length === 0,
+            statusText: mIssues.length ? `${mIssues.join("・")}あと少し` : "栄養◎",
+            portionHint: `主食×${pl.stapleMult}・主菜×${pl.mainMult}（汁物×1.0）`,
+            addons: (pl.addons || []).map((a) => a.label)
+          };
+        })
+      : [{
+          label: "わが家基準",
+          isGrowth: false,
+          ok: gaps.length === 0,
+          statusText: gaps.length ? `${gaps[0].label}を少し足すと完璧` : "PFC・ビタミン良好◎",
+          portionHint: `${familyProfile?.servings || 2}人前基準`,
+          addons: []
+        }];
 
-    if (isBento) {
-      for (let d = 1; d < 5; d++) {
-        if (nextWeek[d - 1]?.dinner?.main) {
-          nextWeek[d].lunch.main = nextWeek[d - 1].dinner.main;
-          if (nextWeek[d - 1]?.dinner?.side) nextWeek[d].lunch.side = nextWeek[d - 1].dinner.side;
-          nextWeek[d].lunch.isLeftover = true;
-          nextWeek[d].lunch.quickMode = "";
+    // 行動できる1タップ栄養補正（副菜追加 × 主菜入替）
+    let fix = null;
+    if (gaps.length > 0 && cookItems.length > 0) {
+      const topGap = gaps[0];
+      const gk = topGap.key;
+      const safePool = (allRecipes || []).filter((r) => {
+        if (usedIds.has(r.id)) return false;
+        if (detectRecipeAllergens(r, familyProfile).length > 0) return false;
+        if (budgetMode === "budget" && getRecipeCostTier(r).tier === "high") return false;
+        return true;
+      });
+
+      const addSideCands = safePool
+        .filter((r) => ["side", "prep", "soup"].includes(r.dishType))
+        .sort((a, b) => Number(b[gk] || 0) - Number(a[gk] || 0));
+      const bestAdd = addSideCands[0] && Number(addSideCands[0][gk] || 0) >= 18 ? addSideCands[0] : null;
+
+      let bestSwap = null;
+      if (mains.length > 0) {
+        const weakestMain = [...mains].sort((a, b) => Number(a.rec[gk] || 0) - Number(b.rec[gk] || 0))[0];
+        const mainCands = safePool
+          .filter((r) => (r.dishType || "main") === "main")
+          .sort((a, b) => Number(b[gk] || 0) - Number(a[gk] || 0));
+        const candMain = mainCands[0];
+        if (weakestMain && candMain && Number(candMain[gk] || 0) - Number(weakestMain.rec[gk] || 0) >= 12) {
+          bestSwap = { itemId: weakestMain.itemId, oldRec: weakestMain.rec, newRec: candMain };
         }
       }
+
+      if (bestAdd || bestSwap) {
+        const parts = [];
+        if (bestAdd) parts.push(`${bestAdd.dishType === "soup" ? "汁物" : "副菜"}に「${bestAdd.title}」を追加`);
+        if (bestSwap) parts.push(`主菜「${bestSwap.oldRec.title.slice(0, 11)}…」を「${bestSwap.newRec.title}」に変更`);
+        fix = {
+          nutrientLabel: topGap.label,
+          headline: `${topGap.label}を補強すると家族全員バッチリ！`,
+          description: `${parts.join("し、")}すると${topGap.label}がしっかり整います。`,
+          addRec: bestAdd,
+          swapMain: bestSwap
+        };
+      }
     }
-    return { week: nextWeek, meta: derivedMeta, anchorIngs: anchorVeg.length ? anchorVeg : anchorIngs };
+
+    return { perMeal, estDayNut, memberChecks, servingPlan, gaps, fix };
   }
 
-  function openWeeklyBuilderModal(data, allRecipes, familyProfile, fridgeItems) {
-    let step = 1; // 1:入口(何食べたい？) -> 2:掛け合わせ食材 -> 3:1品目決定 -> 4:数珠つなぎ派生プレビュー
-    let pickedCat = "";
-    let pickedPair = "";
-    let anchorRec = null;
-    let draftStyle = strategyStyle || "full";
-    let cookDays = 5;
-    let derivedState = null;
+  function generateV4ProposalItems(draft, data) {
+    const allRecipes = Array.isArray(data?.recipes) ? data.recipes : [];
+    const familyProfile = getSafeFamilyProfile(data);
+    const favIds = new Set(data?.householdSettings?.favoriteRecipeIds || []);
+    const fridgeItems = Array.isArray(data?.fridgeItems) ? data.fridgeItems : [];
+    const weights = familyProfile.localPrefWeights || {};
+    const sm = getCurrentSeasonMeta();
 
-    const urgentNames = (fridgeItems || []).filter((x) => x.urgent).map((x) => x.name);
-    const mainRecipes = (allRecipes || []).filter((r) => (r.dishType || "main") === "main");
-    const catDefs = [
-      { id: "chicken", label: "鶏肉", re: /鶏|とり|チキン/ },
-      { id: "pork", label: "豚肉", re: /豚|ぶた|ポーク/ },
-      { id: "fish", label: "魚", re: /鮭|さけ|ぶり|さば|魚|じゃこ/ },
-      { id: "noodle", label: "丼・麺", re: /丼|麺|うどん|パスタ|カレー/ },
-      { id: "veg", label: "旬・急ぎ野菜から", re: /.*/ }
+    const safePool = allRecipes.filter((r) => detectRecipeAllergens(r, familyProfile).length === 0 && r.dishType !== "staple");
+    const usedIds = new Set();
+    const outItems = [];
+    let treatUsed = 0;
+
+    const selectedProteins = Array.isArray(draft?.proteins) ? draft.proteins : [];
+    const selectedIngs = Array.isArray(draft?.seasonalIngs) ? draft.seasonalIngs : [];
+    const keepRecIds = Array.isArray(draft?.keepRecipeIds) ? draft.keepRecipeIds : [];
+    const stapleNames = draft?.useStaples
+      ? (data?.householdSettings?.weeklyStapleItems || []).filter((x) => x.enabled).map((x) => x.name)
+      : [];
+
+    const scoreCandidate = (r, slotType, targetProteinId) => {
+      const blob = `${r.title} ${(r.ingredients || []).map((i) => i.name).join(" ")}`;
+      const cost = getRecipeCostTier(r);
+      const prep = computeRecipePrepCost(r);
+      const fr = matchFridgeForRecipe(r, fridgeItems);
+
+      if (draft.budgetMode === "budget" && cost.tier === "high") return { sc: -999, reason: "" };
+      if (draft.budgetMode === "treat" && cost.tier === "high" && (treatUsed >= 1 || slotType !== "main")) return { sc: -999, reason: "" };
+
+      let sc = scoreRecipeBySeason(r, sm).score;
+      let reason = "";
+
+      // 余裕度（下準備コスト連動）
+      if (draft.effortLevel === "busy") {
+        if (prep.level === "light") sc += 22;
+        else if (prep.level === "heavy") sc -= 35;
+        if (Number(r.timeMin || 20) <= 15) sc += 12;
+      } else if (draft.effortLevel === "relaxed") {
+        if (prep.level === "heavy") sc += 8;
+        if (cost.tier === "high" && draft.budgetMode === "treat" && treatUsed === 0) sc += 16;
+      } else {
+        if (prep.level !== "heavy") sc += 8;
+      }
+
+      // 旬食材・急ぎ在庫・タンパク源・定番・ML学習重み
+      const hitSeasonal = selectedIngs.find((ing) => blob.includes(ing));
+      if (hitSeasonal) { sc += 28; reason = `${hitSeasonal}を活用`; }
+      if (fr.urgentHits.length) { sc += 24; if (!reason) reason = `急ぎ:${fr.urgentHits[0]}`; }
+
+      if (slotType === "main" && targetProteinId) {
+        const pDef = V4_PROTEIN_DEFS.find((p) => p.id === targetProteinId);
+        if (pDef && pDef.re.test(blob)) {
+          sc += 24;
+          if (!reason) reason = `${pDef.label}メイン`;
+        }
+      } else if (slotType === "main" && selectedProteins.length) {
+        const anyP = V4_PROTEIN_DEFS.find((p) => selectedProteins.includes(p.id) && p.re.test(blob));
+        if (anyP) { sc += 15; if (!reason) reason = `${anyP.label}メイン`; }
+      }
+
+      const hitStaple = stapleNames.find((st) => st && blob.includes(st.replace(/\(.*\)/, "")));
+      if (hitStaple) { sc += 8; if (!reason) reason = `定番${hitStaple}活用`; }
+
+      if (favIds.has(r.id)) { sc += 11; if (!reason) reason = "わが家の定番"; }
+      sc += Number(weights[`rec:${r.id}`] || 0) * 8;
+
+      if (!reason) {
+        if (cost.tier === "high") reason = "ごちそう枠";
+        else if (prep.level === "light") reason = "仕込みラク";
+        else if (scoreRecipeBySeason(r, sm).isInSeason) reason = `${sm.badge}おすすめ`;
+        else reason = "栄養バランス";
+      }
+      return { sc: sc + Math.random() * 1.2, reason };
+    };
+
+    // 1) キープ箱で「今回入れる」に選ばれたレシピを最優先採用
+    keepRecIds.forEach((krid) => {
+      const rec = safePool.find((r) => r.id === krid);
+      if (!rec || usedIds.has(rec.id)) return;
+      const st = rec.dishType === "soup" ? "soup" : rec.dishType === "side" || rec.dishType === "prep" ? "side" : "main";
+      usedIds.add(rec.id);
+      if (getRecipeCostTier(rec).tier === "high") treatUsed += 1;
+      outItems.push({
+        itemId: `msi-p-${Date.now()}-${outItems.length}`,
+        recipeId: rec.id,
+        slotType: st,
+        done: false,
+        assignedDay: -1,
+        reason: "キープ箱から採用"
+      });
+    });
+
+    // 2) 主菜・副菜・汁物を指定品数まで補充（タンパク源はローテーション配分）
+    const fillSlot = (slotType, acceptTypes, targetCount) => {
+      let curCnt = outItems.filter((x) => x.slotType === slotType).length;
+      let pIdx = 0;
+      while (curCnt < targetCount) {
+        const targetProt = slotType === "main" && selectedProteins.length
+          ? selectedProteins[pIdx % selectedProteins.length]
+          : "";
+        pIdx += 1;
+        const cands = safePool
+          .filter((r) => acceptTypes.includes(r.dishType || "main") && !usedIds.has(r.id))
+          .map((r) => ({ r, ...scoreCandidate(r, slotType, targetProt) }))
+          .filter((x) => x.sc > -500)
+          .sort((a, b) => b.sc - a.sc);
+        const top = cands[0];
+        if (!top) break;
+        usedIds.add(top.r.id);
+        if (getRecipeCostTier(top.r).tier === "high") treatUsed += 1;
+        outItems.push({
+          itemId: `msi-p-${Date.now()}-${outItems.length}`,
+          recipeId: top.r.id,
+          slotType,
+          done: false,
+          assignedDay: -1,
+          reason: top.reason
+        });
+        curCnt += 1;
+      }
+    };
+
+    fillSlot("main", ["main"], Number(draft?.counts?.main ?? 3));
+    fillSlot("side", ["side", "prep"], Number(draft?.counts?.side ?? 2));
+    fillSlot("soup", ["soup"], Number(draft?.counts?.soup ?? 1));
+
+    // 主菜に採用された食材を副菜・汁でも使い回すためソート整列
+    const orderRank = { main: 1, side: 2, soup: 3 };
+    return outItems.sort((a, b) => (orderRank[a.slotType] || 9) - (orderRank[b.slotType] || 9));
+  }
+
+  function findLightPrepReplacement(excludeIds, slotType, data, budgetMode = "budget") {
+    const allRecipes = Array.isArray(data?.recipes) ? data.recipes : [];
+    const familyProfile = getSafeFamilyProfile(data);
+    const accept = slotType === "soup" ? ["soup"] : slotType === "side" ? ["side", "prep"] : ["main"];
+    const cands = allRecipes
+      .filter((r) => {
+        if (excludeIds.has(r.id)) return false;
+        if (!accept.includes(r.dishType || "main")) return false;
+        if (detectRecipeAllergens(r, familyProfile).length > 0) return false;
+        if (budgetMode === "budget" && getRecipeCostTier(r).tier === "high") return false;
+        return true;
+      })
+      .map((r) => ({ r, prep: computeRecipePrepCost(r) }))
+      .sort((a, b) => a.prep.prepMin - b.prep.prepMin || Number(a.r.timeMin || 15) - Number(b.r.timeMin || 15));
+    return cands[0]?.r || null;
+  }
+
+  // 道②：いい買い物リストの保存・振り返り・メニュー改良モーダル
+  function openGoodListEditorModal(baseList, data, isNewSave = false) {
+    const allRecipes = Array.isArray(data?.recipes) ? data.recipes : [];
+    const sm = getCurrentSeasonMeta();
+    const state = {
+      id: isNewSave ? "" : (baseList?.id || ""),
+      title: baseList?.title || `${sm.label}の買い出し成功セット（${(baseList?.items || []).length}品）`,
+      rating: Number(baseList?.rating || 5),
+      reflectionMemo: baseList?.reflectionMemo || "",
+      effortLevel: baseList?.effortLevel || "normal",
+      budgetMode: baseList?.budgetMode || "budget",
+      publishAlso: Boolean(baseList?.isPublic),
+      items: (baseList?.items || []).map((it, idx) => ({
+        itemId: it.itemId || `gli-${Date.now()}-${idx}`,
+        recipeId: it.recipeId,
+        slotType: it.slotType || "main",
+        done: false,
+        assignedDay: -1,
+        reason: it.reason || ""
+      }))
+    };
+
+    const quickReflections = [
+      "野菜をムダなく使い切れて食費◎",
+      "次回は副菜を1品減らしても十分回る",
+      "下ごしらえまとめ切りで平日が超ラクだった",
+      "お弁当用にメインのお肉を＋100g増やすと完璧"
     ];
 
-    openSafeModal("今週の献立を組む", `<div id="v3BuilderRoot"></div>`, (modalEl) => {
-      const root = modalEl.querySelector("#v3BuilderRoot");
-      if (!root) return;
+    openSafeModal(
+      isNewSave ? "「いい買い物リスト」に保存・振り返り" : "いい買い物リストの振り返り・改良",
+      `<div id="v4GoodListModalRoot"></div>`,
+      () => {
+        const root = document.getElementById("v4GoodListModalRoot");
+        if (!root) return;
 
-      const getCatPool = (catId) => {
-        const def = catDefs.find((c) => c.id === catId);
-        if (!def || catId === "veg") return mainRecipes.length ? mainRecipes : allRecipes;
-        const hit = mainRecipes.filter((r) => def.re.test(`${r.title} ${(r.ingredients || []).map((i) => i.name).join(" ")}`));
-        return hit.length ? hit : mainRecipes;
-      };
+        const syncText = () => {
+          const ti = root.querySelector("#v4GlTitleIn");
+          const mm = root.querySelector("#v4GlMemoIn");
+          const pb = root.querySelector("#v4GlPubChk");
+          if (ti) state.title = ti.value;
+          if (mm) state.reflectionMemo = mm.value;
+          if (pb) state.publishAlso = pb.checked;
+        };
 
-      const draw = () => {
-        if (step === 1) {
+        const draw = () => {
+          const slotLabelMap = { main: "主菜", side: "副菜", soup: "汁物" };
           root.innerHTML = `
-            <div style="display:grid;gap:14px;">
-              <div style="display:grid;gap:7px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong style="font-size:13px;">まず1品目、何を食べたい？</strong>
-                  <button type="button" class="v3-info-btn" id="v3WizInfo" aria-label="解説">${UI_SVG.info}</button>
+            <div style="display:grid;gap:12px;">
+              <div>
+                <label style="display:block;font-size:12px;font-weight:800;margin-bottom:4px;">リストの名前</label>
+                <input id="v4GlTitleIn" class="v3-input-yl" maxlength="70" value="${SEC.escapeHtml(state.title)}" placeholder="例：冬大根と鶏・豚の平日15分セット" />
+              </div>
+
+              <div>
+                <label style="display:block;font-size:12px;font-weight:800;margin-bottom:4px;">今回の買い出し・うまくいった度</label>
+                <div style="display:flex;gap:6px;">
+                  ${[1, 2, 3, 4, 5].map((n) => `
+                    <button type="button" class="v3-filter-pill ${state.rating >= n ? "active" : ""}" data-v4gl-rate="${n}">★${n}</button>
+                  `).join("")}
                 </div>
-                <div class="v3-wiz-grid">
-                  ${catDefs.map((c) => {
-                    const cnt = getCatPool(c.id).length;
-                    return `
-                      <button type="button" class="v3-wiz-card" data-wiz-cat="${c.id}">
-                        <strong>${c.label}</strong>
-                        <span class="muted-text" style="font-size:11px;">${cnt}品</span>
-                      </button>
-                    `;
-                  }).join("")}
+              </div>
+
+              <div>
+                <label style="display:block;font-size:12px;font-weight:800;margin-bottom:4px;">振り返り・次回の改良メモ（ここをこうすれば良かった！）</label>
+                <textarea id="v4GlMemoIn" class="v3-input-yl" rows="3" maxlength="240" placeholder="例：大根1本は少し多かったので次は1/2本にする。木曜は疲れるから副菜あと1品減らしてOK！">${SEC.escapeHtml(state.reflectionMemo)}</textarea>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">
+                  ${quickReflections.map((qr) => `<button type="button" class="season-chip" style="height:26px;font-size:10.5px;" data-v4gl-qmemo="${SEC.escapeHtml(qr)}">＋ ${SEC.escapeHtml(qr)}</button>`).join("")}
                 </div>
               </div>
 
               <div style="display:grid;gap:6px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <span style="font-size:11.5px;font-weight:800;">構成スタイル</span>
-                  <div style="display:flex;gap:5px;align-items:center;">
-                    <span class="muted-text" style="font-size:11px;">自炊</span>
-                    <button type="button" class="season-servings-btn" id="v3DaysMinus">−</button>
-                    <strong style="font-size:12px;">${cookDays}日</strong>
-                    <button type="button" class="season-servings-btn" id="v3DaysPlus">＋</button>
+                  <strong style="font-size:12px;">セット内のメニュー（${state.items.length}品・その場で改良OK）</strong>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="season-btn-sm" data-v4gl-add="main">${UI_SVG.plus} 主菜</button>
+                    <button type="button" class="season-btn-sm" data-v4gl-add="side">${UI_SVG.plus} 副菜</button>
+                    <button type="button" class="season-btn-sm" data-v4gl-add="soup">${UI_SVG.plus} 汁物</button>
                   </div>
                 </div>
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
-                  ${[
-                    { id: "full", label: "一汁二菜", sub: "主・副・汁" },
-                    { id: "one_soup", label: "一汁一菜", sub: "主・汁" },
-                    { id: "main_only", label: "主菜のみ", sub: "あとから追加" }
-                  ].map((st) => `
-                    <button type="button" class="v3-style-btn ${draftStyle === st.id ? "active" : ""}" data-bs-style="${st.id}">
-                      <div style="font-size:12px;font-weight:800;">${st.label}</div>
-                      <div style="font-size:10px;opacity:0.8;">${st.sub}</div>
-                    </button>
-                  `).join("")}
+                <div style="display:grid;gap:5px;max-height:28vh;overflow-y:auto;">
+                  ${state.items.map((it, idx) => {
+                    const rec = allRecipes.find((r) => r.id === it.recipeId);
+                    if (!rec) return "";
+                    return `
+                      <div class="v3-plate-item" style="padding:5px 8px;">
+                        <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">
+                          <span class="v3-slot-pill is-${it.slotType}">${slotLabelMap[it.slotType] || "主菜"}</span>
+                          <strong style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${SEC.escapeHtml(rec.title)}</strong>
+                        </div>
+                        <div style="display:flex;gap:4px;">
+                          <button type="button" class="v3-icon-btn" data-v4gl-swap="${idx}" title="別の料理へ入替">${UI_SVG.swap}</button>
+                          <button type="button" class="v3-icon-del" data-v4gl-del="${idx}" title="外す">${UI_SVG.trash}</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join("")}
                 </div>
               </div>
 
-              <div style="display:grid;gap:7px;padding-top:8px;border-top:1px dashed var(--line);">
-                <button type="button" class="btn btn-soft" id="v3AutoEscapeBtn">考える気力ゼロ → まるごとおまかせで組む</button>
-                <button type="button" class="season-btn-sm" id="v3BuilderOpenSettings" style="justify-content:center;">${UI_SVG.gear} 生活リズム・主食・調味料を変える</button>
-              </div>
+              <label style="display:flex;align-items:center;gap:7px;font-size:12px;font-weight:800;cursor:pointer;padding:8px 10px;border-radius:10px;background:#faf8f4;border:1px solid #e7e1d6;">
+                <input type="checkbox" id="v4GlPubChk" ${state.publishAlso ? "checked" : ""} />
+                <span>「みんなのいい買い物リスト」にも公開して知恵をシェアする</span>
+              </label>
+
+              <button type="button" class="btn btn-primary btn-full" id="v4GlSaveBtn">${isNewSave ? "いい買い物リストに保存する" : "改良した内容で上書き保存する"}</button>
             </div>
           `;
 
-          root.querySelector("#v3WizInfo")?.addEventListener("click", () => {
-            openInfoHint("1品目起点の自動派生", "まず食べたい1品目を選ぶと、その料理で余る食材や味バランスから残り日数を数珠つなぎで自動提案します。疲れた週は下のおまかせボタン1つで完了します。");
-          });
-          root.querySelector("#v3DaysMinus")?.addEventListener("click", () => { cookDays = Math.max(1, cookDays - 1); draw(); });
-          root.querySelector("#v3DaysPlus")?.addEventListener("click", () => { cookDays = Math.min(7, cookDays + 1); draw(); });
-          root.querySelectorAll("[data-bs-style]").forEach((btn) => {
-            btn.addEventListener("click", () => { draftStyle = btn.getAttribute("data-bs-style") || "full"; draw(); });
-          });
-          root.querySelectorAll("[data-wiz-cat]").forEach((btn) => {
+          root.querySelectorAll("[data-v4gl-rate]").forEach((btn) => {
             btn.addEventListener("click", () => {
-              pickedCat = btn.getAttribute("data-wiz-cat") || "chicken";
-              pickedPair = "";
-              step = 2;
+              syncText();
+              state.rating = Number(btn.getAttribute("data-v4gl-rate") || 5);
               draw();
             });
           });
-          root.querySelector("#v3AutoEscapeBtn")?.addEventListener("click", () => {
-            strategyStyle = draftStyle;
-            const autoMix = { chicken: Math.ceil(cookDays / 2), pork: Math.floor(cookDays / 2), fish: 0, noodle: 0 };
-            const next = runWeeklyStrategySolver(allRecipes, familyProfile, data.householdSettings, autoMix, strategyPillars, strategyStyle);
-            STORE.saveWeeklyMenu(next, "strategy");
-            cookedPlanKeys = [];
-            weekBoardPane = "timeline";
-            modalEl.remove();
-            SHELL.showToast("今週の献立をまるごとおまかせで組みました");
-            renderSeason();
-          });
-          root.querySelector("#v3BuilderOpenSettings")?.addEventListener("click", () => {
-            modalEl.remove();
-            openHouseholdSettingsModal(data, "routine");
-          });
-          return;
-        }
-
-        if (step === 2) {
-          const catPool = getCatPool(pickedCat);
-          const pairCounts = new Map();
-          catPool.forEach((r) => {
-            extractRecipeCanonIngredients(r).forEach((ing) => {
-              if (/鶏|豚|牛|肉|ぶり|鮭|さば|魚/.test(ing) && pickedCat !== "veg") return;
-              pairCounts.set(ing, (pairCounts.get(ing) || 0) + 1);
+          root.querySelectorAll("[data-v4gl-qmemo]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncText();
+              const add = btn.getAttribute("data-v4gl-qmemo") || "";
+              state.reflectionMemo = state.reflectionMemo ? `${state.reflectionMemo}／${add}` : add;
+              draw();
             });
           });
-          const pairList = Array.from(pairCounts.entries())
-            .sort((a, b) => {
-              const aU = urgentNames.includes(a[0]) ? 1 : 0;
-              const bU = urgentNames.includes(b[0]) ? 1 : 0;
-              if (bU !== aU) return bU - aU;
-              return b[1] - a[1];
-            })
-            .slice(0, 10);
+          root.querySelectorAll("[data-v4gl-del]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncText();
+              state.items.splice(Number(btn.getAttribute("data-v4gl-del")), 1);
+              draw();
+            });
+          });
+          root.querySelectorAll("[data-v4gl-swap]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncText();
+              const idx = Number(btn.getAttribute("data-v4gl-swap"));
+              const target = state.items[idx];
+              if (!target) return;
+              openV4RecipePickerModal({
+                title: "改良：別の料理へ入れ替える",
+                slotType: target.slotType,
+                currentId: target.recipeId,
+                onPick: (picked) => {
+                  state.items[idx].recipeId = picked.id;
+                  openGoodListEditorModal({ ...state, isPublic: state.publishAlso }, data, isNewSave);
+                }
+              }, data);
+            });
+          });
+          root.querySelectorAll("[data-v4gl-add]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncText();
+              const st = btn.getAttribute("data-v4gl-add") || "main";
+              openV4RecipePickerModal({
+                title: "リストへ料理を追加",
+                slotType: st,
+                onPick: (picked) => {
+                  state.items.push({ itemId: `gli-${Date.now()}`, recipeId: picked.id, slotType: st, done: false, assignedDay: -1, reason: "改良追加" });
+                  openGoodListEditorModal({ ...state, isPublic: state.publishAlso }, data, isNewSave);
+                }
+              }, data);
+            });
+          });
+          root.querySelector("#v4GlSaveBtn")?.addEventListener("click", () => {
+            syncText();
+            const res = STORE.saveMyGoodList({
+              id: state.id,
+              title: state.title,
+              rating: state.rating,
+              reflectionMemo: state.reflectionMemo,
+              effortLevel: state.effortLevel,
+              budgetMode: state.budgetMode,
+              isPublic: state.publishAlso,
+              items: state.items
+            });
+            if (!res?.ok) {
+              SHELL.showToast(res?.error || "保存できませんでした");
+              return;
+            }
+            if (state.publishAlso && res.goodList?.id) {
+              STORE.publishGoodListToPublic(res.goodList.id);
+            }
+            SHELL.closeModal();
+            v4HubMode = "my_lists";
+            SHELL.showToast(state.publishAlso ? "いい買い物リストに保存＆みんなへ公開しました！" : "わが家のいい買い物リストに保存しました！");
+            renderSeason();
+          });
+        };
 
-          const catLabel = catDefs.find((c) => c.id === pickedCat)?.label || "";
-          root.innerHTML = `
-            <div style="display:grid;gap:12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong style="font-size:13px;">${SEC.escapeHtml(catLabel)} × 何と合わせる？</strong>
-                <button type="button" class="season-btn-sm" id="v3WizBack1">戻る</button>
+        draw();
+      }
+    );
+  }
+
+  function getWorkingV4Draft(data) {
+    if (!_v4WorkingDraft) {
+      _v4WorkingDraft = STORE.getMealBuilderDraft
+        ? STORE.getMealBuilderDraft()
+        : {
+            active: false,
+            savedAt: "",
+            step: 1,
+            counts: { main: 3, side: 2, soup: 1 },
+            effortLevel: "normal",
+            budgetMode: "budget",
+            proteins: ["鶏", "豚"],
+            seasonalIngs: [],
+            keepRecipeIds: [],
+            useStaples: true,
+            proposalItems: []
+          };
+    }
+    return _v4WorkingDraft;
+  }
+
+  function persistWorkingV4Draft(activeFlag = true) {
+    if (!_v4WorkingDraft) return;
+    _v4WorkingDraft.active = activeFlag;
+    const res = STORE.saveMealBuilderDraft?.(_v4WorkingDraft);
+    if (res?.draft) _v4WorkingDraft = res.draft;
+  }
+
+  function buildV4FullBuilderHtml(data) {
+    const draft = getWorkingV4Draft(data);
+    const step = draft.step || 1;
+    const allRecipes = Array.isArray(data?.recipes) ? data.recipes : [];
+    const familyProfile = getSafeFamilyProfile(data);
+    const favIds = Array.isArray(data?.householdSettings?.favoriteRecipeIds) ? data.householdSettings.favoriteRecipeIds : [];
+    const fridgeItems = Array.isArray(data?.fridgeItems) ? data.fridgeItems : [];
+    const keepBox = STORE.getKeepBox ? STORE.getKeepBox() : [];
+    const sm = getCurrentSeasonMeta();
+    const totalCount = Number(draft.counts.main || 0) + Number(draft.counts.side || 0) + Number(draft.counts.soup || 0);
+
+    const headerHtml = `
+      <header class="v4-fs-header">
+        <button type="button" class="season-btn-sm" id="v4FsBackBtn">← ${step === 1 ? "一覧へ戻る" : `STEP ${step - 1}へ`}</button>
+        <div class="v4-step-pills" role="tablist">
+          <button type="button" class="v4-step-pill ${step === 1 ? "active" : step > 1 ? "is-done" : ""}" data-v4-jumpstep="1">1. 品数・余裕</button>
+          <button type="button" class="v4-step-pill ${step === 2 ? "active" : step > 2 ? "is-done" : ""}" data-v4-jumpstep="2">2. 素材・キープ</button>
+          <button type="button" class="v4-step-pill ${step === 3 ? "active" : ""}" data-v4-jumpstep="3" ${draft.proposalItems?.length ? "" : "disabled"}>3. 提案・調整</button>
+        </div>
+        <button type="button" class="season-btn-sm" id="v4FsSaveExitBtn">一時保存</button>
+      </header>
+    `;
+
+    // ---------------- STEP 1：品数・今週の余裕度・コスト感 ----------------
+    if (step === 1) {
+      const countRows = [
+        { key: "main", label: "主菜（メイン）", sub: "お肉・お魚・メイン料理", val: draft.counts.main, badgeCls: "is-main" },
+        { key: "side", label: "副菜（あと1品）", sub: "野菜のおかず・作り置き", val: draft.counts.side, badgeCls: "is-side" },
+        { key: "soup", label: "汁物（みそ汁・スープ）", sub: "栄養＆水分チャージ", val: draft.counts.soup, badgeCls: "is-soup" }
+      ];
+      const effortOpts = [
+        { id: "busy", title: "超バタバタ週", desc: "下準備5分以内・包丁ほぼ不要・15分料理を優先" },
+        { id: "normal", title: "ふつう", desc: "手間と美味しさの標準バランスで提案" },
+        { id: "relaxed", title: "余裕あり", desc: "下茹で・煮込み・『来週へ送った料理』も解禁" }
+      ];
+
+      return `
+        <div class="v4-fs-stage">
+          ${headerHtml}
+          <div class="v4-fs-body">
+            <div>
+              <span class="v3-derive-tag is-anchor">STEP 1 / 3</span>
+              <h2 class="v4-fs-title">今回の買い出し、何品くらい作る？</h2>
+              <p class="muted-text" style="margin:2px 0 0;font-size:12px;">曜日は決めなくてOK！前回の設定を記憶しているので変えたい所だけ触れば進めます。</p>
+            </div>
+
+            <section class="v4-box">
+              <strong style="font-size:13px;">① 今回の買い出しで作る品数（合計 ${totalCount}品）</strong>
+              <div style="display:grid;gap:8px;">
+                ${countRows.map((r) => `
+                  <div class="v4-counter-row">
+                    <div>
+                      <div style="display:flex;align-items:center;gap:6px;">
+                        <span class="v3-slot-pill ${r.badgeCls}">${r.label}</span>
+                      </div>
+                      <div class="muted-text" style="font-size:11px;margin-top:2px;">${r.sub}</div>
+                    </div>
+                    <div class="v4-stepper">
+                      <button type="button" class="v4-step-btn" data-v4-cnt="${r.key}" data-v4-delta="-1">−</button>
+                      <strong class="v4-step-num">${r.val}<span>品</span></strong>
+                      <button type="button" class="v4-step-btn" data-v4-cnt="${r.key}" data-v4-delta="1">＋</button>
+                    </div>
+                  </div>
+                `).join("")}
               </div>
-              <div class="v3-wiz-grid">
-                <button type="button" class="v3-wiz-card" data-wiz-pair="">
-                  <strong>すべて見る</strong>
-                  <span class="muted-text" style="font-size:11px;">${catPool.length}品</span>
-                </button>
-                ${pairList.map(([ing, cnt]) => `
-                  <button type="button" class="v3-wiz-card ${urgentNames.includes(ing) ? "is-urgent" : ""}" data-wiz-pair="${SEC.escapeHtml(ing)}">
-                    <strong>${SEC.escapeHtml(ing)}${urgentNames.includes(ing) ? " (急)" : ""}</strong>
-                    <span class="muted-text" style="font-size:11px;">${cnt}品</span>
+            </section>
+
+            <section class="v4-box">
+              <strong style="font-size:13px;">② 今週の余裕度（下準備の手間・時間に連動）</strong>
+              <div style="display:grid;gap:7px;">
+                ${effortOpts.map((ef) => `
+                  <button type="button" class="v3-fta-choice ${draft.effortLevel === ef.id ? "is-budget" : ""}" data-v4-effort="${ef.id}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <strong>${ef.title}</strong>
+                      ${draft.effortLevel === ef.id ? `<span class="v3-tag-accent">選択中</span>` : ""}
+                    </div>
+                    <span>${ef.desc}</span>
                   </button>
                 `).join("")}
               </div>
-            </div>
-          `;
-          root.querySelector("#v3WizBack1")?.addEventListener("click", () => { step = 1; draw(); });
-          root.querySelectorAll("[data-wiz-pair]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              pickedPair = btn.getAttribute("data-wiz-pair") || "";
-              step = 3;
-              draw();
-            });
-          });
-          return;
-        }
+            </section>
 
-        if (step === 3) {
-          const catPool = getCatPool(pickedCat);
-          const filtered = pickedPair
-            ? catPool.filter((r) => extractRecipeCanonIngredients(r).includes(pickedPair) || r.title.includes(pickedPair))
-            : catPool;
-          const list = filtered.length ? filtered : catPool;
-          const catLabel = catDefs.find((c) => c.id === pickedCat)?.label || "";
-          root.innerHTML = `
-            <div style="display:grid;gap:10px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong style="font-size:13px;">1品目を選ぶ（${SEC.escapeHtml(catLabel)}${pickedPair ? ` × ${SEC.escapeHtml(pickedPair)}` : ""}）</strong>
-                <button type="button" class="season-btn-sm" id="v3WizBack2">戻る</button>
+            <section class="v4-box">
+              <strong style="font-size:13px;">③ 食材コスト感</strong>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button type="button" class="v3-style-btn ${draft.budgetMode === "budget" ? "active" : ""}" data-v4-budget="budget">
+                  <div style="font-size:12.5px;font-weight:900;">節約・普段使いロック</div>
+                  <div style="font-size:10.5px;opacity:0.8;margin-top:2px;">寒ぶり等の高め食材を除外</div>
+                </button>
+                <button type="button" class="v3-style-btn ${draft.budgetMode === "treat" ? "active" : ""}" data-v4-budget="treat">
+                  <div style="font-size:12.5px;font-weight:900;">ごちそう1品OK</div>
+                  <div style="font-size:10.5px;opacity:0.8;margin-top:2px;">魚や鍋など1品だけ解禁</div>
+                </button>
               </div>
-              <div class="v3-picker-list">
-                ${list.slice(0, 24).map((r) => {
-                  const src = safeImgSrc(r.img);
-                  const kcal = Number(r.nutrition?.kcal || r.kcal || 0);
-                  const mins = Number(r.timeMin || r.cookTime || 0);
-                  return `
-                    <button type="button" class="v3-picker-card" data-wiz-anchor="${SEC.escapeHtml(r.id)}">
-                      ${src ? `<img class="v3-plate-thumb" src="${SEC.escapeHtml(src)}" alt="" loading="lazy" />` : `<div class="v3-plate-thumb v3-thumb-empty">${UI_SVG.chef}</div>`}
-                      <div class="v3-picker-body">
-                        <div class="v3-picker-title">${SEC.escapeHtml(r.title)}</div>
-                        <div class="v3-picker-meta">
-                          ${kcal ? `<span>${kcal}kcal</span>` : ""}
-                          ${mins ? `<span>${mins}分</span>` : ""}
+            </section>
+          </div>
+
+          <footer class="v4-fs-footer">
+            <div class="muted-text" style="font-size:11.5px;font-weight:800;">主${draft.counts.main}・副${draft.counts.side}・汁${draft.counts.soup}（計${totalCount}品）</div>
+            <button type="button" class="btn btn-primary" id="v4ToStep2Btn" ${totalCount <= 0 ? "disabled" : ""}>次へ：素材・キープを選ぶ →</button>
+          </footer>
+        </div>
+      `;
+    }
+
+    // ---------------- STEP 2：キープ箱・タンパク源・3列旬食材カード・定番 ----------------
+    if (step === 2) {
+      const urgentNames = fridgeItems.filter((x) => x.urgent).map((x) => normalizeMainIngredientName(x.name) || x.name);
+      const ingCounts = new Map();
+      allRecipes.forEach((r) => {
+        extractRecipeCanonIngredients(r).forEach((ing) => ingCounts.set(ing, (ingCounts.get(ing) || 0) + 1));
+      });
+
+      const monthItems = (data?.seasonalItems || []).filter((s) => Array.isArray(s.months) && s.months.includes(Number(data.currentMonth || new Date().getMonth() + 1)));
+      const seasonalCards = [];
+      const seenCanon = new Set();
+
+      // 冷蔵庫急ぎ＋今月の旬図鑑を3列写真カードとして統合
+      urgentNames.forEach((un) => {
+        if (!un || seenCanon.has(un)) return;
+        seenCanon.add(un);
+        const vm = findIngredientVisualMeta(un, data, allRecipes);
+        seasonalCards.push({ canon: un, displayName: un, img: vm.img, cat: "urgent", catLabel: "急ぎ在庫", sub: "冷蔵庫から優先消費", cnt: ingCounts.get(un) || 1, isUrg: true });
+      });
+      monthItems.forEach((s) => {
+        const canon = normalizeMainIngredientName(s.name) || s.name;
+        if (seenCanon.has(canon)) return;
+        seenCanon.add(canon);
+        seasonalCards.push({
+          canon,
+          displayName: s.name,
+          img: safeImgSrc(s.img),
+          cat: s.cat || "veg",
+          catLabel: s.catLabel || "旬",
+          sub: s.topNutri || "",
+          cnt: ingCounts.get(canon) || 1,
+          isUrg: urgentNames.includes(canon)
+        });
+      });
+
+      const filteredCards = builderIngFilter === "all"
+        ? seasonalCards
+        : builderIngFilter === "urgent"
+          ? seasonalCards.filter((c) => c.isUrg)
+          : seasonalCards.filter((c) => c.cat === builderIngFilter);
+
+      const enabledStaples = (data?.householdSettings?.weeklyStapleItems || []).filter((x) => x.enabled);
+      const summaryParts = [
+        ...draft.proteins.map((p) => `${p}`),
+        ...draft.seasonalIngs,
+        ...(draft.keepRecipeIds.length ? [`キープ料理${draft.keepRecipeIds.length}品`] : [])
+      ];
+
+      return `
+        <div class="v4-fs-stage">
+          ${headerHtml}
+          <div class="v4-fs-body">
+            <div>
+              <span class="v3-derive-tag is-anchor">STEP 2 / 3</span>
+              <h2 class="v4-fs-title">入れたい素材・キープはある？</h2>
+              <p class="muted-text" style="margin:2px 0 0;font-size:12px;">気になるところだけタップ！何も選ばず「提案してもらう」を押せば完全お任せになります。</p>
+            </div>
+
+            <section class="v4-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <strong style="font-size:13px;">📌 気になるキープ箱 ＆ 来週送り（${keepBox.length}件）</strong>
+                <span class="muted-text" style="font-size:11px;">旬図鑑・レシピ詳細で保存した候補</span>
+              </div>
+              ${keepBox.length ? `
+                <div class="v3-photo-grid-3">
+                  ${keepBox.slice(0, 9).map((kb) => {
+                    const isIng = kb.kind === "ingredient";
+                    const on = isIng ? draft.seasonalIngs.includes(kb.targetId) : draft.keepRecipeIds.includes(kb.targetId);
+                    const kindBadge = kb.kind === "next_week" ? "来週送り" : isIng ? "旬食材" : "レシピ";
+                    const src = safeImgSrc(kb.img);
+                    return `
+                      <div class="v3-photo-card ${on ? "is-selected" : ""}">
+                        <button type="button" class="v3-photo-clickarea" data-v4-pick-keep="${SEC.escapeHtml(kb.id)}">
+                          <div class="v3-photo-wrap" style="aspect-ratio:4/3;">
+                            ${src ? `<img src="${SEC.escapeHtml(src)}" alt="" loading="lazy" />` : `<div class="v3-photo-empty">${UI_SVG.chef}</div>`}
+                            <span class="v3-photo-badge is-tl ${kb.kind === "next_week" ? "is-fav" : "is-season"}">${kindBadge}</span>
+                            ${on ? `<span class="v3-photo-badge is-tr is-accent">今回入れる</span>` : ""}
+                          </div>
+                          <div class="v3-photo-body">
+                            <div class="v3-photo-title">${SEC.escapeHtml(kb.name)}</div>
+                            ${kb.note ? `<div class="v3-photo-sub">${SEC.escapeHtml(kb.note)}</div>` : ""}
+                          </div>
+                        </button>
+                        <div class="v3-shelf-actions">
+                          <button type="button" class="v3-mini-act is-add ${on ? "is-fav" : ""}" data-v4-pick-keep="${SEC.escapeHtml(kb.id)}">${on ? "✓ 採用中" : "＋ 今回使う"}</button>
+                          <button type="button" class="v3-mini-act" data-v4-rm-keep="${SEC.escapeHtml(kb.id)}" title="キープ解除">✕</button>
                         </div>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              ` : `<div class="muted-text" style="font-size:11.5px;padding:6px 2px;">まだキープがありません。『旬のもの』や『レシピ図鑑』で「📌キープ」、または提案画面で「⏭️来週へ送る」を押すとここに貯まります。</div>`}
+            </section>
+
+            <section class="v4-box">
+              <strong style="font-size:13px;">🍗 主菜で食べたいタンパク源（複数選択OK）</strong>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${V4_PROTEIN_DEFS.map((p) => {
+                  const on = draft.proteins.includes(p.id);
+                  return `<button type="button" class="v3-filter-pill ${on ? "active" : ""}" data-v4-prot="${p.id}">${on ? "✓ " : ""}${p.label}</button>`;
+                }).join("")}
+              </div>
+            </section>
+
+            <section class="v4-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:13px;">🥬 取り入れたい旬の食材・冷蔵庫在庫</strong>
+                <span class="muted-text" style="font-size:11px;">選択中 ${draft.seasonalIngs.length}品</span>
+              </div>
+              <div class="v3-filter-bar">
+                <div class="v3-filter-pills">
+                  <button type="button" class="v3-filter-pill ${builderIngFilter === "all" ? "active" : ""}" data-v4-ingf="all">すべて (${seasonalCards.length})</button>
+                  <button type="button" class="v3-filter-pill ${builderIngFilter === "veg" ? "active" : ""}" data-v4-ingf="veg">野菜</button>
+                  <button type="button" class="v3-filter-pill ${builderIngFilter === "fruit" ? "active" : ""}" data-v4-ingf="fruit">果物</button>
+                  <button type="button" class="v3-filter-pill ${builderIngFilter === "fish" ? "active" : ""}" data-v4-ingf="fish">魚介</button>
+                  ${urgentNames.length ? `<button type="button" class="v3-filter-pill ${builderIngFilter === "urgent" ? "active" : ""}" data-v4-ingf="urgent">急ぎ (${urgentNames.length})</button>` : ""}
+                </div>
+              </div>
+              <div class="v3-photo-grid-3">
+                ${filteredCards.slice(0, 15).map((c) => {
+                  const on = draft.seasonalIngs.includes(c.canon);
+                  return `
+                    <button type="button" class="v3-photo-card ${on ? "is-selected" : ""}" data-v4-ing="${SEC.escapeHtml(c.canon)}">
+                      <div class="v3-photo-wrap">
+                        ${c.img ? `<img src="${SEC.escapeHtml(c.img)}" alt="${SEC.escapeHtml(c.displayName)}" loading="lazy" />` : `<div class="v3-photo-empty">${UI_SVG.chef}</div>`}
+                        <span class="v3-photo-badge is-tl">${SEC.escapeHtml(c.catLabel)}</span>
+                        ${on ? `<span class="v3-photo-badge is-tr is-accent">選択中</span>` : c.isUrg ? `<span class="v3-photo-badge is-tr is-high">急ぎ</span>` : ""}
+                        <span class="v3-photo-badge is-bl">${c.cnt}品作れる</span>
+                      </div>
+                      <div class="v3-photo-body">
+                        <div class="v3-photo-title">${SEC.escapeHtml(c.displayName)}</div>
+                        ${c.sub ? `<div class="v3-photo-sub">${SEC.escapeHtml(c.sub)}</div>` : ""}
                       </div>
                     </button>
                   `;
                 }).join("")}
               </div>
-            </div>
-          `;
-          root.querySelector("#v3WizBack2")?.addEventListener("click", () => { step = 2; draw(); });
-          root.querySelectorAll("[data-wiz-anchor]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const rid = btn.getAttribute("data-wiz-anchor") || "";
-              anchorRec = list.find((r) => r.id === rid) || list[0];
-              derivedState = buildDerivedWeekFromAnchor(anchorRec, allRecipes, familyProfile, data.householdSettings, draftStyle, cookDays);
-              step = 4;
-              draw();
-            });
-          });
-          return;
-        }
+            </section>
 
-        // Step 4: 数珠つなぎ派生プレビュー
-        const meta = derivedState?.meta || [];
-        root.innerHTML = `
-          <div style="display:grid;gap:11px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:13px;">1品目から1週間を派生しました</strong>
-              <button type="button" class="season-btn-sm" id="v3WizBack3">1品目を変える</button>
+            <section class="v4-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;cursor:pointer;">
+                  <input type="checkbox" id="v4UseStaplesChk" ${draft.useStaples ? "checked" : ""} />
+                  <span>いつもの定番食材も活用する（${enabledStaples.map((s) => s.name).join("・") || "卵・牛乳・納豆"}）</span>
+                </label>
+                <button type="button" class="season-btn-sm" data-open-household-settings="staples">${UI_SVG.gear} 定番編集</button>
+              </div>
+            </section>
+          </div>
+
+          <footer class="v4-fs-footer">
+            <div class="muted-text" style="font-size:11px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              ${summaryParts.length ? `選択：${SEC.escapeHtml(summaryParts.join("・"))}` : "素材お任せで提案"}
             </div>
-            <div style="display:grid;gap:6px;max-height:48vh;overflow-y:auto;padding-right:2px;">
-              ${meta.filter((m) => m.mainRec).map((m) => {
-                const src = safeImgSrc(m.mainRec.img);
+            <button type="button" class="btn btn-primary" id="v4GenerateProposalBtn">メニューを提案してもらう →</button>
+          </footer>
+        </div>
+      `;
+    }
+
+    // ---------------- STEP 3：提案ボード（下準備コスト × 家族別栄養1タップ補正 × 来週送り） ----------------
+    const pItems = Array.isArray(draft.proposalItems) ? draft.proposalItems : [];
+    const prepSum = computeSetPrepSummary(pItems, allRecipes, familyProfile.servings, data?.v3Masters?.prepScience);
+    const nutEval = evaluateSetNutritionAndFix(pItems, allRecipes, familyProfile, data?.myTastePref || "normal", draft.budgetMode);
+    const slotLabelMap = { main: "主菜", side: "副菜", soup: "汁物" };
+
+    return `
+      <div class="v4-fs-stage">
+        ${headerHtml}
+        <div class="v4-fs-body">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+            <div>
+              <span class="v3-derive-tag is-anchor">STEP 3 / 3</span>
+              <h2 class="v4-fs-title">今回の買い出し提案（${pItems.length}品）</h2>
+            </div>
+            <button type="button" class="season-btn-sm" id="v4RegenProposalBtn">${UI_SVG.swap} 別パターンで再提案</button>
+          </div>
+
+          <!-- ① 下準備の数・種類・時間サマリー -->
+          <section class="v4-prep-meter is-${prepSum.loadLevel}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:13px;">🔪 下準備コスト：計${prepSum.taskCount}工程 ／ 目安 約${prepSum.totalPrepMin}分</strong>
+              <span class="v4-load-pill is-${prepSum.loadLevel}">負荷：${SEC.escapeHtml(prepSum.loadLabel)}</span>
+            </div>
+            ${prepSum.mergedLabels.length ? `
+              <div style="font-size:11.5px;color:#15803d;font-weight:800;">
+                ✨ 同じ切り方合算で −${prepSum.savedMin}分短縮：${SEC.escapeHtml(prepSum.mergedLabels.join(" ／ "))}
+              </div>
+            ` : `<div class="muted-text" style="font-size:11.5px;">忙しい週は、下準備が重い料理の「来週へ送る」を押すとラクな料理へ自動差替します。</div>`}
+          </section>
+
+          <!-- ② 家族別栄養チェック ＆ 行動できる1タップ補正 -->
+          <section class="v4-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:13px;">👨‍👩‍👧 家族それぞれの栄養チェック（1食平均 ${nutEval.perMeal.kcal}kcal・塩分${nutEval.perMeal.saltG}g）</strong>
+              <button type="button" class="season-btn-sm" id="v4Step3FamilyBtn" style="min-height:26px;padding:2px 8px;">家族カルテ (${familyProfile.members.length}人)</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${nutEval.memberChecks.map((mc) => `
+                <div class="v4-member-chip ${mc.ok ? "is-ok" : "is-warn"}">
+                  <strong>${mc.isGrowth ? "🌱 " : ""}${SEC.escapeHtml(mc.label)}：${SEC.escapeHtml(mc.statusText)}</strong>
+                  <span>${SEC.escapeHtml(mc.portionHint)}${mc.addons.length ? ` ＋ ${SEC.escapeHtml(mc.addons[0])}` : ""}</span>
+                </div>
+              `).join("")}
+            </div>
+
+            ${nutEval.fix ? `
+              <div class="v4-fix-banner">
+                <strong style="font-size:12.5px;color:#9a3412;">💡 ${SEC.escapeHtml(nutEval.fix.headline)}</strong>
+                <div style="font-size:12px;line-height:1.45;">${SEC.escapeHtml(nutEval.fix.description)}</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+                  ${nutEval.fix.addRec && nutEval.fix.swapMain ? `
+                    <button type="button" class="btn btn-primary btn-sm" data-v4-fix="combo">✨ 両方まとめて栄養ばっちしにする</button>
+                  ` : ""}
+                  ${nutEval.fix.addRec ? `
+                    <button type="button" class="season-btn-sm" data-v4-fix="add">＋ 「${SEC.escapeHtml(nutEval.fix.addRec.title.slice(0, 12))}」を追加</button>
+                  ` : ""}
+                  ${nutEval.fix.swapMain ? `
+                    <button type="button" class="season-btn-sm" data-v4-fix="swap">🔄 主菜を「${SEC.escapeHtml(nutEval.fix.swapMain.newRec.title.slice(0, 12))}」に替</button>
+                  ` : ""}
+                </div>
+              </div>
+            ` : `<div style="font-size:12px;font-weight:800;color:#15803d;background:#f0fdf4;padding:7px 10px;border-radius:9px;">✨ 栄養バランスばっちり！このまま安心して買い出しに進めます。</div>`}
+          </section>
+
+          <!-- ③ 提案メニューリスト（入替・来週へ送る・★定番） -->
+          <section class="v4-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:13px;">🍽️ 提案メニュー（タップで作り方確認）</strong>
+              <div style="display:flex;gap:4px;">
+                <button type="button" class="season-btn-sm" data-v4-prop-add="main">${UI_SVG.plus} 主菜</button>
+                <button type="button" class="season-btn-sm" data-v4-prop-add="side">${UI_SVG.plus} 副菜</button>
+                <button type="button" class="season-btn-sm" data-v4-prop-add="soup">${UI_SVG.plus} 汁物</button>
+              </div>
+            </div>
+
+            <div style="display:grid;gap:8px;">
+              ${pItems.map((it) => {
+                const rec = allRecipes.find((r) => r.id === it.recipeId);
+                if (!rec) return "";
+                const src = safeImgSrc(rec.img);
+                const cost = getRecipeCostTier(rec);
+                const prep = computeRecipePrepCost(rec);
+                const isFav = favIds.includes(rec.id);
                 return `
-                  <div class="v3-derive-row">
-                    <div class="v3-day-badge">${DAYS_JP[m.dayIdx]}</div>
-                    ${src ? `<img class="v3-mini-thumb" src="${SEC.escapeHtml(src)}" alt="" />` : ""}
-                    <div style="flex:1;min-width:0;">
-                      <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-                        <span class="v3-derive-tag ${m.dayIdx === 0 ? "is-anchor" : ""}">${SEC.escapeHtml(m.reason)}</span>
-                        ${m.sideRec ? `<span class="v3-mini-chip">副付</span>` : ""}
-                        ${m.soupRec ? `<span class="v3-mini-chip">汁付</span>` : ""}
-                      </div>
-                      <div style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${SEC.escapeHtml(m.mainRec.title)}</div>
+                  <div class="v4-prop-card">
+                    <div style="display:flex;gap:9px;align-items:center;">
+                      <button type="button" class="v3-plate-mainbtn" data-open-recipe="${SEC.escapeHtml(rec.id)}">
+                        ${src ? `<img class="v3-plate-thumb" src="${SEC.escapeHtml(src)}" alt="" loading="lazy" />` : `<div class="v3-plate-thumb v3-thumb-empty">${UI_SVG.chef}</div>`}
+                        <div class="v3-plate-info">
+                          <div class="v3-plate-tags" style="flex-wrap:wrap;">
+                            <span class="v3-slot-pill is-${it.slotType}">${slotLabelMap[it.slotType] || "主菜"}</span>
+                            ${it.reason ? `<span class="v3-derive-tag">${SEC.escapeHtml(it.reason)}</span>` : ""}
+                            <span class="v4-prep-tag is-${prep.level}">${SEC.escapeHtml(prep.shortLabel)}</span>
+                            <span class="v3-cost-pill is-${cost.tier}">${cost.label}</span>
+                          </div>
+                          <div class="v3-plate-title">${SEC.escapeHtml(rec.title)}</div>
+                        </div>
+                      </button>
                     </div>
-                    ${m.dayIdx > 0 ? `<button type="button" class="v3-icon-btn" data-derive-swap="${m.dayIdx}" title="別案">${UI_SVG.swap}</button>` : ""}
+                    <div class="v4-prop-actions">
+                      <button type="button" class="season-btn-sm" data-v4-prop-swap="${SEC.escapeHtml(it.itemId)}">${UI_SVG.swap} 入替</button>
+                      <button type="button" class="season-btn-sm" data-v4-prop-nextwk="${SEC.escapeHtml(it.itemId)}" title="下準備が大変な時は来週の候補へ送り、ラクな料理に差し替えます">⏭️ 来週へ送る</button>
+                      <button type="button" class="v3-icon-btn ${isFav ? "is-fav" : ""}" data-v3-fav-rec="${SEC.escapeHtml(rec.id)}" title="定番登録">${UI_SVG.star}</button>
+                      <button type="button" class="v3-icon-del" data-v4-prop-del="${SEC.escapeHtml(it.itemId)}" title="外す">${UI_SVG.trash}</button>
+                    </div>
                   </div>
                 `;
               }).join("")}
             </div>
-            <button type="button" class="btn btn-primary" id="v3DeriveConfirmBtn">この1週間で確定する</button>
+          </section>
+        </div>
+
+        <footer class="v4-fs-footer">
+          <button type="button" class="btn btn-soft btn-sm" id="v4BackToStep2Btn">← 素材を直す</button>
+          <button type="button" class="btn btn-primary" id="v4ConfirmMealSetBtn" ${pItems.length ? "" : "disabled"}>このセットで決定する！</button>
+        </footer>
+      </div>
+    `;
+  }
+
+  function buildV4WeeklyScreenHtml(data, toolbar, totalOpenShop) {
+    if (v4BuilderOpen) {
+      return buildV4FullBuilderHtml(data);
+    }
+
+    const allRecipes = Array.isArray(data?.recipes) ? data.recipes : [];
+    const familyProfile = getSafeFamilyProfile(data);
+    const favIds = Array.isArray(data?.householdSettings?.favoriteRecipeIds) ? data.householdSettings.favoriteRecipeIds : [];
+    const hub = data?.v4MealHub || {};
+    const curSet = hub.currentMealSet || { title: "今回の買い出しセット", items: [] };
+    const bDraft = hub.builderDraft || { active: false };
+    const keepBox = Array.isArray(hub.keepBox) ? hub.keepBox : [];
+    const myGoodLists = Array.isArray(hub.myGoodLists) ? hub.myGoodLists : [];
+    const publicGoodLists = Array.isArray(hub.publicGoodLists) ? hub.publicGoodLists : [];
+
+    const setItems = Array.isArray(curSet.items) ? curSet.items : [];
+    const doneCnt = setItems.filter((x) => x.done).length;
+    const nutEval = evaluateSetNutritionAndFix(setItems, allRecipes, familyProfile, data?.myTastePref || "normal", curSet.budgetMode || "budget");
+    const prepSum = computeSetPrepSummary(setItems, allRecipes, familyProfile.servings, data?.v3Masters?.prepScience);
+
+    // 一時保存中の再開バナー
+    const resumeBanner = bDraft.active ? `
+      <div class="v4-resume-banner">
+        <div>
+          <strong>⏸ 一時保存中の買い出し作成があります</strong>
+          <div class="muted-text" style="font-size:11px;">STEP ${bDraft.step || 1}/3 ・ 保存 ${SEC.escapeHtml(bDraft.savedAt || "")}</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-primary btn-sm" id="v4ResumeDraftBtn">続きから再開</button>
+          <button type="button" class="season-btn-sm" id="v4DiscardDraftBtn">破棄</button>
+        </div>
+      </div>
+    ` : "";
+
+    // 3経路ナビゲーションハブ（道①・道②・道③）
+    const hubNavHtml = `
+      <section class="v4-hub-hero">
+        <button type="button" class="v4-path1-btn" id="v4StartPath1Btn">
+          <div>
+            <span class="v4-path-kicker">道① 新しく組む（3ステップ・一時保存OK）</span>
+            <strong>🛒 今回の買い出しを組む</strong>
+            <small>品数・旬食材・キープ箱からAI提案＆栄養・下準備調整</small>
+          </div>
+          <span class="v4-path1-arrow">→</span>
+        </button>
+
+        <div class="v4-subpaths-row" role="tablist">
+          <button type="button" class="v4-subpath-tab ${v4HubMode === "current" ? "active" : ""}" data-v4-hub="current">
+            🍽️ 今回のセット (${doneCnt}/${setItems.length})
+          </button>
+          <button type="button" class="v4-subpath-tab ${v4HubMode === "my_lists" ? "active" : ""}" data-v4-hub="my_lists">
+            📒 わが家のリスト (${myGoodLists.length})
+          </button>
+          <button type="button" class="v4-subpath-tab ${v4HubMode === "public_lists" ? "active" : ""}" data-v4-hub="public_lists">
+            🌐 みんなのリスト・投稿
+          </button>
+        </div>
+      </section>
+    `;
+
+    // ---------------- 道②：わが家のいい買い物リスト ----------------
+    if (v4HubMode === "my_lists") {
+      return `
+        ${toolbar}
+        ${resumeBanner}
+        ${hubNavHtml}
+
+        <section class="v4-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:14px;">📒 わが家のいい買い物リスト（育てる成功パック）</strong>
+              <div class="muted-text" style="font-size:11.5px;">成功した買い出しを反省メモ付きで保存・改良し、忙しい週に1タップで再利用できます。</div>
+            </div>
+            ${setItems.length ? `<button type="button" class="btn btn-primary btn-sm" id="v4SaveCurToGoodBtn">＋ 今のセットを保存</button>` : ""}
+          </div>
+
+          ${myGoodLists.length ? `
+            <div style="display:grid;gap:10px;">
+              ${myGoodLists.map((gl) => {
+                const glRecs = (gl.items || []).map((it) => allRecipes.find((r) => r.id === it.recipeId)).filter(Boolean);
+                return `
+                  <article class="v4-goodlist-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <span class="v3-fav-badge">${"★".repeat(gl.rating || 5)}</span>
+                      <span class="muted-text" style="font-size:11px;">更新 ${SEC.escapeHtml(gl.updatedAt || "")} ${gl.isPublic ? "・🌐公開中" : ""}</span>
+                    </div>
+                    <strong style="font-size:14px;">${SEC.escapeHtml(gl.title)}（${glRecs.length}品）</strong>
+                    ${gl.reflectionMemo ? `
+                      <div class="v4-reflection-note">📝 振り返り・改良メモ：${SEC.escapeHtml(gl.reflectionMemo)}</div>
+                    ` : ""}
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                      ${glRecs.map((r) => `<span class="v3-mini-chip">${SEC.escapeHtml(r.title.slice(0, 13))}</span>`).join("")}
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:4px;">
+                      <button type="button" class="btn btn-primary btn-sm" data-v4-gl-use="${SEC.escapeHtml(gl.id)}">🛒 提案ボードで確認して使う</button>
+                      <button type="button" class="btn btn-soft btn-sm" data-v4-gl-direct="${SEC.escapeHtml(gl.id)}">⚡ そのまま即セット</button>
+                      <button type="button" class="season-btn-sm" data-v4-gl-edit="${SEC.escapeHtml(gl.id)}">${UI_SVG.edit} メモ・料理を改良</button>
+                      <button type="button" class="v3-icon-del" data-v4-gl-del="${SEC.escapeHtml(gl.id)}" title="削除">${UI_SVG.trash}</button>
+                    </div>
+                  </article>
+                `;
+              }).join("")}
+            </div>
+          ` : `
+            <div class="home-empty-card" style="padding:18px 12px;">
+              <strong style="font-size:13px;">まだ保存された「いい買い物リスト」がありません</strong>
+              <p class="muted-text" style="margin:4px 0 8px;font-size:12px;">今週の買い出しがうまく回ったら、反省メモと一緒に保存してわが家の鉄板リストを育てましょう！</p>
+              ${setItems.length ? `<button type="button" class="btn btn-primary btn-sm" id="v4SaveCurToGoodEmptyBtn">今のセットを最初のリストとして保存する</button>` : ""}
+            </div>
+          `}
+        </section>
+      `;
+    }
+
+    // ---------------- 道③：みんなのいい買い物リスト ＆ レシピ追加 ----------------
+    if (v4HubMode === "public_lists") {
+      return `
+        ${toolbar}
+        ${resumeBanner}
+        ${hubNavHtml}
+
+        <section class="v4-box" style="background:linear-gradient(135deg,#fff7ed,#ffffff);border-color:#fed7aa;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:13.5px;">🍳 レシピ追加 ＆ 成功パック共有</strong>
+              <div class="muted-text" style="font-size:11.5px;">新しい料理レシピの投稿や、他の家庭の成功買い出しパックを取り込めます。</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="v4OpenPostRecipeBtn">＋ レシピを追加（投稿）</button>
+              ${setItems.length ? `<button type="button" class="season-btn-sm" id="v4ShareMySetBtn">📤 今のセットを共有</button>` : ""}
+            </div>
+          </div>
+        </section>
+
+        <div style="display:grid;gap:10px;">
+          ${publicGoodLists.map((pl) => {
+            const plRecs = (pl.items || []).map((it) => ({ it, rec: allRecipes.find((r) => r.id === it.recipeId) })).filter((x) => x.rec);
+            return `
+              <article class="v4-goodlist-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="season-badge is-orange">👤 ${SEC.escapeHtml(pl.author || "メンバー")}（${SEC.escapeHtml(pl.area || "関西")}）</span>
+                  <span class="muted-text" style="font-size:11px;">参考 ${Number(pl.usedCount || 0)}人 ・ ${"★".repeat(pl.rating || 5)}</span>
+                </div>
+                <strong style="font-size:14px;">${SEC.escapeHtml(pl.title)}（${plRecs.length}品）</strong>
+                ${pl.reflectionMemo ? `<div class="v4-reflection-note">💡 回し方のコツ：${SEC.escapeHtml(pl.reflectionMemo)}</div>` : ""}
+                ${(pl.tags || []).length ? `<div style="display:flex;gap:4px;flex-wrap:wrap;">${pl.tags.map((t) => `<span class="season-auto-chip">#${SEC.escapeHtml(t)}</span>`).join("")}</div>` : ""}
+                <div style="display:grid;gap:4px;">
+                  ${plRecs.map(({ it, rec }) => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;padding:4px 7px;background:#faf8f4;border-radius:8px;">
+                      <button type="button" style="border:0;background:transparent;padding:0;text-align:left;cursor:pointer;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-open-recipe="${SEC.escapeHtml(rec.id)}">
+                        <span class="v3-slot-pill is-${it.slotType}" style="margin-right:4px;">${it.slotType === "soup" ? "汁" : it.slotType === "side" ? "副" : "主"}</span>${SEC.escapeHtml(rec.title)}
+                      </button>
+                      <button type="button" class="v3-mini-act" data-v4-keep-rec="${SEC.escapeHtml(rec.id)}">📌キープ</button>
+                    </div>
+                  `).join("")}
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" data-v4-pub-use="${SEC.escapeHtml(pl.id)}">🛒 わが家の人数・栄養に合わせて使う（提案ボードへ）</button>
+              </article>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    // ---------------- 普段のメイン画面：今回のセット ⇄ 作るリスト（下ごしらえバッチ） ----------------
+    const slotLabelMap = { main: "主菜", side: "副菜", soup: "汁物" };
+
+    let mainPaneHtml = "";
+    if (v4CurrentPane === "prep") {
+      // 作るリスト（材料×同じ切り方合算＋保存＆切り方ガイド）
+      const renderBatchRow = (t) => {
+        const done = cookedPlanKeys.includes(t.cookKey);
+        const usageSummary = t.usages
+          .map((u) => (u.dayLabel ? `${u.dayLabel.replace("曜", "")}:${u.title.slice(0, 10)}` : u.title.slice(0, 12)))
+          .join(" ／ ");
+        const isMerged = t.usages.length >= 2;
+        return `
+          <div class="v3-batch-row ${done ? "is-done" : ""} ${isMerged ? "is-merged" : ""}">
+            <label class="v3-batch-main">
+              <input type="checkbox" data-v3-cooked="${SEC.escapeHtml(t.cookKey)}" ${done ? "checked" : ""} />
+              <div class="v3-batch-body">
+                <div class="v3-batch-head">
+                  <span class="v3-batch-label">${SEC.escapeHtml(t.label)}</span>
+                  ${t.totalQtyText ? `<span class="v3-qty-pill">${SEC.escapeHtml(t.totalQtyText)}</span>` : ""}
+                  ${isMerged ? `<span class="v3-merge-badge">${t.usages.length}品まとめ</span>` : ""}
+                </div>
+                <div class="v3-batch-usages">${SEC.escapeHtml(usageSummary)}</div>
+              </div>
+            </label>
           </div>
         `;
-
-        root.querySelector("#v3WizBack3")?.addEventListener("click", () => { step = 3; draw(); });
-        root.querySelectorAll("[data-derive-swap]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const dIdx = Number(btn.getAttribute("data-derive-swap") || 0);
-            const curId = derivedState.week[dIdx]?.dinner?.main || "";
-            const used = new Set(derivedState.week.map((w) => w.dinner?.main).filter(Boolean));
-            const pool = mainRecipes.filter((r) => r.id !== curId && !used.has(r.id));
-            const alt = (pool.length ? pool : mainRecipes.filter((r) => r.id !== curId))[Math.floor(Math.random() * Math.max(1, pool.length || mainRecipes.length - 1))];
-            if (!alt) return;
-            derivedState.week[dIdx].dinner.main = alt.id;
-            const mItem = derivedState.meta.find((x) => x.dayIdx === dIdx);
-            if (mItem) {
-              mItem.mainRec = alt;
-              mItem.reason = "別案に変更";
-            }
-            draw();
-          });
-        });
-        root.querySelector("#v3DeriveConfirmBtn")?.addEventListener("click", () => {
-          strategyStyle = draftStyle;
-          if (derivedState?.anchorIngs?.length) strategyPillars = derivedState.anchorIngs.slice(0, 2);
-          STORE.saveWeeklyMenu(derivedState.week, "strategy");
-          cookedPlanKeys = [];
-          weekBoardPane = "timeline";
-          modalEl.remove();
-          SHELL.showToast("1品目から派生した1週間献立を確定しました");
-          renderSeason();
-        });
       };
 
-      draw();
+      const batchByIng = new Map(prepSum.prepBatches.map((g) => [g.name, g]));
+      let groupedHtml = "";
+      if (!prepSum.cookItems.length) {
+        groupedHtml = `<div class="muted-text" style="text-align:center;padding:18px;">上の「今回の買い出しを組む」からメニューを決めると、材料別の下ごしらえ合算表が自動で作られます。</div>`;
+      } else if (makeListGroupBy === "prep") {
+        let lastZone = "";
+        groupedHtml = prepSum.prepBatches.length ? prepSum.prepBatches.map((grp) => {
+          const zHead = grp.zone !== lastZone ? `<div class="v3-zone-divider">${SEC.escapeHtml(grp.zone)}</div>` : "";
+          lastZone = grp.zone;
+          const prepShort = grp.prep ? (grp.prep.kind === "freeze" ? "下味冷凍" : grp.prep.kind === "just_before" ? "直前カット" : "冷蔵仕込み") : "";
+          return `
+            ${zHead}
+            <section class="v3-group-card">
+              <div class="v3-group-head">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong style="font-size:13px;">${SEC.escapeHtml(grp.name)}</strong>
+                  ${grp.prep ? `<button type="button" class="v3-prep-pill is-${grp.prep.kind} is-clickable" data-v3-guide-ing="${SEC.escapeHtml(grp.name)}" data-v3-guide-kind="${SEC.escapeHtml(grp.prep.kind)}" data-v3-guide-reason="${SEC.escapeHtml(grp.prep.reason || "")}">${prepShort}・保存と切り方</button>` : ""}
+                </div>
+              </div>
+              <div style="display:grid;gap:5px;">${grp.tasks.map(renderBatchRow).join("")}</div>
+            </section>
+          `;
+        }).join("") : `<div class="muted-text" style="text-align:center;padding:14px;font-size:12px;">包丁・下処理が必要な工程はありません（そのまま調理OK！）</div>`;
+      } else {
+        const ingGroups = buildIngredientGroups(prepSum.cookItems, prepSum.prepItems);
+        groupedHtml = ingGroups.map((grp) => {
+          const prepShort = grp.prep ? (grp.prep.kind === "freeze" ? "下味冷凍" : grp.prep.kind === "just_before" ? "直前カット" : "冷蔵仕込み") : "";
+          const bGrp = batchByIng.get(grp.name);
+          return `
+            <section class="v3-group-card">
+              <div class="v3-group-head">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong style="font-size:13px;">${SEC.escapeHtml(grp.name)}</strong>
+                  <span class="v3-mini-chip">${grp.items.length}品で使用</span>
+                  ${grp.prep ? `<button type="button" class="v3-prep-pill is-${grp.prep.kind} is-clickable" data-v3-guide-ing="${SEC.escapeHtml(grp.name)}" data-v3-guide-kind="${SEC.escapeHtml(grp.prep.kind)}" data-v3-guide-reason="${SEC.escapeHtml(grp.prep.reason || "")}">${prepShort}・コツ</button>` : ""}
+                </div>
+              </div>
+              ${bGrp?.tasks?.length ? `<div style="display:grid;gap:4px;">${bGrp.tasks.map(renderBatchRow).join("")}</div>` : ""}
+              <div style="font-size:11.5px;color:#575047;">料理：${grp.items.map((x) => SEC.escapeHtml(x.rec.title)).join(" ／ ")}</div>
+            </section>
+          `;
+        }).join("");
+      }
+
+      mainPaneHtml = `
+        <div style="display:grid;gap:9px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;gap:5px;">
+              <button type="button" class="season-chip ${makeListGroupBy === "prep" ? "active" : ""}" data-v3-groupby="prep">下ごしらえ合算（衛生順）</button>
+              <button type="button" class="season-chip ${makeListGroupBy === "ingredient" ? "active" : ""}" data-v3-groupby="ingredient">使う材料別</button>
+            </div>
+            <span class="muted-text" style="font-size:11px;">目安 約${prepSum.totalPrepMin}分（${familyProfile.servings}人前）</span>
+          </div>
+          ${groupedHtml}
+        </div>
+      `;
+    } else {
+      // 今回のセット（曜日枠を外したチェック消化 ＋ 任意で曜日タグ設定可能）
+      const sortedSetItems = [...setItems].sort((a, b) => {
+        if (a.done !== b.done) return a.done ? 1 : -1;
+        if (a.assignedDay >= 0 && b.assignedDay >= 0 && a.assignedDay !== b.assignedDay) return a.assignedDay - b.assignedDay;
+        if ((a.assignedDay >= 0) !== (b.assignedDay >= 0)) return a.assignedDay >= 0 ? -1 : 1;
+        const rk = { main: 1, side: 2, soup: 3 };
+        return (rk[a.slotType] || 9) - (rk[b.slotType] || 9);
+      });
+
+      mainPaneHtml = `
+        <div style="display:grid;gap:9px;">
+          ${nutEval.fix && setItems.length ? `
+            <div class="v4-fix-banner">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:12px;color:#9a3412;">💡 家族栄養アドバイス：${SEC.escapeHtml(nutEval.fix.headline)}</strong>
+                <button type="button" class="season-btn-sm is-primary" data-v4-curfix="apply">1タップで補正</button>
+              </div>
+              <div style="font-size:11.5px;">${SEC.escapeHtml(nutEval.fix.description)}</div>
+            </div>
+          ` : ""}
+
+          ${sortedSetItems.length ? sortedSetItems.map((it) => {
+            const rec = allRecipes.find((r) => r.id === it.recipeId);
+            if (!rec) return "";
+            const src = safeImgSrc(rec.img);
+            const prep = computeRecipePrepCost(rec);
+            const isFav = favIds.includes(rec.id);
+            const dayOpen = v4ShowDayAssignFor === it.itemId;
+            const dayText = it.assignedDay >= 0 && DAYS_JP[it.assignedDay] ? `${DAYS_JP[it.assignedDay]}曜` : "曜日未設定";
+
+            return `
+              <article class="v4-set-card ${it.done ? "is-done" : ""}">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <label class="v3-task-chk" title="作ったらチェック">
+                    <input type="checkbox" data-v4-set-done="${SEC.escapeHtml(it.itemId)}" ${it.done ? "checked" : ""} />
+                  </label>
+                  <button type="button" class="v3-plate-mainbtn" data-open-recipe="${SEC.escapeHtml(rec.id)}">
+                    ${src ? `<img class="v3-plate-thumb" src="${SEC.escapeHtml(src)}" alt="" loading="lazy" />` : `<div class="v3-plate-thumb v3-thumb-empty">${UI_SVG.chef}</div>`}
+                    <div class="v3-plate-info">
+                      <div class="v3-plate-tags" style="flex-wrap:wrap;">
+                        <span class="v3-slot-pill is-${it.slotType}">${slotLabelMap[it.slotType] || "主菜"}</span>
+                        <span class="v4-prep-tag is-${prep.level}">${SEC.escapeHtml(prep.shortLabel)}</span>
+                        <span class="muted-text">${Number(rec.kcal || 0)}kcal</span>
+                      </div>
+                      <div class="v3-plate-title">${SEC.escapeHtml(rec.title)}</div>
+                    </div>
+                  </button>
+                </div>
+
+                <div class="v4-set-foot">
+                  <button type="button" class="v4-day-chip ${it.assignedDay >= 0 ? "is-assigned" : ""}" data-v4-day-toggle="${SEC.escapeHtml(it.itemId)}">
+                    📅 ${dayText} ▾
+                  </button>
+                  <div style="display:flex;align-items:center;gap:4px;">
+                    <button type="button" class="season-btn-sm" data-today-cook="${SEC.escapeHtml(rec.id)}" style="min-height:26px;padding:2px 8px;">${UI_SVG.chef} 調理</button>
+                    <button type="button" class="v3-icon-btn ${isFav ? "is-fav" : ""}" data-v3-fav-rec="${SEC.escapeHtml(rec.id)}" title="定番">${UI_SVG.star}</button>
+                    <button type="button" class="v3-icon-btn" data-v4-set-swap="${SEC.escapeHtml(it.itemId)}" data-v4-set-slot="${it.slotType}" title="入替">${UI_SVG.swap}</button>
+                    <button type="button" class="season-btn-sm" data-v4-set-nextwk="${SEC.escapeHtml(it.itemId)}" style="min-height:26px;padding:2px 7px;" title="来週の候補へ送る">⏭️来週</button>
+                  </div>
+                </div>
+
+                ${dayOpen ? `
+                  <div class="v4-day-picker-inline">
+                    <button type="button" class="season-chip ${it.assignedDay < 0 ? "active" : ""}" data-v4-day-set="${SEC.escapeHtml(it.itemId)}::-1">未設定</button>
+                    ${DAYS_JP.map((d, di) => `<button type="button" class="season-chip ${it.assignedDay === di ? "active" : ""}" data-v4-day-set="${SEC.escapeHtml(it.itemId)}::${di}">${d}</button>`).join("")}
+                  </div>
+                ` : ""}
+              </article>
+            `;
+          }).join("") : `
+            <div class="home-empty-card" style="padding:18px 12px;">
+              <strong style="font-size:13px;">今回の買い出しメニューがまだ空です</strong>
+              <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px;" id="v4EmptyStartBtn">今回の買い出しを組む</button>
+            </div>
+          `}
+
+          ${setItems.length ? `
+            <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+              <button type="button" class="v3-add-chip" data-v4-set-add="main">${UI_SVG.plus} 主菜を足す</button>
+              <button type="button" class="v3-add-chip" data-v4-set-add="side">${UI_SVG.plus} 副菜を足す</button>
+              <button type="button" class="v3-add-chip" data-v4-set-add="soup">${UI_SVG.plus} 汁物を足す</button>
+            </div>
+
+            <div class="v4-after-actions">
+              <button type="button" class="btn btn-soft btn-sm" id="v4SaveCurToGoodBtn">📒 うまくいった！「いい買い物リスト」に保存・振り返り</button>
+              <button type="button" class="btn btn-primary btn-sm" id="wkGoShopBtn">🛒 ${familyProfile.servings}人前の買物リストを見る（要購入 ${totalOpenShop}品）</button>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    // 季節優先のお気に入り棚（3列写真カード）
+    const favData = getSeasonSortedFavorites(allRecipes, favIds);
+    const smMeta = favData.season;
+    const shelfItems = favData.items.length
+      ? favData.items.slice(0, 9)
+      : allRecipes.filter((r) => r.dishType !== "staple").map((r) => ({ rec: r, ...scoreRecipeBySeason(r, smMeta) })).sort((a, b) => b.score - a.score).slice(0, 6);
+
+    return `
+      ${toolbar}
+      ${resumeBanner}
+      ${hubNavHtml}
+
+      <!-- 家族栄養・人数・基本設定コンパクトバー -->
+      <div class="v3-top-strip">
+        <div class="v3-strip-meta">
+          <span><strong>${familyProfile.servings}人前</strong></span>
+          <span>·</span>
+          <span>1食平均 <strong>${nutEval.perMeal.kcal}</strong>kcal</span>
+          <button type="button" class="season-btn-sm ${weekPanelOpen ? "is-active" : ""}" data-wk-panel-toggle="1" style="min-height:26px;padding:2px 8px;">
+            ${UI_SVG.chart} 家族栄養 (${nutEval.memberChecks.filter((m) => m.ok).length}/${nutEval.memberChecks.length}◎)
+          </button>
+        </div>
+        <div style="display:flex;gap:5px;align-items:center;">
+          <button type="button" class="season-servings-btn" data-serv-delta="-0.5">−</button>
+          <button type="button" class="season-servings-btn" data-serv-delta="0.5">＋</button>
+          <button type="button" class="v3-icon-btn" data-open-household-settings="1" aria-label="基本設定">${UI_SVG.gear}</button>
+        </div>
+      </div>
+
+      <div class="season-wk-drawer" style="${weekPanelOpen ? "" : "display:none;"}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <strong style="font-size:12px;">👨‍👩‍👧 家族それぞれの栄養＆よそい分け目安</strong>
+          <button type="button" class="season-btn-sm" id="wkOpenFamilyBtn">家族カルテ編集 (${familyProfile.members.length}人)</button>
+        </div>
+        <div style="display:grid;gap:6px;">
+          ${nutEval.memberChecks.map((mc) => `
+            <div class="v4-member-chip ${mc.ok ? "is-ok" : "is-warn"}">
+              <strong>${mc.isGrowth ? "🌱 " : ""}${SEC.escapeHtml(mc.label)}：${SEC.escapeHtml(mc.statusText)}</strong>
+              <span>盛り付け：${SEC.escapeHtml(mc.portionHint)}${mc.addons.length ? ` ／ ちょい足し：${SEC.escapeHtml(mc.addons.join("・"))}` : ""}</span>
+            </div>
+          `).join("")}
+        </div>
+        <div class="season-nutri-grid">
+          <div class="season-nutri-item"><div style="display:flex;justify-content:space-between;"><span>VitD</span><span>${nutEval.perMeal.vitD}%</span></div><div class="season-nutri-track"><div class="season-nutri-fill is-orange" style="width:${nutEval.perMeal.vitD}%;"></div></div></div>
+          <div class="season-nutri-item"><div style="display:flex;justify-content:space-between;"><span>VitC</span><span>${nutEval.perMeal.vitC}%</span></div><div class="season-nutri-track"><div class="season-nutri-fill" style="width:${nutEval.perMeal.vitC}%;"></div></div></div>
+          <div class="season-nutri-item"><div style="display:flex;justify-content:space-between;"><span>鉄分</span><span>${nutEval.perMeal.iron}%</span></div><div class="season-nutri-track"><div class="season-nutri-fill is-orange" style="width:${nutEval.perMeal.iron}%;"></div></div></div>
+          <div class="season-nutri-item"><div style="display:flex;justify-content:space-between;"><span>Ca・繊維</span><span>${Math.round((nutEval.perMeal.calc + nutEval.perMeal.fiber) / 2)}%</span></div><div class="season-nutri-track"><div class="season-nutri-fill" style="width:${Math.round((nutEval.perMeal.calc + nutEval.perMeal.fiber) / 2)}%;"></div></div></div>
+        </div>
+      </div>
+
+      <!-- 今回のセット ⇄ 作るリスト（下ごしらえバッチ） -->
+      <div class="v3-board-switcher" role="tablist">
+        <button type="button" class="v3-board-tab ${v4CurrentPane === "set" ? "active" : ""}" data-v4-curpane="set">${UI_SVG.chef} 今回のセット (${doneCnt}/${setItems.length})</button>
+        <button type="button" class="v3-board-tab ${v4CurrentPane === "prep" ? "active" : ""}" data-v4-curpane="prep">${UI_SVG.list} 作るリスト・下ごしらえ (約${prepSum.totalPrepMin}分)</button>
+      </div>
+
+      ${mainPaneHtml}
+
+      <!-- 季節優先のお気に入りレシピ棚（3列写真カード） -->
+      <section class="v3-fav-shelf">
+        <div class="v3-fav-shelf-head">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:13px;">${favData.items.length ? "お気に入りレシピ" : "季節の定番候補"}</strong>
+            <span class="v3-season-badge">${smMeta.badge}優先</span>
+          </div>
+          <span class="muted-text" style="font-size:11px;">＋で今回のセットへ即追加</span>
+        </div>
+        <div class="v3-photo-grid-3">
+          ${shelfItems.map(({ rec, isInSeason }) => {
+            const src = safeImgSrc(rec.img);
+            const isFav = favIds.includes(rec.id);
+            const prep = computeRecipePrepCost(rec);
+            return `
+              <div class="v3-photo-card is-shelf">
+                <button type="button" class="v3-photo-clickarea" data-open-recipe="${SEC.escapeHtml(rec.id)}">
+                  <div class="v3-photo-wrap">
+                    ${src ? `<img src="${SEC.escapeHtml(src)}" alt="${SEC.escapeHtml(rec.title)}" loading="lazy" />` : `<div class="v3-photo-empty">${UI_SVG.chef}</div>`}
+                    ${isInSeason ? `<span class="v3-photo-badge is-tl is-season">${smMeta.badge}</span>` : ""}
+                    <span class="v3-photo-badge is-bl">仕込${prep.prepMin}分</span>
+                  </div>
+                  <div class="v3-photo-body">
+                    <div class="v3-photo-title">${SEC.escapeHtml(rec.title)}</div>
+                  </div>
+                </button>
+                <div class="v3-shelf-actions">
+                  <button type="button" class="v3-mini-act ${isFav ? "is-fav" : ""}" data-v3-fav-rec="${SEC.escapeHtml(rec.id)}">${UI_SVG.star}</button>
+                  <button type="button" class="v3-mini-act is-add" data-v4-shelf-add="${SEC.escapeHtml(rec.id)}">${UI_SVG.plus} 追加</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  function bindV4WeeklyEvents(container, data) {
+    const allRecipes = Array.isArray(data?.recipes) ? data.recipes : [];
+    const familyProfile = getSafeFamilyProfile(data);
+    const myTastePref = data?.myTastePref || "normal";
+    const hub = data?.v4MealHub || {};
+    const curSet = hub.currentMealSet || { items: [] };
+
+    // 共通：レシピ詳細・調理モード・★定番・保存ガイド・基本設定
+    container.querySelectorAll("[data-open-recipe]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const hit = allRecipes.find((r) => r.id === el.getAttribute("data-open-recipe"));
+        if (hit) openRecipeDetailModal(hit, data);
+      });
+    });
+    container.querySelectorAll("[data-today-cook]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const hit = allRecipes.find((r) => r.id === btn.getAttribute("data-today-cook"));
+        if (hit) openCookingModeModal(hit, data, getEffectiveTasteMult(hit, myTastePref));
+      });
+    });
+    container.querySelectorAll("[data-v3-fav-rec]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const res = STORE.toggleFavoriteRecipe?.(btn.getAttribute("data-v3-fav-rec") || "");
+        SHELL.showToast(res?.isFav ? "★ わが家の定番に登録しました" : "定番から外しました");
+        renderSeason();
+      });
+    });
+    container.querySelectorAll("[data-v4-keep-rec]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const rec = allRecipes.find((r) => r.id === btn.getAttribute("data-v4-keep-rec"));
+        if (!rec) return;
+        const res = STORE.toggleKeepItem?.({ kind: "recipe", targetId: rec.id, name: rec.title, img: rec.img, note: `${rec.timeMin || 15}分` });
+        SHELL.showToast(res?.kept ? `📌 「${rec.title.slice(0, 14)}」をキープ箱に保存しました` : "キープ箱から外しました");
+        renderSeason();
+      });
+    });
+    container.querySelectorAll("[data-v3-guide-ing]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openStorageGuideModal(btn.getAttribute("data-v3-guide-ing") || "", {
+          kind: btn.getAttribute("data-v3-guide-kind") || "fridge",
+          reason: btn.getAttribute("data-v3-guide-reason") || ""
+        });
+      });
+    });
+    container.querySelectorAll("[data-open-household-settings]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const t = btn.getAttribute("data-open-household-settings");
+        openHouseholdSettingsModal(data, t && t !== "1" ? t : undefined);
+      });
+    });
+
+    // -------- 専用フル画面 3ステップビルダーが開いている場合 --------
+    if (v4BuilderOpen) {
+      const draft = getWorkingV4Draft(data);
+
+      container.querySelector("#v4FsBackBtn")?.addEventListener("click", () => {
+        if (draft.step > 1) {
+          draft.step -= 1;
+          persistWorkingV4Draft(true);
+        } else {
+          v4BuilderOpen = false;
+        }
+        renderSeason();
+        window.scrollTo({ top: 0, behavior: "auto" });
+      });
+
+      container.querySelector("#v4FsSaveExitBtn")?.addEventListener("click", () => {
+        persistWorkingV4Draft(true);
+        v4BuilderOpen = false;
+        SHELL.showToast("💾 一時保存しました！上のバナーからいつでも再開できます");
+        renderSeason();
+      });
+
+      container.querySelectorAll("[data-v4-jumpstep]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const s = Number(btn.getAttribute("data-v4-jumpstep") || 1);
+          if (s === 3 && (!draft.proposalItems || !draft.proposalItems.length)) return;
+          draft.step = s;
+          persistWorkingV4Draft(true);
+          renderSeason();
+        });
+      });
+
+      // Step 1 操作
+      container.querySelectorAll("[data-v4-cnt]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const k = btn.getAttribute("data-v4-cnt");
+          const d = Number(btn.getAttribute("data-v4-delta") || 0);
+          if (k && k in draft.counts) {
+            draft.counts[k] = Math.max(0, Math.min(8, Number(draft.counts[k] || 0) + d));
+            persistWorkingV4Draft(true);
+            renderSeason();
+          }
+        });
+      });
+      container.querySelectorAll("[data-v4-effort]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          draft.effortLevel = btn.getAttribute("data-v4-effort") || "normal";
+          persistWorkingV4Draft(true);
+          renderSeason();
+        });
+      });
+      container.querySelectorAll("[data-v4-budget]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          draft.budgetMode = btn.getAttribute("data-v4-budget") || "budget";
+          persistWorkingV4Draft(true);
+          renderSeason();
+        });
+      });
+      container.querySelector("#v4ToStep2Btn")?.addEventListener("click", () => {
+        draft.step = 2;
+        persistWorkingV4Draft(true);
+        renderSeason();
+        window.scrollTo({ top: 0, behavior: "auto" });
+      });
+
+      // Step 2 操作
+      container.querySelectorAll("[data-v4-pick-keep]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const kid = btn.getAttribute("data-v4-pick-keep");
+          const kb = (STORE.getKeepBox?.() || []).find((x) => x.id === kid);
+          if (!kb) return;
+          if (kb.kind === "ingredient") {
+            if (draft.seasonalIngs.includes(kb.targetId)) draft.seasonalIngs = draft.seasonalIngs.filter((x) => x !== kb.targetId);
+            else draft.seasonalIngs = [...draft.seasonalIngs, kb.targetId];
+          } else {
+            if (draft.keepRecipeIds.includes(kb.targetId)) draft.keepRecipeIds = draft.keepRecipeIds.filter((x) => x !== kb.targetId);
+            else draft.keepRecipeIds = [...draft.keepRecipeIds, kb.targetId];
+          }
+          persistWorkingV4Draft(true);
+          renderSeason();
+        });
+      });
+      container.querySelectorAll("[data-v4-rm-keep]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const kid = btn.getAttribute("data-v4-rm-keep");
+          const kb = (STORE.getKeepBox?.() || []).find((x) => x.id === kid);
+          if (!kb) return;
+          STORE.toggleKeepItem?.({ kind: kb.kind, targetId: kb.targetId, name: kb.name });
+          renderSeason();
+        });
+      });
+      container.querySelectorAll("[data-v4-prot]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = btn.getAttribute("data-v4-prot") || "";
+          if (!p) return;
+          if (draft.proteins.includes(p)) draft.proteins = draft.proteins.filter((x) => x !== p);
+          else draft.proteins = [...draft.proteins, p];
+          persistWorkingV4Draft(true);
+          renderSeason();
+        });
+      });
+      container.querySelectorAll("[data-v4-ingf]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          builderIngFilter = btn.getAttribute("data-v4-ingf") || "all";
+          renderSeason();
+        });
+      });
+      container.querySelectorAll("[data-v4-ing]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const ing = btn.getAttribute("data-v4-ing") || "";
+          if (!ing) return;
+          if (draft.seasonalIngs.includes(ing)) draft.seasonalIngs = draft.seasonalIngs.filter((x) => x !== ing);
+          else draft.seasonalIngs = [...draft.seasonalIngs.slice(-5), ing];
+          persistWorkingV4Draft(true);
+          renderSeason();
+        });
+      });
+      container.querySelector("#v4UseStaplesChk")?.addEventListener("change", (e) => {
+        draft.useStaples = Boolean(e.target.checked);
+        persistWorkingV4Draft(true);
+      });
+      container.querySelector("#v4GenerateProposalBtn")?.addEventListener("click", () => {
+        draft.proposalItems = generateV4ProposalItems(draft, data);
+        draft.step = 3;
+        persistWorkingV4Draft(true);
+        renderSeason();
+        window.scrollTo({ top: 0, behavior: "auto" });
+      });
+
+      // Step 3 操作
+      container.querySelector("#v4RegenProposalBtn")?.addEventListener("click", () => {
+        draft.proposalItems = generateV4ProposalItems(draft, data);
+        persistWorkingV4Draft(true);
+        SHELL.showToast("別パターンでメニューを再提案しました");
+        renderSeason();
+      });
+      container.querySelector("#v4Step3FamilyBtn")?.addEventListener("click", () => openFamilyProfileModal(data));
+      container.querySelector("#v4BackToStep2Btn")?.addEventListener("click", () => {
+        draft.step = 2;
+        persistWorkingV4Draft(true);
+        renderSeason();
+      });
+
+      // 1タップ栄養補正（combo / add / swap）
+      container.querySelectorAll("[data-v4-fix]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mode = btn.getAttribute("data-v4-fix");
+          const nutEval = evaluateSetNutritionAndFix(draft.proposalItems, allRecipes, familyProfile, myTastePref, draft.budgetMode);
+          if (!nutEval.fix) return;
+          if ((mode === "combo" || mode === "swap") && nutEval.fix.swapMain) {
+            draft.proposalItems = draft.proposalItems.map((it) =>
+              it.itemId === nutEval.fix.swapMain.itemId
+                ? { ...it, recipeId: nutEval.fix.swapMain.newRec.id, reason: `${nutEval.fix.nutrientLabel}補正` }
+                : it
+            );
+          }
+          if ((mode === "combo" || mode === "add") && nutEval.fix.addRec) {
+            const ar = nutEval.fix.addRec;
+            const st = ar.dishType === "soup" ? "soup" : "side";
+            draft.proposalItems.push({
+              itemId: `msi-fix-${Date.now()}`,
+              recipeId: ar.id,
+              slotType: st,
+              done: false,
+              assignedDay: -1,
+              reason: `${nutEval.fix.nutrientLabel}補強`
+            });
+          }
+          persistWorkingV4Draft(true);
+          SHELL.showToast(`✨ ${nutEval.fix.nutrientLabel}の栄養補正を適用しました！`);
+          renderSeason();
+        });
+      });
+
+      container.querySelectorAll("[data-v4-prop-swap]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const iid = btn.getAttribute("data-v4-prop-swap");
+          const target = (draft.proposalItems || []).find((x) => x.itemId === iid);
+          if (!target) return;
+          openV4RecipePickerModal({
+            title: "別の料理へ入れ替える",
+            slotType: target.slotType,
+            currentId: target.recipeId,
+            onPick: (picked) => {
+              const oldId = target.recipeId;
+              if (oldId && oldId !== picked.id) {
+                STORE.recordUserSignal?.("meal_proposal_swap", { tab: "season", targetId: picked.id, tag: target.slotType, payload: { rejectedId: oldId, acceptedId: picked.id } });
+                STORE.recordLocalPreferenceSignal?.(`rec:${oldId}`, -0.45);
+                STORE.recordLocalPreferenceSignal?.(`rec:${picked.id}`, 0.55);
+              }
+              target.recipeId = picked.id;
+              target.reason = "手動選択";
+              persistWorkingV4Draft(true);
+              renderSeason();
+            }
+          }, data);
+        });
+      });
+
+      container.querySelectorAll("[data-v4-prop-nextwk]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const iid = btn.getAttribute("data-v4-prop-nextwk");
+          const target = (draft.proposalItems || []).find((x) => x.itemId === iid);
+          if (!target) return;
+          const oldRec = allRecipes.find((r) => r.id === target.recipeId);
+          if (oldRec) {
+            STORE.sendRecipeToNextWeek?.(oldRec, "時間に余裕がある来週へ");
+            STORE.recordUserSignal?.("meal_defer_prep_load", { tab: "season", targetId: oldRec.id, tag: draft.effortLevel || "normal", payload: { prepMin: computeRecipePrepCost(oldRec).prepMin } });
+          }
+          const used = new Set(draft.proposalItems.map((x) => x.recipeId));
+          const alt = findLightPrepReplacement(used, target.slotType, data, draft.budgetMode);
+          if (alt) {
+            target.recipeId = alt.id;
+            target.reason = "仕込みラク代替";
+            SHELL.showToast(`⏭️ 「${oldRec?.title.slice(0, 11) || ""}」を来週候補へ送り、「${alt.title.slice(0, 11)}」に替えました！`);
+          } else {
+            draft.proposalItems = draft.proposalItems.filter((x) => x.itemId !== iid);
+            SHELL.showToast(`⏭️ 「${oldRec?.title.slice(0, 12) || ""}」を来週候補へキープしました`);
+          }
+          persistWorkingV4Draft(true);
+          renderSeason();
+        });
+      });
+
+      container.querySelectorAll("[data-v4-prop-del]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const iid = btn.getAttribute("data-v4-prop-del");
+          const removed = (draft.proposalItems || []).find((x) => x.itemId === iid);
+          if (removed?.recipeId) {
+            STORE.recordUserSignal?.("meal_proposal_reject", { tab: "season", targetId: removed.recipeId, tag: removed.slotType });
+            STORE.recordLocalPreferenceSignal?.(`rec:${removed.recipeId}`, -0.35);
+          }
+          draft.proposalItems = (draft.proposalItems || []).filter((x) => x.itemId !== iid);
+          persistWorkingV4Draft(true);
+          renderSeason();
+        });
+      });
+
+      container.querySelectorAll("[data-v4-prop-add]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const st = btn.getAttribute("data-v4-prop-add") || "main";
+          openV4RecipePickerModal({
+            title: "提案に料理を1品追加",
+            slotType: st,
+            onPick: (picked) => {
+              draft.proposalItems.push({
+                itemId: `msi-add-${Date.now()}`,
+                recipeId: picked.id,
+                slotType: st,
+                done: false,
+                assignedDay: -1,
+                reason: "追加"
+              });
+              persistWorkingV4Draft(true);
+              renderSeason();
+            }
+          }, data);
+        });
+      });
+
+      container.querySelector("#v4ConfirmMealSetBtn")?.addEventListener("click", () => {
+        if (!draft.proposalItems?.length) return;
+        const sm = getCurrentSeasonMeta();
+        STORE.saveCurrentMealSet?.({
+          title: `${sm.label}の買い出しセット（${draft.proposalItems.length}品）`,
+          effortLevel: draft.effortLevel,
+          budgetMode: draft.budgetMode,
+          counts: draft.counts,
+          items: draft.proposalItems
+        });
+        STORE.clearMealBuilderDraft?.(true);
+        _v4WorkingDraft = null;
+        cookedPlanKeys = [];
+        v4BuilderOpen = false;
+        v4HubMode = "current";
+        v4CurrentPane = "set";
+        SHELL.showToast("🎉 今回の買い出しセットを決定しました！");
+        renderSeason();
+        window.scrollTo({ top: 0, behavior: "auto" });
+      });
+      return;
+    }
+
+    // -------- メイン3経路ハブ ＆ 今回のセット / 作るリスト / 買い物リスト群 --------
+    const startNewBuilder = () => {
+      _v4WorkingDraft = STORE.getMealBuilderDraft ? STORE.getMealBuilderDraft() : null;
+      if (_v4WorkingDraft && !_v4WorkingDraft.active) {
+        _v4WorkingDraft.step = 1;
+      }
+      v4BuilderOpen = true;
+      renderSeason();
+      window.scrollTo({ top: 0, behavior: "auto" });
+    };
+
+    container.querySelector("#v4StartPath1Btn")?.addEventListener("click", () => {
+      const base = STORE.getMealBuilderDraft ? STORE.getMealBuilderDraft() : {};
+      _v4WorkingDraft = { ...base, step: 1, active: true };
+      persistWorkingV4Draft(true);
+      v4BuilderOpen = true;
+      renderSeason();
+      window.scrollTo({ top: 0, behavior: "auto" });
+    });
+    container.querySelector("#v4EmptyStartBtn")?.addEventListener("click", startNewBuilder);
+    container.querySelector("#v4ResumeDraftBtn")?.addEventListener("click", () => {
+      _v4WorkingDraft = STORE.getMealBuilderDraft ? STORE.getMealBuilderDraft() : null;
+      v4BuilderOpen = true;
+      renderSeason();
+      window.scrollTo({ top: 0, behavior: "auto" });
+    });
+    container.querySelector("#v4DiscardDraftBtn")?.addEventListener("click", () => {
+      STORE.clearMealBuilderDraft?.(true);
+      _v4WorkingDraft = null;
+      SHELL.showToast("一時保存データを破棄しました");
+      renderSeason();
+    });
+
+    container.querySelectorAll("[data-v4-hub]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        v4HubMode = btn.getAttribute("data-v4-hub") || "current";
+        renderSeason();
+      });
+    });
+    container.querySelectorAll("[data-v4-curpane]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        v4CurrentPane = btn.getAttribute("data-v4-curpane") || "set";
+        renderSeason();
+      });
+    });
+
+    // 人数・栄養パネル開閉・家族カルテ
+    container.querySelectorAll("[data-wk-panel-toggle]").forEach((btn) => {
+      btn.addEventListener("click", () => { weekPanelOpen = !weekPanelOpen; renderSeason(); });
+    });
+    container.querySelector("#wkOpenFamilyBtn")?.addEventListener("click", () => openFamilyProfileModal(data));
+    container.querySelectorAll("[data-serv-delta]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const delta = parseFloat(btn.getAttribute("data-serv-delta") || "0");
+        const nextServ = Math.max(0.5, Math.min(8, Math.round((familyProfile.servings + delta) * 2) / 2));
+        STORE.saveFamilyProfile({ ...familyProfile, servings: nextServ });
+        SHELL.showToast(`買物・下ごしらえ人数を ${nextServ}人前 に更新しました`);
+        renderSeason();
+      });
+    });
+
+    // 今回のセット操作（チェック消化・任意曜日ピル・入替・来週送り・追加・1タップ栄養補正）
+    container.querySelectorAll("[data-v4-set-done]").forEach((chk) => {
+      chk.addEventListener("change", () => {
+        STORE.toggleMealSetItemDone?.(chk.getAttribute("data-v4-set-done") || "");
+        renderSeason();
+      });
+    });
+    container.querySelectorAll("[data-v4-day-toggle]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const iid = btn.getAttribute("data-v4-day-toggle") || "";
+        v4ShowDayAssignFor = v4ShowDayAssignFor === iid ? "" : iid;
+        renderSeason();
+      });
+    });
+    container.querySelectorAll("[data-v4-day-set]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const [iid, dStr] = String(btn.getAttribute("data-v4-day-set") || "").split("::");
+        STORE.assignMealSetItemDay?.(iid, Number(dStr));
+        v4ShowDayAssignFor = "";
+        renderSeason();
+      });
+    });
+    container.querySelectorAll("[data-v4-set-swap]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const iid = btn.getAttribute("data-v4-set-swap") || "";
+        const st = btn.getAttribute("data-v4-set-slot") || "main";
+        const curItem = (curSet.items || []).find((x) => x.itemId === iid);
+        openV4RecipePickerModal({
+          title: "別のメニューへ入れ替える",
+          slotType: st,
+          currentId: curItem?.recipeId || "",
+          allowClear: true,
+          onClear: () => {
+            STORE.removeMealSetItem?.(iid);
+            SHELL.showToast("セットから外しました");
+            renderSeason();
+          },
+          onPick: (picked) => {
+            const oldId = curItem?.recipeId || "";
+            if (oldId && oldId !== picked.id) {
+              STORE.recordUserSignal?.("meal_set_swap", { tab: "season", targetId: picked.id, tag: st, payload: { rejectedId: oldId, acceptedId: picked.id } });
+              STORE.recordLocalPreferenceSignal?.(`rec:${oldId}`, -0.45);
+              STORE.recordLocalPreferenceSignal?.(`rec:${picked.id}`, 0.55);
+            }
+            STORE.replaceMealSetItemRecipe?.(iid, picked.id, "入替");
+            SHELL.showToast(`「${picked.title.slice(0, 14)}」へ変更しました`);
+            renderSeason();
+          }
+        }, data);
+      });
+    });
+    container.querySelectorAll("[data-v4-set-nextwk]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const iid = btn.getAttribute("data-v4-set-nextwk") || "";
+        const curItem = (curSet.items || []).find((x) => x.itemId === iid);
+        if (!curItem) return;
+        const oldRec = allRecipes.find((r) => r.id === curItem.recipeId);
+        if (oldRec) STORE.sendRecipeToNextWeek?.(oldRec, "来週の余裕ある時に作る");
+        const used = new Set((curSet.items || []).map((x) => x.recipeId));
+        const alt = findLightPrepReplacement(used, curItem.slotType, data, curSet.budgetMode || "budget");
+        if (alt) {
+          STORE.replaceMealSetItemRecipe?.(iid, alt.id, "仕込みラク代替");
+          SHELL.showToast(`⏭️ 来週候補へキープし、「${alt.title.slice(0, 12)}」に差し替えました！`);
+        } else {
+          STORE.removeMealSetItem?.(iid);
+          SHELL.showToast("⏭️ 来週候補（キープ箱）へ移動しました");
+        }
+        renderSeason();
+      });
+    });
+    container.querySelectorAll("[data-v4-set-add]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const st = btn.getAttribute("data-v4-set-add") || "main";
+        openV4RecipePickerModal({
+          title: "今回のセットへ追加",
+          slotType: st,
+          onPick: (picked) => {
+            const nextItems = [...(curSet.items || []), { itemId: `msi-${Date.now()}`, recipeId: picked.id, slotType: st, done: false, assignedDay: -1, reason: "追加" }];
+            STORE.saveCurrentMealSet?.({ ...curSet, items: nextItems });
+            SHELL.showToast(`「${picked.title.slice(0, 14)}」を追加しました`);
+            renderSeason();
+          }
+        }, data);
+      });
+    });
+    container.querySelectorAll("[data-v4-shelf-add]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rec = allRecipes.find((r) => r.id === btn.getAttribute("data-v4-shelf-add"));
+        if (!rec) return;
+        const st = rec.dishType === "soup" ? "soup" : rec.dishType === "side" || rec.dishType === "prep" ? "side" : "main";
+        const nextItems = [...(curSet.items || []), { itemId: `msi-${Date.now()}`, recipeId: rec.id, slotType: st, done: false, assignedDay: -1, reason: "お気に入り" }];
+        STORE.saveCurrentMealSet?.({ ...curSet, items: nextItems });
+        SHELL.showToast(`「${rec.title.slice(0, 14)}」を今回のセットへ追加しました`);
+        renderSeason();
+      });
+    });
+    container.querySelectorAll("[data-v4-curfix]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nutEval = evaluateSetNutritionAndFix(curSet.items, allRecipes, familyProfile, myTastePref, curSet.budgetMode || "budget");
+        if (!nutEval.fix) return;
+        let nextItems = [...(curSet.items || [])];
+        if (nutEval.fix.swapMain) {
+          nextItems = nextItems.map((it) =>
+            it.itemId === nutEval.fix.swapMain.itemId ? { ...it, recipeId: nutEval.fix.swapMain.newRec.id, reason: "栄養補正" } : it
+          );
+        }
+        if (nutEval.fix.addRec) {
+          const ar = nutEval.fix.addRec;
+          nextItems.push({ itemId: `msi-fix-${Date.now()}`, recipeId: ar.id, slotType: ar.dishType === "soup" ? "soup" : "side", done: false, assignedDay: -1, reason: "栄養補強" });
+        }
+        STORE.saveCurrentMealSet?.({ ...curSet, items: nextItems });
+        SHELL.showToast(`✨ ${nutEval.fix.nutrientLabel}の栄養バランスを補正しました！`);
+        renderSeason();
+      });
+    });
+
+    // 作るリスト操作
+    container.querySelectorAll("[data-v3-groupby]").forEach((btn) => {
+      btn.addEventListener("click", () => { makeListGroupBy = btn.getAttribute("data-v3-groupby") || "prep"; renderSeason(); });
+    });
+    container.querySelectorAll("[data-v3-cooked]").forEach((chk) => {
+      chk.addEventListener("change", () => {
+        const k = chk.getAttribute("data-v3-cooked") || "";
+        if (!k) return;
+        if (chk.checked) { if (!cookedPlanKeys.includes(k)) cookedPlanKeys.push(k); }
+        else { cookedPlanKeys = cookedPlanKeys.filter((x) => x !== k); }
+        renderSeason();
+      });
+    });
+    container.querySelector("#wkGoShopBtn")?.addEventListener("click", () => {
+      recipeSubMode = "shopping";
+      renderSeason();
+    });
+
+    // 道②・道③：いい買い物リスト保存・編集・展開・公開・レシピ投稿
+    const openSaveCurModal = () => openGoodListEditorModal(curSet, data, true);
+    container.querySelector("#v4SaveCurToGoodBtn")?.addEventListener("click", openSaveCurModal);
+    container.querySelector("#v4SaveCurToGoodEmptyBtn")?.addEventListener("click", openSaveCurModal);
+    container.querySelector("#v4ShareMySetBtn")?.addEventListener("click", () => {
+      openGoodListEditorModal({ ...curSet, isPublic: true }, data, true);
+    });
+    container.querySelector("#v4OpenPostRecipeBtn")?.addEventListener("click", () => openPostRecipeModal({}, data));
+
+    const loadListIntoStep3 = (listObj) => {
+      if (!listObj?.items?.length) return;
+      const safePool = allRecipes.filter((r) => detectRecipeAllergens(r, familyProfile).length === 0);
+      const adaptedItems = listObj.items.map((it, idx) => {
+        const rec = allRecipes.find((r) => r.id === it.recipeId);
+        if (rec && detectRecipeAllergens(rec, familyProfile).length === 0) {
+          return { ...it, itemId: `msi-imp-${Date.now()}-${idx}`, done: false, assignedDay: -1 };
+        }
+        const sub = safePool.find((r) => (r.dishType || "main") === (it.slotType || "main")) || safePool[0];
+        return sub ? { itemId: `msi-imp-${Date.now()}-${idx}`, recipeId: sub.id, slotType: it.slotType || "main", done: false, assignedDay: -1, reason: "NG食材安全差替" } : null;
+      }).filter(Boolean);
+
+      const base = STORE.getMealBuilderDraft ? STORE.getMealBuilderDraft() : {};
+      _v4WorkingDraft = {
+        ...base,
+        active: true,
+        step: 3,
+        effortLevel: listObj.effortLevel || "normal",
+        budgetMode: listObj.budgetMode || "budget",
+        counts: listObj.counts || {
+          main: adaptedItems.filter((x) => x.slotType === "main").length,
+          side: adaptedItems.filter((x) => x.slotType === "side").length,
+          soup: adaptedItems.filter((x) => x.slotType === "soup").length
+        },
+        proposalItems: adaptedItems
+      };
+      persistWorkingV4Draft(true);
+      v4BuilderOpen = true;
+      renderSeason();
+      window.scrollTo({ top: 0, behavior: "auto" });
+    };
+
+    container.querySelectorAll("[data-v4-gl-use]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const hit = (hub.myGoodLists || []).find((x) => x.id === btn.getAttribute("data-v4-gl-use"));
+        if (hit) loadListIntoStep3(hit);
+      });
+    });
+    container.querySelectorAll("[data-v4-gl-direct]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const hit = (hub.myGoodLists || []).find((x) => x.id === btn.getAttribute("data-v4-gl-direct"));
+        if (!hit) return;
+        STORE.saveCurrentMealSet?.({
+          title: hit.title,
+          effortLevel: hit.effortLevel,
+          budgetMode: hit.budgetMode,
+          counts: hit.counts,
+          items: hit.items.map((it, i) => ({ ...it, itemId: `msi-d-${Date.now()}-${i}`, done: false, assignedDay: -1 }))
+        });
+        v4HubMode = "current";
+        v4CurrentPane = "set";
+        SHELL.showToast(`⚡ 「${hit.title}」を今回のセットへ反映しました！`);
+        renderSeason();
+      });
+    });
+    container.querySelectorAll("[data-v4-gl-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const hit = (hub.myGoodLists || []).find((x) => x.id === btn.getAttribute("data-v4-gl-edit"));
+        if (hit) openGoodListEditorModal(hit, data, false);
+      });
+    });
+    container.querySelectorAll("[data-v4-gl-del]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-v4-gl-del") || "";
+        if (!window.confirm("この買い物リストを削除しますか？")) return;
+        STORE.deleteMyGoodList?.(id);
+        SHELL.showToast("リストを削除しました");
+        renderSeason();
+      });
+    });
+    container.querySelectorAll("[data-v4-pub-use]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pid = btn.getAttribute("data-v4-pub-use") || "";
+        const hit = (hub.publicGoodLists || []).find((x) => x.id === pid);
+        if (!hit) return;
+        STORE.markPublicGoodListUsed?.(pid);
+        loadListIntoStep3(hit);
+        SHELL.showToast("わが家の家族設定・栄養基準に合わせて提案ボードへ展開しました！");
+      });
     });
   }
 
@@ -3060,47 +4592,56 @@
     const ret = _openShunDetailModalOrig(item, recipes, data);
     try {
       const name = String(item?.name || "").trim();
-      if (!name) return ret;
-      const allOverlays = Array.from(document.body.children).filter(
-        (el) => el.nodeType === 1 && el.querySelector && el.querySelector("button") && (el.className || "").match(/modal|overlay|backdrop|dialog/i)
-      );
-      const modalRoot = allOverlays[allOverlays.length - 1];
-      if (!modalRoot || modalRoot.querySelector("[data-v3-shun-to-build]")) return ret;
-      const bodyHost =
-        modalRoot.querySelector(".modal-body, .season-modal-body, .modal-card, .modal-content") || modalRoot.firstElementChild || modalRoot;
-      const wrap = document.createElement("div");
-      wrap.style.cssText = "margin-top:12px;padding-top:10px;border-top:1px solid #e7e1d6;";
-      wrap.innerHTML = `<button type="button" class="btn btn-primary" style="width:100%;" data-v3-shun-to-build="${SEC.escapeHtml(name)}">「${SEC.escapeHtml(name)}」で今週の献立を組む</button>`;
-      bodyHost.appendChild(wrap);
-      wrap.querySelector("[data-v3-shun-to-build]")?.addEventListener("click", () => {
-        const canon = typeof normalizeMainIngredientName === "function" ? (normalizeMainIngredientName(name) || name) : name;
-        const allR = Array.isArray(data?.recipes) ? data.recipes : (Array.isArray(recipes) ? recipes : []);
-        modalRoot.remove();
-        builderMode = "ingredient";
-        builderPickedIngs = [canon];
-        builderBudgetMode = "budget";
-        builderDerived = buildWeekProposalByMode(
-          "ingredient",
-          { ingredients: [canon], budgetMode: "budget" },
-          allR,
-          data?.familyProfile || {},
-          data?.householdSettings || {},
-          strategyStyle,
-          builderCookDays
-        );
-        builderStep = 4;
-        weekBoardPane = "build";
+      const bodyEl = document.getElementById("commonModalBody");
+      if (!name || !bodyEl || bodyEl.querySelector("[data-v4-shun-bar]")) return ret;
+
+      const canon = normalizeMainIngredientName(name) || name;
+      const isKept = (STORE.getKeepBox?.() || []).some((k) => k.kind === "ingredient" && (k.targetId === canon || k.name === name));
+
+      const bar = document.createElement("div");
+      bar.setAttribute("data-v4-shun-bar", "1");
+      bar.style.cssText = "margin-top:10px;padding-top:10px;border-top:1.5px solid #e7e1d6;display:grid;grid-template-columns:1fr 1.35fr;gap:8px;";
+      bar.innerHTML = `
+        <button type="button" class="btn ${isKept ? "btn-primary" : "btn-soft"} btn-sm" id="v4ShunKeepBtn">
+          ${isKept ? "📌 キープ中（外す）" : "📌 キープ箱に保存"}
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="v4ShunBuildBtn">
+          🛒 「${SEC.escapeHtml(canon)}」で買い出しを組む
+        </button>
+      `;
+      bodyEl.appendChild(bar);
+
+      bar.querySelector("#v4ShunKeepBtn")?.addEventListener("click", (e) => {
+        const res = STORE.toggleKeepItem?.({
+          kind: "ingredient",
+          targetId: canon,
+          name,
+          img: item?.img || "",
+          note: item?.topNutri || ""
+        });
+        const btn = e.currentTarget;
+        btn.textContent = res?.kept ? "📌 キープ中（外す）" : "📌 キープ箱に保存";
+        btn.className = `btn ${res?.kept ? "btn-primary" : "btn-soft"} btn-sm`;
+        SHELL.showToast(res?.kept ? `「${name}」を気になるキープ箱に保存しました` : `「${name}」をキープ箱から外しました`);
+      });
+
+      bar.querySelector("#v4ShunBuildBtn")?.addEventListener("click", () => {
+        const curDraft = STORE.getMealBuilderDraft ? STORE.getMealBuilderDraft() : {};
+        const nextIngs = Array.from(new Set([canon, ...(curDraft.seasonalIngs || [])])).slice(0, 6);
+        const saved = STORE.saveMealBuilderDraft?.({
+          ...curDraft,
+          seasonalIngs: nextIngs,
+          step: 2,
+          active: true
+        });
+        _v4WorkingDraft = saved?.draft || null;
+        SHELL.closeModal();
+        mainSubTab = "recipe";
         recipeSubMode = "weekly";
-        const recTabBtn = Array.from(document.querySelectorAll("button")).find((b) => (b.textContent || "").trim() === "レシピ・献立");
-        if (recTabBtn) recTabBtn.click();
-        setTimeout(() => {
-          recipeSubMode = "weekly";
-          weekBoardPane = "build";
-          builderMode = "ingredient";
-          builderStep = 4;
-          renderSeason();
-          SHELL.showToast(`「${name}」を使った1週間ベース案を作成しました`);
-        }, 20);
+        v4BuilderOpen = true;
+        renderSeason();
+        window.scrollTo({ top: 0, behavior: "auto" });
+        SHELL.showToast(`「${name}」を選択して買い出し作成（STEP 2）を開きました`);
       });
     } catch (_err) {}
     return ret;
@@ -3341,7 +4882,140 @@
     }));
   }
 
-  function filterRecipeGroups(groups, familyProfile, fridgeItems) {
+  const CANON_SEASONING_RULES = Object.freeze([
+    [/塩麹|生塩麹/, "塩麹"],
+    [/ポン酢|ゆずポン/, "ポン酢"],
+    [/白だし/, "白だし"],
+    [/めんつゆ/, "めんつゆ"],
+    [/オイスター/, "オイスターソース"],
+    [/コチュジャン|豆板醤/, "コチュジャン"],
+    [/コンソメ|鶏ガラ|鶏がら/, "コンソメ"],
+    [/カレー粉|カレールウ/, "カレー粉"],
+    [/マヨネーズ/, "マヨネーズ"],
+    [/ケチャップ/, "ケチャップ"],
+    [/バター/, "バター"],
+    [/オリーブ油|オリーブオイル/, "オリーブ油"],
+    [/ごま油|純正ごま油/, "ごま油"],
+    [/しょうゆ|醤油/, "醤油"],
+    [/みりん|本みりん/, "みりん"],
+    [/料理酒|清酒|^酒$/, "料理酒"],
+    [/みそ|味噌/, "みそ"],
+    [/砂糖|きび砂糖|ざらめ|ザラメ/, "砂糖"],
+    [/純米酢|米酢|穀物酢|^酢$/, "酢"],
+    [/米油|サラダ油|揚げ油|なたね油|^油$/, "油"],
+    [/だしパック|和風だし|顆粒だし|かつおだし|昆布だし|^だし$/, "だし"],
+    [/片栗粉/, "片栗粉"],
+    [/米粉/, "米粉"],
+    [/小麦粉|薄力粉/, "小麦粉"],
+    [/いりごま|すりごま|白ごま|黒ごま|^ごま$/, "ごま"],
+    [/はちみつ|蜂蜜/, "はちみつ"],
+    [/塩|粗塩|天然塩/, "塩"]
+  ]);
+
+  function normalizeSeasoningCategory(rawName) {
+    const s = String(rawName || "").replace(/[（(][^）)]*[）)]/g, "").trim();
+    if (!s) return "";
+    // 水・薬味野菜などボトル調味料でないものは欠品扱いしない
+    if (/^(水|お湯|湯|おろし生姜|しょうが|生姜|おろしにんにく|にんにく|ゆず皮|黒胡椒|こしょう|胡椒|七味|一味)$/.test(s)) {
+      return "";
+    }
+    for (const [re, canon] of CANON_SEASONING_RULES) {
+      if (re.test(s)) return canon;
+    }
+    return s;
+  }
+
+  function getActivePantryMap(householdSettings) {
+    const map = new Map();
+    const items = Array.isArray(householdSettings?.pantryItems) ? householdSettings.pantryItems : [];
+    items.forEach((it) => {
+      if (it.status === "out") return;
+      const c1 = normalizeSeasoningCategory(it.category);
+      const c2 = normalizeSeasoningCategory(it.product);
+      if (c1) map.set(c1, it);
+      if (c2 && !map.has(c2)) map.set(c2, it);
+    });
+    return map;
+  }
+
+  function analyzeRecipePantryFit(rec, householdSettings) {
+    const pantryMap = getActivePantryMap(householdSettings);
+    const missing = [];
+    const matched = [];
+    (rec?.seasonings || []).forEach((sg) => {
+      // 粉類・ごま等の汎用副材は調味料欠品ロックから除外（味の決め手調味料で判定）
+      const canon = normalizeSeasoningCategory(sg?.name);
+      if (!canon || /^(粉類|片栗粉|米粉|小麦粉|ごま)$/.test(canon)) return;
+      if (pantryMap.has(canon)) {
+        if (!matched.includes(canon)) matched.push(canon);
+      } else {
+        if (!missing.includes(canon)) missing.push(canon);
+      }
+    });
+    return {
+      allHave: missing.length === 0,
+      missing,
+      matched,
+      pantryMap
+    };
+  }
+
+  function computePantryUnlockSuggestions(allRecipes, householdSettings) {
+    const unlockMap = new Map();
+    (allRecipes || []).forEach((r) => {
+      if (r.dishType === "staple") return;
+      const fit = analyzeRecipePantryFit(r, householdSettings);
+      if (fit.missing.length === 1) {
+        const key = fit.missing[0];
+        const cur = unlockMap.get(key) || { name: key, recipes: [] };
+        cur.recipes.push(r);
+        unlockMap.set(key, cur);
+      }
+    });
+    return Array.from(unlockMap.values())
+      .sort((a, b) => b.recipes.length - a.recipes.length)
+      .slice(0, 2)
+      .map((u) => ({
+        name: u.name,
+        count: u.recipes.length,
+        sampleTitles: u.recipes.slice(0, 2).map((r) => r.title),
+        prUrl: makePrUrl(`無添加 ${u.name}`, "")
+      }));
+  }
+
+  function buildPantryUnlockBannerHtml(allRecipes, householdSettings) {
+    const unlocks = computePantryUnlockSuggestions(allRecipes, householdSettings);
+    if (!unlocks.length) return "";
+    return `
+      <section class="v41-unlock-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <strong style="font-size:12.5px;">🧂 わが家の調味料ストック連動：あと1本で広がるメニュー</strong>
+          <button type="button" class="season-btn-sm" data-open-household-settings="pantry" style="min-height:25px;padding:2px 8px;">${UI_SVG.gear} ストック管理</button>
+        </div>
+        <div style="display:grid;gap:7px;">
+          ${unlocks.map((u) => `
+            <div class="v41-unlock-row">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:12.5px;font-weight:900;">
+                  ＋「${SEC.escapeHtml(u.name)}」があれば、<span style="color:#7c2d12;text-decoration:underline;">あと${u.count}品</span>すぐ作れます！
+                </div>
+                <div class="muted-text" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                  例：${SEC.escapeHtml(u.sampleTitles.join(" ／ "))}
+                </div>
+              </div>
+              <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">
+                <button type="button" class="season-btn-sm" data-v41-filter-unlock="${SEC.escapeHtml(u.name)}" style="min-height:27px;padding:3px 8px;">料理を見る</button>
+                <button type="button" class="season-btn-sm" data-v41-add-pantry="${SEC.escapeHtml(u.name)}" style="min-height:27px;padding:3px 8px;">＋家にある</button>
+                <a href="${SEC.escapeHtml(u.prUrl)}" target="_blank" rel="noopener noreferrer" class="v41-pr-btn">${UI_SVG.cart} 楽天PR</a>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  function filterRecipeGroups(groups, familyProfile, fridgeItems, householdSettings) {
     const q = recipeSearchQ.trim().toLowerCase();
     const qNorm = q ? normalizeDishKey(q) : "";
     const out = [];
@@ -3352,10 +5026,12 @@
           ...v,
           allergenDetail: detectRecipeAllergensDetailed(v.recipe, familyProfile),
           allergenHits: detectRecipeAllergensDetailed(v.recipe, familyProfile).direct,
-          fridgeMatch: matchFridgeForRecipe(v.recipe, fridgeItems)
+          fridgeMatch: matchFridgeForRecipe(v.recipe, fridgeItems),
+          pantryFit: analyzeRecipePantryFit(v.recipe, householdSettings)
         }))
         .filter((v) => {
           const r = v.recipe;
+          if (recipePantryOnly && !v.pantryFit.allHave) return false;
           if (recipeCatFilter !== "all") {
             if (recipeCatFilter === "branch") {
               if (!r.hasBranch && !r.baseGroupId) return false;
@@ -3655,7 +5331,7 @@
     const toolbar = `
       <div class="season-toolbar">
         <div class="season-seg" role="tablist" aria-label="レシピ・献立切替">
-          <button type="button" class="season-seg-btn ${recipeSubMode === "weekly" ? "active" : ""}" data-rc-sub="weekly">${UI_SVG.calendar} 1週間作戦</button>
+          <button type="button" class="season-seg-btn ${recipeSubMode === "weekly" ? "active" : ""}" data-rc-sub="weekly">${UI_SVG.calendar} 買い出し・献立</button>
           <button type="button" class="season-seg-btn ${["recipes", "fta", "discover"].includes(recipeSubMode) ? "active" : ""}" data-rc-sub="recipes">${UI_SVG.book} レシピ図鑑</button>
           <button type="button" class="season-seg-btn ${recipeSubMode === "shopping" ? "active" : ""}" data-rc-sub="shopping">${UI_SVG.cart} 買物リスト</button>
         </div>
@@ -3665,7 +5341,7 @@
             : recipeSubMode === "discover"
               ? `<button type="button" class="season-action-btn" id="rcPhotoThrowBtn">📸 写真ポイ投げ</button>`
               : recipeSubMode === "weekly"
-                ? `<button type="button" class="season-action-btn" id="wkOpenShareBtn">📤 献立シェア</button>`
+                ? `<button type="button" class="season-action-btn" id="rcPostBtn">＋ レシピ追加</button>`
                 : `<button type="button" class="season-action-btn" id="rcPostBtn">＋ 30秒投稿</button>`
         }
       </div>
@@ -3676,1084 +5352,13 @@
       return buildFtaTabHtml(data, allRecipes, familyProfile, toolbar);
     }
 
-    // ① 1週間＆リアルタイムPFC（マイ1週間 ⇄ 📚みんなの1週間献立ギャラリー）
     if (recipeSubMode === "weekly") {
-      const modeSwitchBar = `
-        <div class="season-week-mode-bar">
-          <div class="season-seg" role="tablist">
-            <button type="button" class="season-seg-btn ${weeklyViewMode === "my" ? "active" : ""}" data-wk-mode="my">📅 マイ1週間</button>
-            <button type="button" class="season-seg-btn ${weeklyViewMode === "shared" ? "active" : ""}" data-wk-mode="shared">📚 みんなの1週間 (${sharedPlans.length})</button>
-          </div>
-          <button type="button" class="btn btn-soft btn-sm" id="wkOpenFamilyBtn">👨‍👩‍👧 家族カルテ (${familyProfile.members.length}人)</button>
-        </div>
-      `;
-
-      // 📚 みんなの1週間献立ギャラリー
-      if (weeklyViewMode === "shared") {
-        return `
-          ${toolbar}
-          ${modeSwitchBar}
-          <div class="season-notice-box">
-            💡 誰かが組んだ「食材使い切り7日間」を丸ごと／曜日別で取り込んで自由に足し引きできます。取り込み時にあなたの<strong>人数倍率（${familyProfile.servings}人前）・マイ味覚・アレルギー設定</strong>へ自動フィットします！
-          </div>
-          ${sharedPlans
-            .map((pl) => {
-              const pShop = buildAggregatedShopping(pl.weekMeals, allRecipes, 1, [], myTastePref);
-              const pNut = computeNutritionSummary(pl.weekMeals, allRecipes, "week", 0, familyProfile, myTastePref);
-              const allergenSlots = [];
-              (pl.weekMeals || []).forEach((d, dIdx) => {
-                ["breakfast", "lunch", "dinner"].forEach((mk) => {
-                  getMealRecipeIds(d?.[mk]).forEach((rid) => {
-                    const rec = allRecipes.find((x) => x.id === rid);
-                    const hits = detectRecipeAllergens(rec, familyProfile);
-                    if (hits.length) allergenSlots.push(`${DAYS_JP[dIdx]}:${hits.join("/")}`);
-                  });
-                });
-              });
-
-              return `
-                <article class="season-shared-card">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                    <span class="season-badge is-orange">👤 ${SEC.escapeHtml(pl.author || "")}（${SEC.escapeHtml(pl.area || "")}）</span>
-                    <span class="muted-text" style="font-size:11px;">${SEC.escapeHtml(pl.createdAt || "")}</span>
-                  </div>
-                  <strong style="font-size:14.5px;line-height:1.35;">${SEC.escapeHtml(pl.title)}</strong>
-                  ${pl.basedOnTitle ? `<div class="season-credit-line">🤝 参考元：${SEC.escapeHtml(pl.basedOnTitle)}</div>` : ""}
-                  <p style="margin:0;font-size:12px;line-height:1.55;color:var(--ink-sub);">${SEC.escapeHtml(pl.note || "")}</p>
-
-                  <div class="season-shared-metrics">
-                    <span class="season-metric-pill is-accent">🥬 全${pShop.ingredients.length}食材で7日間</span>
-                    <span class="season-metric-pill">🔥 平均 ${pNut.kcal}kcal</span>
-                    <span class="season-metric-pill">🧂 塩分 ${pNut.saltG}g</span>
-                    <span class="season-metric-pill">📥 参考にした人 ${Number(pl.importedCount || 0)}人</span>
-                  </div>
-
-                  <div class="season-auto-tags">
-                    ${(pl.tags || []).map((t) => `<span class="season-auto-chip">#${SEC.escapeHtml(t)}</span>`).join("")}
-                  </div>
-
-                  ${
-                    allergenSlots.length
-                      ? `<div class="season-allergen-warn">⚠️ あなたのNG/直接アレルゲン該当が${allergenSlots.length}枠あります（取り込み時に自動で安全レシピへ差し替えます）</div>`
-                      : ""
-                  }
-
-                  <div class="season-shared-days-mini">
-                    ${DAYS_JP.map((d, idx) => {
-                      const dinId = pl.weekMeals?.[idx]?.dinner?.main || "";
-                      const dinRec = allRecipes.find((x) => x.id === dinId);
-                      const shortNm = dinRec ? dinRec.title.slice(0, 4) : "設定済";
-                      return `<button type="button" class="season-shared-day-cell" data-import-plan-day="${SEC.escapeHtml(pl.id)}::${idx}" title="${d}曜の内容を見る・取り込む"><div>${d}</div><div class="muted-text" style="font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${SEC.escapeHtml(shortNm)}</div></button>`;
-                    }).join("")}
-                  </div>
-
-                  <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:7px;">
-                    <button type="button" class="btn btn-primary btn-sm" data-import-plan-all="${SEC.escapeHtml(pl.id)}">📥 7日間まるごと取り込む</button>
-                    <button type="button" class="btn btn-soft btn-sm" data-import-plan-day="${SEC.escapeHtml(pl.id)}::0">📅 曜日を選んで取込</button>
-                  </div>
-                </article>
-              `;
-            })
-            .join("")}
-        `;
-      }
-
-      // 📅 マイ1週間献立＆リアルタイムPFC（v2.8：今日の1食・エイドLv・3調理スタイル・家族別盛り付け）
-      const dayObj = weekMeals[selectedDayIdx] || { breakfast: createEmptyMeal(), lunch: createEmptyMeal(), dinner: createEmptyMeal() };
-      const mealObj = dayObj[selectedMealKey] || createEmptyMeal();
-      const nut = computeNutritionSummary(weekMeals, allRecipes, nutScope, selectedDayIdx, familyProfile, myTastePref);
-      const weekAvgNut = computeNutritionSummary(weekMeals, allRecipes, "week", selectedDayIdx, familyProfile, myTastePref);
-      const fiberCalcAvg = Math.round((nut.fiber + nut.calc) / 2);
-      const ngTotal = familyProfile.allergens.length + familyProfile.ngIngredients.length;
-      const urgentCount = fridgeItems.filter((x) => x.urgent).length;
-
-      // ⚡ 今日の次の1食 0秒ショートカット
-      const nowD = new Date();
-      const todayIdx = (nowD.getDay() + 6) % 7;
-      const hr = nowD.getHours();
-      const nextMealKey = hr < 10 ? "breakfast" : hr < 15 ? "lunch" : "dinner";
-      const nextMealLabel = (MEAL_DEFS.find((m) => m.key === nextMealKey) || MEAL_DEFS[2]).label;
-      const todayMealObj = weekMeals[todayIdx]?.[nextMealKey] || createEmptyMeal();
-      const todayRecs = getMealRecipeIds(todayMealObj).map((id) => allRecipes.find((x) => x.id === id)).filter(Boolean);
-      const primaryCookRec = todayRecs[0] || null;
-
-      // 📈 エイドLv ＆ 👨‍👩‍👧 家族別盛り付けプラン
-      const aidInfo = typeof STORE.computeAidLevel === "function"
-        ? STORE.computeAidLevel(familyProfile)
-        : { level: 1, score: 25, label: "Lv.1 ゼロ入力標準", nextHint: "" };
-      const servingPlan = typeof STORE.computeFamilyServingPlan === "function"
-        ? STORE.computeFamilyServingPlan(familyProfile.members, weekAvgNut)
-        : { plans: [], recommendedServings: familyProfile.servings };
-
-      return `
-        ${toolbar}
-
-        <div class="v3-top-strip">
-          <div class="v3-strip-meta">
-            <span><strong>${familyProfile.servings}人前</strong></span>
-            <span>·</span>
-            <span><strong>${nut.kcal}</strong>/${familyProfile.kcalGoal}kcal</span>
-            <span>·</span>
-            <span>塩${nut.saltG}g</span>
-            <button type="button" class="season-btn-sm ${weekPanelOpen ? "is-active" : ""}" data-wk-panel-toggle="1" style="min-height:26px;padding:3px 8px;">
-              ${UI_SVG.chart} 栄養
-            </button>
-          </div>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <button type="button" class="v3-icon-btn" data-open-household-settings="1" aria-label="基本設定">${UI_SVG.gear}</button>
-          </div>
-        </div>
-
-        <div class="season-wk-drawer" style="${weekPanelOpen ? "" : "display:none;"}">
-          ${modeSwitchBar}
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-            <strong style="font-size:12px;">栄養バランス（1人前）</strong>
-            <div class="season-scope-pill" role="tablist">
-              <button type="button" class="season-scope-btn ${nutScope === "day" ? "active" : ""}" data-nut-scope="day">${DAYS_JP[selectedDayIdx]}曜</button>
-              <button type="button" class="season-scope-btn ${nutScope === "week" ? "active" : ""}" data-nut-scope="week">7日平均</button>
-            </div>
-          </div>
-          <div class="season-pfc-bar">
-            <div class="season-pfc-p" style="width:${nut.pPct}%;"></div>
-            <div class="season-pfc-f" style="width:${nut.fPct}%;"></div>
-            <div class="season-pfc-c" style="width:${nut.cPct}%;"></div>
-          </div>
-          <div class="season-pfc-legend">
-            <span style="color:#EA580C;">P ${nut.pPct}% (${nut.p}g)</span>
-            <span style="color:#CA8A04;">F ${nut.fPct}% (${nut.f}g)</span>
-            <span style="color:#2563EB;">C ${nut.cPct}% (${nut.c}g)</span>
-          </div>
-          <div class="season-nutri-grid">
-            <div class="season-nutri-item"><div style="display:flex;justify-content:space-between;"><span>VitD</span><span>${nut.vitD}%</span></div><div class="season-nutri-track"><div class="season-nutri-fill is-orange" style="width:${nut.vitD}%;"></div></div></div>
-            <div class="season-nutri-item"><div style="display:flex;justify-content:space-between;"><span>VitC</span><span>${nut.vitC}%</span></div><div class="season-nutri-track"><div class="season-nutri-fill" style="width:${nut.vitC}%;"></div></div></div>
-            <div class="season-nutri-item"><div style="display:flex;justify-content:space-between;"><span>鉄分</span><span>${nut.iron}%</span></div><div class="season-nutri-track"><div class="season-nutri-fill is-orange" style="width:${nut.iron}%;"></div></div></div>
-            <div class="season-nutri-item"><div style="display:flex;justify-content:space-between;"><span>繊維・Ca</span><span>${fiberCalcAvg}%</span></div><div class="season-nutri-track"><div class="season-nutri-fill" style="width:${fiberCalcAvg}%;"></div></div></div>
-          </div>
-          ${servingPlan.plans.length ? `
-            <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <button type="button" class="season-chip ${nutPersonIdx === -1 ? "active" : ""}" data-v3-person="-1">1週間全体</button>
-              ${servingPlan.plans.map((p, idx) => `<button type="button" class="season-chip ${nutPersonIdx === idx ? "active" : ""}" data-v3-person="${idx}">${SEC.escapeHtml(p.label.slice(0, 8))}</button>`).join("")}
-            </div>
-            ${nutPersonIdx >= 0 && servingPlan.plans[nutPersonIdx] ? `
-              <div style="font-size:11.5px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 9px;">
-                <strong>${SEC.escapeHtml(servingPlan.plans[nutPersonIdx].label)}</strong>：目標 ${servingPlan.plans[nutPersonIdx].targetKcal}kcal / 塩分上限 ${servingPlan.plans[nutPersonIdx].targetSaltMax}g（主食×${servingPlan.plans[nutPersonIdx].stapleMult}・主菜×${servingPlan.plans[nutPersonIdx].mainMult}）
-              </div>
-            ` : ""}
-          ` : ""}
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:center;gap:6px;">
-              <span style="font-size:11.5px;font-weight:800;">人数</span>
-              <button type="button" class="season-servings-btn" data-serv-delta="-0.5">−</button>
-              <span style="font-size:12px;font-weight:800;">${familyProfile.servings}人前</span>
-              <button type="button" class="season-servings-btn" data-serv-delta="0.5">＋</button>
-            </div>
-            <button type="button" class="season-btn-sm" data-open-household-settings="1">${UI_SVG.gear} 基本設定</button>
-          </div>
-        </div>
-
-        <div class="v3-board-switcher is-three" role="tablist" aria-label="表示切替">
-          <button type="button" class="v3-board-tab ${weekBoardPane === "timeline" ? "active" : ""}" data-v3-pane="timeline">${UI_SVG.calendar} 1週間一覧</button>
-          <button type="button" class="v3-board-tab ${weekBoardPane === "list" ? "active" : ""}" data-v3-pane="list">${UI_SVG.list} 作るリスト</button>
-          <button type="button" class="v3-board-tab ${weekBoardPane === "build" ? "active" : ""}" data-v3-pane="build">${UI_SVG.sliders} 献立を組む</button>
-        </div>
-
-        ${weekBoardPane === "build" ? (() => {
-          const favIds = Array.isArray(data?.householdSettings?.favoriteRecipeIds) ? data.householdSettings.favoriteRecipeIds : [];
-          const urgentNames = (fridgeItems || []).filter((x) => x.urgent).map((x) => x.name);
-          const mainRecipes = (allRecipes || []).filter((r) => (r.dishType || "main") === "main");
-          const sm = getCurrentSeasonMeta();
-          const catDefs = [
-            { id: "chicken", label: "鶏肉", re: /鶏|とり|チキン/ },
-            { id: "pork", label: "豚肉", re: /豚|ぶた|ポーク/ },
-            { id: "fish", label: "魚", re: /鮭|さけ|ぶり|さば|魚|じゃこ/ },
-            { id: "noodle", label: "丼・麺", re: /丼|麺|うどん|パスタ|カレー/ },
-            { id: "veg", label: "旬・急ぎ野菜から", re: /.*/ }
-          ];
-          const getCatPool = (catId) => {
-            const def = catDefs.find((c) => c.id === catId);
-            if (!def || catId === "veg") return mainRecipes.length ? mainRecipes : allRecipes;
-            const hit = mainRecipes.filter((r) => def.re.test(`${r.title} ${(r.ingredients || []).map((i) => i.name).join(" ")}`));
-            return hit.length ? hit : mainRecipes;
-          };
-
-          // 入口：デカい4ボタン
-          if (!builderMode || builderStep === 1) {
-            return `
-              <section class="v3-build-stage">
-                <div class="v3-build-head">
-                  <div>
-                    <strong style="font-size:15px;">今週の献立、どう決める？</strong>
-                    <div class="muted-text" style="font-size:11.5px;margin-top:2px;">選んだ流れに沿ってベース案を作ります（最後に確認できます）</div>
-                  </div>
-                </div>
-
-                <div class="v3-entry-grid">
-                  <button type="button" class="v3-entry-card is-accent" data-v3-bmode="auto">
-                    <span class="v3-entry-ico">${UI_SVG.sliders}</span>
-                    <strong>お任せで選ぶ</strong>
-                    <span>気分だけ選んで即ベース作成</span>
-                  </button>
-                  <button type="button" class="v3-entry-card" data-v3-bmode="anchor">
-                    <span class="v3-entry-ico">${UI_SVG.chef}</span>
-                    <strong>一品目から決める</strong>
-                    <span>写真から1品選んで派生</span>
-                  </button>
-                  <button type="button" class="v3-entry-card" data-v3-bmode="ingredient">
-                    <span class="v3-entry-ico">${UI_SVG.cart}</span>
-                    <strong>食材から決める</strong>
-                    <span>${sm.label}の旬写真から使い切る</span>
-                  </button>
-                  <button type="button" class="v3-entry-card" data-v3-bmode="routine">
-                    <span class="v3-entry-ico">${UI_SVG.star}</span>
-                    <strong>普段のメニューから</strong>
-                    <span>定番${favIds.length}品＋NEW1〜2品</span>
-                  </button>
-                </div>
-
-                <button type="button" class="season-btn-sm" data-open-household-settings="routine" style="justify-content:center;">${UI_SVG.gear} 生活リズム・主食・調味料ストックを変える</button>
-              </section>
-            `;
-          }
-
-          // ルート1：お任せで選ぶ
-          if (builderMode === "auto" && builderStep === 2) {
-            return `
-              <section class="v3-build-stage">
-                <div class="v3-build-head">
-                  <strong style="font-size:14.5px;">お任せ：今週の気分は？</strong>
-                  <button type="button" class="season-btn-sm" data-v3-breset="1">入口に戻る</button>
-                </div>
-                <div style="display:grid;gap:8px;">
-                  <button type="button" class="v3-fta-choice" data-v3-bauto-mood="fav">
-                    <strong>定番中心 ＋ NEWを1〜2品</strong>
-                    <span>レシピ見ずに作れる定番をベースに少しだけ新鮮さを足す</span>
-                  </button>
-                  <button type="button" class="v3-fta-choice" data-v3-bauto-mood="balance">
-                    <strong>${sm.label}の旬バランス重視</strong>
-                    <span>今の季節に合う食材を中心に肉・魚をバランスよく編成</span>
-                  </button>
-                  <button type="button" class="v3-fta-choice" data-v3-bauto-mood="quick">
-                    <strong>とにかく時短・ラク重視</strong>
-                    <span>15分前後の手軽なメニューを優先してベースを作る</span>
-                  </button>
-                </div>
-              </section>
-            `;
-          }
-
-          // ルート2：一品目から決める（21:主材 -> 22:掛け合わせ -> 23:3列写真カード -> 24:案B×案A中継）
-          if (builderMode === "anchor" && builderStep === 21) {
-            return `
-              <section class="v3-build-stage">
-                <div class="v3-build-head">
-                  <strong style="font-size:14.5px;">一品目：まず何を食べたい？</strong>
-                  <button type="button" class="season-btn-sm" data-v3-breset="1">入口に戻る</button>
-                </div>
-                <div class="v3-wiz-grid">
-                  ${catDefs.map((c) => `
-                    <button type="button" class="v3-wiz-card" data-v3-bcat="${c.id}">
-                      <strong>${c.label}</strong>
-                      <span class="muted-text" style="font-size:11px;">${getCatPool(c.id).length}品</span>
-                    </button>
-                  `).join("")}
-                </div>
-              </section>
-            `;
-          }
-
-          if (builderMode === "anchor" && builderStep === 22) {
-            const catPool = getCatPool(builderCat);
-            const pairCounts = new Map();
-            catPool.forEach((r) => {
-              extractRecipeCanonIngredients(r).forEach((ing) => {
-                if (/鶏|豚|牛|肉|ぶり|鮭|さば|魚/.test(ing) && builderCat !== "veg") return;
-                pairCounts.set(ing, (pairCounts.get(ing) || 0) + 1);
-              });
-            });
-            const pairList = Array.from(pairCounts.entries())
-              .sort((a, b) => (urgentNames.includes(b[0]) ? 1 : 0) - (urgentNames.includes(a[0]) ? 1 : 0) || b[1] - a[1])
-              .slice(0, 11);
-            const catLabel = catDefs.find((c) => c.id === builderCat)?.label || "";
-            return `
-              <section class="v3-build-stage">
-                <div class="v3-build-head">
-                  <strong style="font-size:14.5px;">${SEC.escapeHtml(catLabel)} × 何と合わせる？</strong>
-                  <button type="button" class="season-btn-sm" data-v3-bstep="21">戻る</button>
-                </div>
-                <div class="v3-photo-grid-3">
-                  <button type="button" class="v3-photo-card" data-v3-bpair="">
-                    <div class="v3-photo-wrap v3-photo-all">
-                      <div style="display:grid;place-items:center;gap:4px;color:#ea580c;">
-                        ${UI_SVG.book}
-                        <strong style="font-size:12px;">すべて見る</strong>
-                      </div>
-                      <span class="v3-photo-badge is-bl">${catPool.length}品</span>
-                    </div>
-                    <div class="v3-photo-body">
-                      <div class="v3-photo-title">${SEC.escapeHtml(catLabel)}ぜんぶ</div>
-                      <div class="v3-photo-sub">写真から一覧で選ぶ</div>
-                    </div>
-                  </button>
-                  ${pairList.map(([ing, cnt]) => {
-                    const vm = findIngredientVisualMeta(ing, data, allRecipes);
-                    const isUrg = urgentNames.includes(ing);
-                    return `
-                      <button type="button" class="v3-photo-card ${isUrg ? "is-selected" : ""}" data-v3-bpair="${SEC.escapeHtml(ing)}">
-                        <div class="v3-photo-wrap">
-                          ${vm.img ? `<img src="${SEC.escapeHtml(vm.img)}" alt="${SEC.escapeHtml(ing)}" loading="lazy" />` : `<div class="v3-photo-empty">${UI_SVG.chef}</div>`}
-                          <span class="v3-photo-badge is-tl">${SEC.escapeHtml(vm.catLabel)}</span>
-                          ${isUrg ? `<span class="v3-photo-badge is-tr is-accent">急ぎ</span>` : ""}
-                          <span class="v3-photo-badge is-bl">${cnt}品</span>
-                        </div>
-                        <div class="v3-photo-body">
-                          <div class="v3-photo-title">${SEC.escapeHtml(ing)}</div>
-                          ${vm.sub ? `<div class="v3-photo-sub">${SEC.escapeHtml(vm.sub)}</div>` : ""}
-                        </div>
-                      </button>
-                    `;
-                  }).join("")}
-                </div>
-              </section>
-            `;
-          }
-
-          if (builderMode === "anchor" && builderStep === 23) {
-            const catPool = getCatPool(builderCat);
-            const filtered = builderPair
-              ? catPool.filter((r) => extractRecipeCanonIngredients(r).includes(builderPair) || r.title.includes(builderPair))
-              : catPool;
-            const rawList = filtered.length ? filtered : catPool;
-            const list = [...rawList].sort((a, b) => {
-              if (builderSortBy === "quick") return Number(a.timeMin || a.cookTime || 25) - Number(b.timeMin || b.cookTime || 25);
-              if (builderSortBy === "cost") return getRecipeCostTier(a).rank - getRecipeCostTier(b).rank;
-              return scoreRecipeBySeason(b, sm).score - scoreRecipeBySeason(a, sm).score;
-            });
-            const catLabel = catDefs.find((c) => c.id === builderCat)?.label || "";
-            return `
-              <section class="v3-build-stage">
-                <div class="v3-build-head">
-                  <strong style="font-size:14px;">1品目を選ぶ（${SEC.escapeHtml(catLabel)}${builderPair ? ` × ${SEC.escapeHtml(builderPair)}` : ""}）</strong>
-                  <button type="button" class="season-btn-sm" data-v3-bstep="22">戻る</button>
-                </div>
-                <div class="v3-filter-bar">
-                  <div class="v3-filter-pills">
-                    <button type="button" class="v3-filter-pill ${builderSortBy === "season" ? "active" : ""}" data-v3-bsort="season">${sm.badge}順</button>
-                    <button type="button" class="v3-filter-pill ${builderSortBy === "cost" ? "active" : ""}" data-v3-bsort="cost">節約順</button>
-                    <button type="button" class="v3-filter-pill ${builderSortBy === "quick" ? "active" : ""}" data-v3-bsort="quick">時短順</button>
-                  </div>
-                  <span class="muted-text" style="font-size:11px;">${list.length}品</span>
-                </div>
-                <div class="v3-photo-grid-3">
-                  ${list.slice(0, 30).map((r) => renderVisualRecipeCard3Col(r, {
-                    isFav: favIds.includes(r.id),
-                    dataAttr: `data-v3-banchor="${SEC.escapeHtml(r.id)}"`
-                  })).join("")}
-                </div>
-              </section>
-            `;
-          }
-
-          if (builderMode === "anchor" && builderStep === 24) {
-            const anchorRec = (allRecipes || []).find((r) => r.id === builderAnchorRecId) || mainRecipes[0];
-            const bridge = findBridgeCandidates(anchorRec, allRecipes);
-            const sharedLabel = bridge.sharedIngs.slice(0, 2).join("・") || "食材";
-            const aSrc = anchorRec ? safeImgSrc(anchorRec.img) : "";
-            const chosenSecond = bridge.items.find((x) => x.rec.id === builderSecondRecId);
-
-            return `
-              <section class="v3-build-stage">
-                <div class="v3-build-head">
-                  <strong style="font-size:14.5px;">1品目が決まりました！</strong>
-                  <button type="button" class="season-btn-sm" data-v3-bstep="23">1品目を変える</button>
-                </div>
-
-                ${anchorRec ? `
-                  <div class="v3-anchor-summary">
-                    ${aSrc ? `<img class="v3-mini-thumb" src="${SEC.escapeHtml(aSrc)}" alt="" />` : ""}
-                    <div style="min-width:0;flex:1;">
-                      <span class="v3-derive-tag is-anchor">1品目（決定）</span>
-                      <div style="font-size:13px;font-weight:800;margin-top:2px;">${SEC.escapeHtml(anchorRec.title)}</div>
-                    </div>
-                  </div>
-                ` : ""}
-
-                <div style="display:grid;gap:7px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                    <strong style="font-size:13px;">① ${SEC.escapeHtml(sharedLabel)}が余ります。2品目どれに繋げる？</strong>
-                    <span class="muted-text" style="font-size:11px;">任意</span>
-                  </div>
-                  ${bridge.items.length ? `
-                    <div class="v3-photo-grid-3">
-                      ${bridge.items.slice(0, 6).map(({ rec, hitIng, cost }) => {
-                        const on = builderSecondRecId === rec.id;
-                        const typeLabel = rec.dishType === "soup" ? "汁物" : rec.dishType === "side" || rec.dishType === "prep" ? "副菜" : "主菜";
-                        return renderVisualRecipeCard3Col(rec, {
-                          isFav: favIds.includes(rec.id),
-                          isSelected: on,
-                          tlBadge: `${hitIng}つなぎ`,
-                          tlCls: "is-low",
-                          trBadge: on ? "2品目" : "",
-                          blText: `${typeLabel}·${cost.label}`,
-                          dataAttr: `data-v3-bsecond="${SEC.escapeHtml(rec.id)}"`
-                        });
-                      }).join("")}
-                    </div>
-                  ` : `<div class="muted-text" style="font-size:12px;">同じ食材のつなぎ候補は少ないため、そのまま下の方向性から組めます。</div>`}
-                </div>
-
-                <div style="display:grid;gap:7px;padding-top:8px;border-top:1px dashed var(--line);">
-                  <strong style="font-size:13px;">② 残りの日${chosenSecond ? "（あと3日）" : "（あと4日）"}、どう組む？</strong>
-                  <div style="display:grid;gap:7px;">
-                    <button type="button" class="v3-fta-choice is-budget" data-v3-banchor-go="budget">
-                      <strong>節約・普段使いで余り食材を回す</strong>
-                      <span>寒ぶり・鍋などの高め食材を完全ロックしてコスパ重視で編成</span>
-                    </button>
-                    <button type="button" class="v3-fta-choice" data-v3-banchor-go="routine">
-                      <strong>普段の定番メニューで埋める</strong>
-                      <span>レシピを見ずに作れる★定番を最優先＋普段使いで埋める</span>
-                    </button>
-                    <button type="button" class="v3-fta-choice" data-v3-banchor-go="treat">
-                      <strong>週末だけちょっとごちそう（魚・鍋あり）</strong>
-                      <span>平日は節約ロック、最終日だけ魚や鍋のごちそう枠を解禁</span>
-                    </button>
-                  </div>
-                </div>
-              </section>
-            `;
-          }
-
-          // ルート3：食材から決める（『旬のもの』統一3列写真カード＋オレンジ絞り込みピル）
-          if (builderMode === "ingredient" && builderStep === 2) {
-            const ingCounts = new Map();
-            (allRecipes || []).forEach((r) => {
-              extractRecipeCanonIngredients(r).forEach((ing) => ingCounts.set(ing, (ingCounts.get(ing) || 0) + 1));
-            });
-            const allCards = Array.from(new Set([
-              ...urgentNames,
-              ...Array.from(ingCounts.entries()).sort((a, b) => b[1] - a[1]).map((x) => x[0])
-            ]))
-              .slice(0, 18)
-              .map((ing) => ({
-                ing,
-                cnt: ingCounts.get(ing) || 0,
-                isUrg: urgentNames.includes(ing),
-                ...findIngredientVisualMeta(ing, data, allRecipes)
-              }));
-            const visibleCards = builderIngFilter === "all" ? allCards : allCards.filter((c) => c.cat === builderIngFilter);
-            const cntVeg = allCards.filter((c) => c.cat === "veg").length;
-            const cntMf = allCards.filter((c) => c.cat === "meat_fish").length;
-            const cntOt = allCards.filter((c) => c.cat === "other").length;
-
-            return `
-              <section class="v3-build-stage">
-                <div class="v3-build-head">
-                  <strong style="font-size:14.5px;">使い切りたい食材を選ぶ（1〜3品）</strong>
-                  <button type="button" class="season-btn-sm" data-v3-breset="1">入口に戻る</button>
-                </div>
-
-                <div class="v3-filter-bar">
-                  <div class="v3-filter-pills">
-                    <button type="button" class="v3-filter-pill ${builderIngFilter === "all" ? "active" : ""}" data-v3-ingf="all">すべて (${allCards.length})</button>
-                    <button type="button" class="v3-filter-pill ${builderIngFilter === "veg" ? "active" : ""}" data-v3-ingf="veg">野菜 (${cntVeg})</button>
-                    <button type="button" class="v3-filter-pill ${builderIngFilter === "meat_fish" ? "active" : ""}" data-v3-ingf="meat_fish">肉・魚 (${cntMf})</button>
-                    <button type="button" class="v3-filter-pill ${builderIngFilter === "other" ? "active" : ""}" data-v3-ingf="other">他 (${cntOt})</button>
-                  </div>
-                </div>
-
-                <div class="v3-photo-grid-3">
-                  ${visibleCards.map((c) => {
-                    const on = builderPickedIngs.includes(c.ing);
-                    return `
-                      <button type="button" class="v3-photo-card ${on ? "is-selected" : ""}" data-v3-bing="${SEC.escapeHtml(c.ing)}">
-                        <div class="v3-photo-wrap">
-                          ${c.img ? `<img src="${SEC.escapeHtml(c.img)}" alt="${SEC.escapeHtml(c.ing)}" loading="lazy" />` : `<div class="v3-photo-empty">${UI_SVG.chef}</div>`}
-                          <span class="v3-photo-badge is-tl">${SEC.escapeHtml(c.catLabel)}</span>
-                          ${on ? `<span class="v3-photo-badge is-tr is-accent">選択中</span>` : c.isUrg ? `<span class="v3-photo-badge is-tr is-high">急ぎ</span>` : ""}
-                          <span class="v3-photo-badge is-bl">${c.cnt}品作れる</span>
-                        </div>
-                        <div class="v3-photo-body">
-                          <div class="v3-photo-title">${SEC.escapeHtml(c.ing)}</div>
-                          ${c.sub ? `<div class="v3-photo-sub">${SEC.escapeHtml(c.sub)}</div>` : ""}
-                        </div>
-                      </button>
-                    `;
-                  }).join("")}
-                </div>
-
-                <button type="button" class="btn btn-primary" data-v3-bing-go="1">
-                  ${builderPickedIngs.length ? `選んだ${builderPickedIngs.length}食材（${SEC.escapeHtml(builderPickedIngs.join("・"))}）で組む` : `${sm.label}の旬食材でベース案を作る`}
-                </button>
-              </section>
-            `;
-          }
-
-          // ルート4：普段のメニューから決める（3列写真カード・季節優先）
-          if (builderMode === "routine" && builderStep === 2) {
-            const favData = getSeasonSortedFavorites(allRecipes, favIds);
-            const fallbackMains = mainRecipes
-              .map((r) => ({ rec: r, ...scoreRecipeBySeason(r, sm) }))
-              .sort((a, b) => b.score - a.score)
-              .slice(0, 12);
-            const list = favData.items.length ? favData.items : fallbackMains;
-            return `
-              <section class="v3-build-stage">
-                <div class="v3-build-head">
-                  <div>
-                    <strong style="font-size:14.5px;">普段のメニューから選ぶ（${sm.badge}優先）</strong>
-                    <div class="muted-text" style="font-size:11.5px;">${favData.items.length ? "今週入れたい定番をタップ（残りはNEWで自動補充）" : "定番未登録のため、今の季節のおすすめ候補を表示中"}</div>
-                  </div>
-                  <button type="button" class="season-btn-sm" data-v3-breset="1">入口に戻る</button>
-                </div>
-                <div class="v3-photo-grid-3">
-                  ${list.map(({ rec, isInSeason }) => {
-                    const on = builderPickedFavs.includes(rec.id);
-                    return renderVisualRecipeCard3Col(rec, {
-                      isFav: favIds.includes(rec.id),
-                      isSelected: on,
-                      tlBadge: isInSeason ? sm.badge : favIds.includes(rec.id) ? "定番" : "候補",
-                      tlCls: isInSeason ? "is-season" : "is-fav",
-                      trBadge: on ? "採用" : "",
-                      dataAttr: `data-v3-bfav="${SEC.escapeHtml(rec.id)}"`
-                    });
-                  }).join("")}
-                </div>
-                <button type="button" class="btn btn-primary" data-v3-bfav-go="1">
-                  ${builderPickedFavs.length ? `選んだ${builderPickedFavs.length}品＋NEWでベース案を作る` : "季節の定番中心でベース案を作る"}
-                </button>
-              </section>
-            `;
-          }
-
-          // 全ルート共通・Step 4：「これをベースで行く？」最終確認画面
-          const meta = builderDerived?.meta || [];
-          const curBudget = builderDerived?.opts?.budgetMode || builderBudgetMode || "budget";
-          return `
-            <section class="v3-build-stage">
-              <div class="v3-build-head">
-                <div>
-                  <span class="v3-derive-tag is-anchor">${SEC.escapeHtml(builderDerived?.modeTitle || "ベース案")}</span>
-                  <strong style="font-size:15px;display:block;margin-top:4px;">これをベースで行く？</strong>
-                </div>
-                <button type="button" class="season-btn-sm" data-v3-breset="1">作り直す</button>
-              </div>
-
-              <div class="v3-confirm-bar">
-                <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                  ${[
-                    { id: "budget", label: "節約ロック" },
-                    { id: "routine", label: "定番優先" },
-                    { id: "treat", label: "週末ごちそう" }
-                  ].map((bm) => `<button type="button" class="v3-filter-pill ${curBudget === bm.id ? "active" : ""}" data-v3-bbudget="${bm.id}">${bm.label}</button>`).join("")}
-                </div>
-                <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
-                  ${[
-                    { id: "full", label: "一汁二菜" },
-                    { id: "one_soup", label: "一汁一菜" },
-                    { id: "main_only", label: "主菜のみ" }
-                  ].map((st) => `<button type="button" class="season-chip ${strategyStyle === st.id ? "active" : ""}" data-v3-bstyle="${st.id}">${st.label}</button>`).join("")}
-                  <span class="muted-text" style="font-size:11px;margin-left:4px;">自炊</span>
-                  <button type="button" class="season-servings-btn" data-v3-bdays="-1">−</button>
-                  <strong style="font-size:12px;">${builderCookDays}日</strong>
-                  <button type="button" class="season-servings-btn" data-v3-bdays="1">＋</button>
-                </div>
-              </div>
-
-              <div style="display:grid;gap:7px;">
-                ${meta.filter((m) => m.mainRec).map((m) => {
-                  const src = safeImgSrc(m.mainRec.img);
-                  const isFav = favIds.includes(m.mainRec.id);
-                  const cost = getRecipeCostTier(m.mainRec);
-                  return `
-                    <div class="v3-derive-row">
-                      <div class="v3-day-badge">${DAYS_JP[m.dayIdx]}</div>
-                      ${src ? `<img class="v3-mini-thumb" src="${SEC.escapeHtml(src)}" alt="" />` : ""}
-                      <div style="flex:1;min-width:0;">
-                        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-                          <span class="v3-derive-tag ${m.dayIdx === 0 ? "is-anchor" : ""}">${SEC.escapeHtml(m.reason)}</span>
-                          <span class="v3-cost-pill is-${cost.tier}">${cost.label}</span>
-                          ${isFav ? `<span class="v3-fav-badge">定番</span>` : `<span class="v3-new-badge">NEW</span>`}
-                          ${m.sideRec ? `<span class="v3-mini-chip">副付</span>` : ""}
-                          ${m.soupRec ? `<span class="v3-mini-chip">汁付</span>` : ""}
-                        </div>
-                        <div style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${SEC.escapeHtml(m.mainRec.title)}</div>
-                      </div>
-                      <button type="button" class="v3-icon-btn" data-v3-bswap="${m.dayIdx}" title="別案に入替">${UI_SVG.swap}</button>
-                    </div>
-                  `;
-                }).join("")}
-              </div>
-
-              <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;padding-top:4px;">
-                <button type="button" class="btn btn-soft" data-v3-breset="1">決め直す</button>
-                <button type="button" class="btn btn-primary" data-v3-bconfirm="1">このベースで決定する</button>
-              </div>
-            </section>
-          `;
-        })() : ""}
-
-        ${weekBoardPane === "list" ? (() => {
-          const prepItems = buildPrepJudgeItems(weekMeals, allRecipes, data?.v3Masters?.prepScience);
-          const slotDefs = [
-            { key: "main", label: "主菜" },
-            { key: "side", label: "副菜" },
-            { key: "soup", label: "汁物" }
-          ];
-          const allCookItems = [];
-          for (let d = 0; d < 7; d++) {
-            const dObj = weekMeals[d]?.dinner || {};
-            if (dObj.quickMode) continue;
-            slotDefs.forEach(({ key, label }) => {
-              const rid = dObj[key];
-              if (!rid) return;
-              const rec = allRecipes.find((r) => r.id === rid);
-              if (rec) {
-                allCookItems.push({
-                  dayIdx: d,
-                  dayLabel: `${DAYS_JP[d]}曜`,
-                  slotKey: key,
-                  slotLabel: label,
-                  rec,
-                  cookKey: `item::${d}::${key}::${rec.id}`
-                });
-              }
-            });
-          }
-
-          const prepBatches = buildPrepBatchGroups(allCookItems, prepItems, familyProfile?.servings || 1);
-          const batchByIng = new Map(prepBatches.map((g) => [g.name, g]));
-
-          const renderBatchTaskRow = (t) => {
-            const done = cookedPlanKeys.includes(t.cookKey);
-            const usageSummary = t.usages.map((u) => `${u.dayLabel.replace("曜", "")}:${u.title.slice(0, 10)}`).join(" ／ ");
-            const isMerged = t.usages.length >= 2;
-            return `
-              <div class="v3-batch-row ${done ? "is-done" : ""} ${isMerged ? "is-merged" : ""}">
-                <label class="v3-batch-main">
-                  <input type="checkbox" data-v3-cooked="${SEC.escapeHtml(t.cookKey)}" ${done ? "checked" : ""} />
-                  <div class="v3-batch-body">
-                    <div class="v3-batch-head">
-                      <span class="v3-batch-label">${SEC.escapeHtml(t.label)}</span>
-                      ${t.totalQtyText ? `<span class="v3-qty-pill">${SEC.escapeHtml(t.totalQtyText)}</span>` : ""}
-                      ${isMerged ? `<span class="v3-merge-badge">${t.usages.length}品まとめ</span>` : ""}
-                    </div>
-                    <div class="v3-batch-usages">${SEC.escapeHtml(usageSummary)}</div>
-                  </div>
-                </label>
-                
-              </div>
-            `;
-          };
-
-          const renderTaskRow = (item) => {
-            const src = safeImgSrc(item.rec.img);
-            const kcal = Number(item.rec.nutrition?.kcal || item.rec.kcal || 0);
-            const mins = Number(item.rec.timeMin || item.rec.cookTime || 0);
-            const done = cookedPlanKeys.includes(item.cookKey);
-            return `
-              <div class="v3-plate-item ${done ? "is-done" : ""}">
-                <label class="v3-task-chk">
-                  <input type="checkbox" data-v3-cooked="${SEC.escapeHtml(item.cookKey)}" ${done ? "checked" : ""} />
-                </label>
-                <button type="button" class="v3-plate-mainbtn" data-open-recipe="${SEC.escapeHtml(item.rec.id)}">
-                  ${src ? `<img class="v3-plate-thumb" src="${SEC.escapeHtml(src)}" alt="" loading="lazy" />` : `<div class="v3-plate-thumb v3-thumb-empty">${UI_SVG.chef}</div>`}
-                  <div class="v3-plate-info">
-                    <div class="v3-plate-tags">
-                      <span class="v3-day-mini">${SEC.escapeHtml(item.dayLabel)}</span>
-                      <span class="v3-slot-pill is-${item.slotKey}">${SEC.escapeHtml(item.slotLabel)}</span>
-                      ${mins ? `<span class="muted-text">${mins}分</span>` : ""}
-                      ${kcal ? `<span class="muted-text">${kcal}kcal</span>` : ""}
-                    </div>
-                    <div class="v3-plate-title">${SEC.escapeHtml(item.rec.title)}</div>
-                  </div>
-                </button>
-                <div class="v3-plate-actions">
-                  <button type="button" class="v3-icon-btn" data-v3-pick-day="${item.dayIdx}" data-v3-pick-slot="${item.slotKey}" title="入替">${UI_SVG.swap}</button>
-                </div>
-              </div>
-            `;
-          };
-
-          let groupedHtml = "";
-          if (!allCookItems.length) {
-            groupedHtml = `
-              <section class="season-card" style="text-align:center;padding:18px 10px;display:grid;gap:8px;">
-                <span class="muted-text" style="font-size:12px;">今週作るメニューが未作成です</span>
-                <button type="button" class="btn btn-primary btn-sm" data-v3-open-builder="1">献立を組む</button>
-              </section>
-            `;
-          } else if (makeListGroupBy === "prep") {
-            let lastZone = "";
-            groupedHtml = prepBatches.length ? prepBatches.map((grp) => {
-              const zoneHeader = grp.zone !== lastZone
-                ? `<div class="v3-zone-divider">${SEC.escapeHtml(grp.zone)}</div>`
-                : "";
-              lastZone = grp.zone;
-              const prepShort = grp.prep
-                ? (grp.prep.kind === "freeze" ? "下味冷凍" : grp.prep.kind === "just_before" ? "直前カット" : "冷蔵仕込み")
-                : "";
-              return `
-                ${zoneHeader}
-                <section class="v3-group-card">
-                  <div class="v3-group-head">
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                      <strong style="font-size:13px;">${SEC.escapeHtml(grp.name)}</strong>
-                      ${grp.prep ? `<button type="button" class="v3-prep-pill is-${grp.prep.kind} is-clickable" data-v3-guide-ing="${SEC.escapeHtml(grp.name)}" data-v3-guide-kind="${SEC.escapeHtml(grp.prep.kind)}" data-v3-guide-reason="${SEC.escapeHtml(grp.prep.reason || "")}">${prepShort}・コツ</button>` : ""}
-                    </div>
-                    
-                  </div>
-                  <div style="display:grid;gap:5px;">
-                    ${grp.tasks.map(renderBatchTaskRow).join("")}
-                  </div>
-                </section>
-              `;
-            }).join("") : `<div class="muted-text" style="font-size:12px;text-align:center;padding:14px;">下準備工程のあるメニューがありません</div>`;
-          } else if (makeListGroupBy === "type") {
-            groupedHtml = slotDefs.map(({ key, label }) => {
-              const items = allCookItems.filter((x) => x.slotKey === key);
-              if (!items.length) return "";
-              return `
-                <section class="v3-group-card">
-                  <div class="v3-group-head">
-                    <div style="display:flex;align-items:center;gap:6px;">
-                      <span class="v3-slot-pill is-${key}">${label}</span>
-                      <strong style="font-size:12.5px;">${label}（${items.length}品）</strong>
-                    </div>
-                    <span class="muted-text" style="font-size:11px;">完了 ${items.filter((x) => cookedPlanKeys.includes(x.cookKey)).length}/${items.length}</span>
-                  </div>
-                  <div style="display:grid;gap:6px;">
-                    ${items.map(renderTaskRow).join("")}
-                  </div>
-                </section>
-              `;
-            }).join("");
-          } else {
-            const ingGroups = buildIngredientGroups(allCookItems, prepItems);
-            groupedHtml = ingGroups.length ? ingGroups.map((grp) => {
-              const prepShort = grp.prep
-                ? (grp.prep.kind === "freeze" ? "下味冷凍" : grp.prep.kind === "just_before" ? "直前カット" : "冷蔵仕込み")
-                : "";
-              const batchGrp = batchByIng.get(grp.name);
-              return `
-                <section class="v3-group-card">
-                  <div class="v3-group-head">
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                      <strong style="font-size:13px;">${SEC.escapeHtml(grp.name)}</strong>
-                      <span class="v3-mini-chip">${grp.items.length}品</span>
-                      ${grp.prep ? `<button type="button" class="v3-prep-pill is-${grp.prep.kind} is-clickable" data-v3-guide-ing="${SEC.escapeHtml(grp.name)}" data-v3-guide-kind="${SEC.escapeHtml(grp.prep.kind)}" data-v3-guide-reason="${SEC.escapeHtml(grp.prep.reason || "")}">${prepShort}・コツ</button>` : ""}
-                    </div>
-                    
-                  </div>
-                  ${batchGrp?.tasks?.length ? `
-                    <div style="display:grid;gap:4px;">
-                      ${batchGrp.tasks.map(renderBatchTaskRow).join("")}
-                    </div>
-                  ` : ""}
-                  <div style="display:grid;gap:6px;">
-                    ${grp.items.map(renderTaskRow).join("")}
-                  </div>
-                </section>
-              `;
-            }).join("") : `<div class="muted-text" style="font-size:12px;text-align:center;padding:12px;">材料データのあるメニューがありません</div>`;
-          }
-
-          return `
-            <div class="v3-make-list-pane" style="display:grid;gap:10px;">
-              <div class="v3-group-bar">
-                <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-                  <button type="button" class="season-chip ${makeListGroupBy === "prep" ? "active" : ""}" data-v3-groupby="prep">下ごしらえ（材料別）</button>
-                  <button type="button" class="season-chip ${makeListGroupBy === "type" ? "active" : ""}" data-v3-groupby="type">主菜・副菜・汁物</button>
-                  <button type="button" class="season-chip ${makeListGroupBy === "ingredient" ? "active" : ""}" data-v3-groupby="ingredient">使う材料別</button>
-                </div>
-                
-              </div>
-
-              <div style="display:grid;gap:8px;">
-                ${groupedHtml}
-              </div>
-            </div>
-          `;
-        })() : ""}
-
-        <div class="v3-timeline-pane" style="${weekBoardPane === "timeline" ? "display:grid;gap:10px;" : "display:none;"}">
-          ${(() => {
-            const todayIdx = (new Date().getDay() + 6) % 7;
-            const renderSlotItem = (dayIdx, slotKey, slotLabel, rec) => {
-              const src = safeImgSrc(rec.img);
-              const kcal = Number(rec.nutrition?.kcal || rec.kcal || 0);
-              const mins = Number(rec.timeMin || rec.cookTime || 0);
-              return `
-                <div class="v3-plate-item">
-                  <button type="button" class="v3-plate-mainbtn" data-open-recipe="${SEC.escapeHtml(rec.id)}">
-                    ${src ? `<img class="v3-plate-thumb" src="${SEC.escapeHtml(src)}" alt="" loading="lazy" />` : `<div class="v3-plate-thumb v3-thumb-empty">${UI_SVG.chef}</div>`}
-                    <div class="v3-plate-info">
-                      <div class="v3-plate-tags">
-                        <span class="v3-slot-pill is-${slotKey}">${slotLabel}</span>
-                        ${kcal ? `<span class="muted-text">${kcal}kcal</span>` : ""}
-                        ${mins ? `<span class="muted-text">${mins}分</span>` : ""}
-                      </div>
-                      <div class="v3-plate-title">${SEC.escapeHtml(rec.title)}</div>
-                    </div>
-                  </button>
-                  <div class="v3-plate-actions">
-                    <button type="button" class="v3-icon-btn ${(data?.householdSettings?.favoriteRecipeIds || []).includes(rec.id) ? "is-fav" : ""}" data-v3-fav-rec="${SEC.escapeHtml(rec.id)}" title="わが家の定番">${UI_SVG.star}</button>
-                    <button type="button" class="v3-icon-btn" data-v3-pick-day="${dayIdx}" data-v3-pick-slot="${slotKey}" title="別の${slotLabel}へ変更">${UI_SVG.swap}</button>
-                    <button type="button" class="v3-icon-del" data-v3-clear-day="${dayIdx}" data-v3-clear-slot="${slotKey}" title="外す">${UI_SVG.trash}</button>
-                  </div>
-                </div>
-              `;
-            };
-
-            return DAYS_JP.map((dayLabel, dIdx) => {
-              const dObj = weekMeals[dIdx]?.dinner || {};
-              const mainRec = dObj.main ? allRecipes.find((r) => r.id === dObj.main) : null;
-              const sideRec = dObj.side ? allRecipes.find((r) => r.id === dObj.side) : null;
-              const soupRec = dObj.soup ? allRecipes.find((r) => r.id === dObj.soup) : null;
-              const isToday = dIdx === todayIdx;
-              const isDone = cookedPlanKeys.includes(`day::${dIdx}`);
-              const isOpen = timelineDetailDay === dIdx;
-              const hasAny = Boolean(mainRec || sideRec || soupRec);
-              const hasBentoNext = dIdx < 6 && weekMeals[dIdx + 1]?.lunch?.isLeftover;
-              const dayKcal = [mainRec, sideRec, soupRec].reduce((s, r) => s + Number(r?.nutrition?.kcal || r?.kcal || 0), 0);
-
-              if (!hasAny) {
-                return `
-                  <div class="v3-plate-empty-row ${isToday ? "is-today" : ""}">
-                    <div style="display:flex;align-items:center;gap:8px;">
-                      <span class="v3-day-badge ${isToday ? "is-today" : ""}">${dayLabel}</span>
-                      <span class="muted-text" style="font-size:12px;">${dObj.quickMode ? SEC.escapeHtml(QUICK_MEAL_SPECS[dObj.quickMode]?.label || "外食・未定") : "未定"}</span>
-                    </div>
-                    <div style="display:flex;gap:5px;align-items:center;">
-                      <button type="button" class="v3-add-chip" data-v3-pick-day="${dIdx}" data-v3-pick-slot="main">${UI_SVG.plus} 主菜</button>
-                      <button type="button" class="season-btn-sm ${isOpen ? "is-primary" : ""}" data-v3-edit-day="${dIdx}" style="min-height:26px;padding:2px 7px;">${UI_SVG.edit} 朝昼</button>
-                    </div>
-                  </div>
-                `;
-              }
-
-              const missingBtns = [
-                !mainRec ? `<button type="button" class="v3-add-chip" data-v3-pick-day="${dIdx}" data-v3-pick-slot="main">${UI_SVG.plus} 主菜</button>` : "",
-                !sideRec ? `<button type="button" class="v3-add-chip" data-v3-pick-day="${dIdx}" data-v3-pick-slot="side">${UI_SVG.plus} 副菜</button>` : "",
-                !soupRec ? `<button type="button" class="v3-add-chip" data-v3-pick-day="${dIdx}" data-v3-pick-slot="soup">${UI_SVG.plus} 汁物</button>` : ""
-              ].filter(Boolean).join("");
-
-              return `
-                <section class="v3-plate-card ${isToday ? "is-today" : ""} ${isDone ? "is-done" : ""}">
-                  <div class="v3-plate-head">
-                    <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-                      <input type="checkbox" data-v3-cooked="day::${dIdx}" ${isDone ? "checked" : ""} />
-                      <span class="v3-day-badge ${isToday ? "is-today" : ""}">${dayLabel}</span>
-                      ${isToday ? `<span class="v3-tag-accent">今日</span>` : ""}
-                      ${hasBentoNext ? `<span class="v3-bento-tag">翌日弁当</span>` : ""}
-                    </label>
-                    <div style="display:flex;align-items:center;gap:5px;">
-                      ${dayKcal ? `<span class="muted-text" style="font-size:11px;font-weight:700;">${dayKcal}kcal</span>` : ""}
-                      ${mainRec ? `<button type="button" class="season-btn-sm" data-today-cook="${SEC.escapeHtml(mainRec.id)}" style="min-height:26px;padding:2px 7px;">${UI_SVG.chef} 調理</button>` : ""}
-                      <button type="button" class="season-btn-sm ${isOpen ? "is-primary" : ""}" data-v3-edit-day="${dIdx}" style="min-height:26px;padding:2px 7px;">${UI_SVG.edit} ${isOpen ? "閉じる" : "朝昼"}</button>
-                    </div>
-                  </div>
-                  <div class="v3-plate-body">
-                    ${mainRec ? renderSlotItem(dIdx, "main", "主菜", mainRec) : ""}
-                    ${sideRec ? renderSlotItem(dIdx, "side", "副菜", sideRec) : ""}
-                    ${soupRec ? renderSlotItem(dIdx, "soup", "汁物", soupRec) : ""}
-                  </div>
-                  ${missingBtns ? `<div class="v3-plate-addbar">${missingBtns}</div>` : ""}
-                </section>
-              `;
-            }).join("");
-          })()}
-
-
-          ${(() => {
-            const favIds = Array.isArray(data?.householdSettings?.favoriteRecipeIds) ? data.householdSettings.favoriteRecipeIds : [];
-            const favData = getSeasonSortedFavorites(allRecipes, favIds);
-            const sm = favData.season;
-            const hasFavs = favData.items.length > 0;
-            const shelfItems = hasFavs
-              ? favData.items.slice(0, 12)
-              : (allRecipes || [])
-                  .map((r) => ({ rec: r, ...scoreRecipeBySeason(r, sm) }))
-                  .sort((a, b) => b.score - a.score)
-                  .slice(0, 6);
-
-            return `
-              <section class="v3-fav-shelf">
-                <div class="v3-fav-shelf-head">
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <strong style="font-size:13px;">${hasFavs ? `お気に入りレシピ` : `季節の定番候補`}</strong>
-                    <span class="v3-season-badge">${sm.badge}優先</span>
-                  </div>
-                  <span class="muted-text" style="font-size:11px;">${hasFavs ? `${favData.items.length}品・季節順` : "★でお気に入り登録"}</span>
-                </div>
-                <div class="v3-photo-grid-3">
-                  ${shelfItems.map(({ rec, isInSeason }) => {
-                    const src = safeImgSrc(rec.img);
-                    const isFav = favIds.includes(rec.id);
-                    const mins = Number(rec.timeMin || rec.cookTime || 0);
-                    const kcal = Number(rec.nutrition?.kcal || rec.kcal || 0);
-                    const bl = [mins ? `${mins}分` : "", kcal ? `${kcal}kcal` : ""].filter(Boolean).join("·");
-                    return `
-                      <div class="v3-photo-card is-shelf">
-                        <button type="button" class="v3-photo-clickarea" data-open-recipe="${SEC.escapeHtml(rec.id)}">
-                          <div class="v3-photo-wrap">
-                            ${src ? `<img src="${SEC.escapeHtml(src)}" alt="${SEC.escapeHtml(rec.title)}" loading="lazy" />` : `<div class="v3-photo-empty">${UI_SVG.chef}</div>`}
-                            ${isInSeason ? `<span class="v3-photo-badge is-tl is-season">${sm.badge}</span>` : ""}
-                            ${bl ? `<span class="v3-photo-badge is-bl">${SEC.escapeHtml(bl)}</span>` : ""}
-                          </div>
-                          <div class="v3-photo-body">
-                            <div class="v3-photo-title">${SEC.escapeHtml(rec.title)}</div>
-                          </div>
-                        </button>
-                        <div class="v3-shelf-actions">
-                          <button type="button" class="v3-mini-act ${isFav ? "is-fav" : ""}" data-v3-fav-rec="${SEC.escapeHtml(rec.id)}" title="お気に入り">${UI_SVG.star}</button>
-                          <button type="button" class="v3-mini-act is-add" data-v3-fav-add="${SEC.escapeHtml(rec.id)}" title="献立に追加">${UI_SVG.plus} 追加</button>
-                        </div>
-                      </div>
-                    `;
-                  }).join("")}
-                </div>
-              </section>
-            `;
-          })()}
-
-          <div style="${timelineDetailDay >= 0 ? "display:grid;gap:8px;" : "display:none;"}">
-
-        <div class="season-day-strip" role="tablist" aria-label="曜日選択">
-          ${DAYS_JP.map((d, idx) => {
-            const obj = weekMeals[idx] || {};
-            const hasB = getMealRecipeIds(obj.breakfast).length > 0 || (obj.breakfast?.quickMode && obj.breakfast.quickMode !== "skip");
-            const hasL = getMealRecipeIds(obj.lunch).length > 0 || (obj.lunch?.quickMode && obj.lunch.quickMode !== "skip");
-            const hasD = getMealRecipeIds(obj.dinner).length > 0 || (obj.dinner?.quickMode && obj.dinner.quickMode !== "skip");
-            return `
-              <button type="button" class="season-day-pill ${idx === selectedDayIdx ? "active" : ""}" data-wk-day="${idx}">
-                <strong>${d}</strong>
-                <span class="season-day-dots" title="左から朝・昼・夜">
-                  <i class="${hasB ? "on" : ""}"></i><i class="${hasL ? "on" : ""}"></i><i class="${hasD ? "on" : ""}"></i>
-                </span>
-              </button>
-            `;
-          }).join("")}
-        </div>
-
-        <section class="season-card">
-          <div class="season-meal-tabs" role="tablist" aria-label="時間帯選択">
-            ${MEAL_DEFS.map((m) => {
-              const mObj = dayObj[m.key];
-              const mkcal = getMealKcal(mObj, allRecipes);
-              const qTag = mObj?.quickMode ? QUICK_MEAL_SPECS[mObj.quickMode]?.label.split(" ")[0] : (mObj?.isLeftover ? "♻️" : "");
-              return `
-                <button type="button" class="season-meal-tab ${m.key === selectedMealKey ? "active" : ""}" data-wk-meal="${m.key}">
-                  <span>${DAYS_JP[selectedDayIdx]}・${m.label} ${qTag}</span>
-                  <span class="season-meal-kcal">${mObj?.quickMode === "skip" ? "食べない" : mkcal > 0 ? `${mkcal}kcal` : "未設定"}</span>
-                </button>
-              `;
-            }).join("")}
-          </div>
-
-          <div class="season-quickmeal-bar">
-            <button type="button" class="season-qm-btn ${!mealObj.quickMode ? "active" : ""}" data-qm-set="">🍳 自炊スロット</button>
-            <button type="button" class="season-qm-btn ${mealObj.quickMode === "eatout" ? "active" : ""}" data-qm-set="eatout">🍱 外食・社食</button>
-            <button type="button" class="season-qm-btn ${mealObj.quickMode === "light" ? "active" : ""}" data-qm-set="light">☕ 軽食</button>
-            <button type="button" class="season-qm-btn ${mealObj.quickMode === "skip" ? "active" : ""}" data-qm-set="skip">⏭️ 食べない</button>
-            <button type="button" class="season-qm-btn is-leftover ${mealObj.isLeftover ? "active" : ""}" id="wkCopyPrevDinnerBtn">♻️ 前日夜を流用</button>
-          </div>
-
-          ${
-            mealObj.quickMode
-              ? `
-            <div class="season-qm-card">
-              <div>
-                <strong style="font-size:13.5px;">${SEC.escapeHtml(QUICK_MEAL_SPECS[mealObj.quickMode]?.label || "")}</strong>
-                <div class="muted-text" style="font-size:11.5px;">
-                  目安：${QUICK_MEAL_SPECS[mealObj.quickMode]?.kcal || 0}kcal ／ 塩分${QUICK_MEAL_SPECS[mealObj.quickMode]?.saltG || 0}g（買物リストには加算されません）
-                </div>
-              </div>
-              <button type="button" class="btn btn-soft btn-sm" data-qm-set="">自炊に戻す</button>
-            </div>
-          `
-              : `
-            ${
-              mealObj.isLeftover
-                ? `
-              <div class="season-leftover-banner">
-                <span>♻️ 前日夜の残り物流用中（栄養は加算・買物リストは重複カウント除外済！）</span>
-                <button type="button" class="btn btn-soft btn-sm" style="min-height:24px;padding:2px 8px;font-size:10.5px;" id="wkClearLeftoverBtn">解除</button>
-              </div>
-              ${(() => { const shortKeep = getMealRecipeIds(mealObj).map((id) => allRecipes.find((x) => x.id === id)).filter((r) => r && Number(r.keepDays ?? 2) <= 1); return shortKeep.length ? `<div class="season-keep-warn">⚠️ 日持ち目安1日の品（${SEC.escapeHtml(shortKeep.map((x) => x.title).join("・"))}）が含まれます。冷蔵保存・十分な再加熱にご注意ください。</div>` : ""; })()}
-            `
-                : ""
-            }
-            <div class="season-slot-list">
-              ${SLOT_DEFS.map((sl) => {
-                const rid = mealObj[sl.key];
-                const rec = rid ? allRecipes.find((x) => x.id === rid) : null;
-                if (!rec) {
-                  return `
-                    <div class="season-slot-row is-empty" data-open-slot="${sl.key}">
-                      <span class="season-slot-role ${sl.key}">${sl.label}</span>
-                      <div class="season-slot-info"><span class="muted-text" style="font-size:12px;">＋ タップして${sl.label}を選ぶ（相性・在庫優先）</span></div>
-                      <span class="season-badge">選ぶ</span>
-                    </div>
-                  `;
-                }
-                const src = safeImgSrc(rec.img);
-                const alHits = detectRecipeAllergens(rec, familyProfile);
-                return `
-                  <div class="season-slot-row" data-open-slot="${sl.key}">
-                    <span class="season-slot-role ${sl.key}">${sl.label}</span>
-                    ${src ? `<img class="season-slot-thumb" src="${SEC.escapeHtml(src)}" alt="" data-slot-detail="${SEC.escapeHtml(rec.id)}" title="作り方・クッキングモードを開く" />` : ""}
-                    <div class="season-slot-info">
-                      <div class="season-slot-title">${SEC.escapeHtml(rec.title)}</div>
-                      <div class="season-slot-meta">
-                        ${Number(rec.kcal || 0)}kcal ・ P${Number(rec.p || 0)}g / F${Number(rec.f || 0)}g / C${Number(rec.c || 0)}g
-                        ${alHits.length ? ` <span class="season-allergen-pill">⚠️ ${SEC.escapeHtml(alHits.join("・"))}</span>` : ""}
-                      </div>
-                    </div>
-                    <button type="button" class="season-del-x" data-clear-slot="${sl.key}" aria-label="${sl.label}を外す">✕</button>
-                  </div>
-                `;
-              }).join("")}
-
-              ${(mealObj.extras || [])
-                .map((rid, eIdx) => {
-                  const rec = allRecipes.find((x) => x.id === rid);
-                  if (!rec) return "";
-                  const src = safeImgSrc(rec.img);
-                  return `
-                    <div class="season-slot-row" data-open-recipe="${SEC.escapeHtml(rec.id)}">
-                      <span class="season-slot-role extra">＋追加</span>
-                      ${src ? `<img class="season-slot-thumb" src="${SEC.escapeHtml(src)}" alt="" />` : ""}
-                      <div class="season-slot-info">
-                        <div class="season-slot-title">${SEC.escapeHtml(rec.title)}</div>
-                        <div class="season-slot-meta">${Number(rec.kcal || 0)}kcal ・ P${Number(rec.p || 0)}g / VitC ${Number(rec.vitC || 0)}%</div>
-                      </div>
-                      <button type="button" class="season-del-x" data-rm-extra="${eIdx}" aria-label="追加品を外す">✕</button>
-                    </div>
-                  `;
-                })
-                .join("")}
-
-              <button type="button" class="season-slot-add-btn" id="wkAddExtraBtn">＋ もう1品追加（作り置き・小鉢・果物など）</button>
-            </div>
-          `
-          }
-
-          <button type="button" class="btn btn-primary btn-full" id="wkGoShopBtn">
-            🛒 ${familyProfile.servings}人前・全7日の買物リストを見る（要購入 ${totalOpenShop}品）
-          </button>
-        </section>
-
-        <div class="season-notice-box">
-          ※栄養価は厚生労働省「日本人の食事摂取基準」目安および日本食品標準成分表（八訂）に基づく参考値です。家族設定・アレルギー情報は端末ローカル（LOCAL_ONLY）のみに保存されます。アレルギー自動判定は参考目安のため、必ず商品の原材料表示をご確認ください。
-        </div>
-      
-          </div>
-        </div>
-      `;
+      return buildV4WeeklyScreenHtml(data, toolbar, totalOpenShop);
     }
 
     // ② レシピ図鑑（親レシピ統合・味こさ自動メーター・洗い物オートタグ・急ぎ在庫＆2段階アレルゲン）
     if (recipeSubMode === "recipes") {
-      const visibleGroups = filterRecipeGroups(allGroups, familyProfile, fridgeItems);
+      const visibleGroups = filterRecipeGroups(allGroups, familyProfile, fridgeItems, data.householdSettings);
       const pioneerCount = allRecipes.filter((r) => computeRecipeStats(r.id, allReports).count === 0).length;
 
       const cats = [
@@ -4802,8 +5407,11 @@
             .join("")}
           <button type="button" class="season-chip is-sort ${recipeSortMode === "score" ? "active" : ""}" data-rc-sort="score">🏆 急ぎ×リピ順</button>
           <button type="button" class="season-chip is-sort ${recipeSortMode === "pioneer" ? "active" : ""}" data-rc-sort="pioneer">🌱 初レポ待ち</button>
+          <button type="button" class="season-chip ${recipePantryOnly ? "active" : ""}" id="rcTogglePantryOnly">🧂 家の調味料OK</button>
           <button type="button" class="season-chip is-sort ${recipeSortMode === "quick" ? "active" : ""}" data-rc-sort="quick">⚡ 時短順</button>
         </div>
+
+        ${buildPantryUnlockBannerHtml(allRecipes, data.householdSettings)}
 
         ${
           pioneerCount > 0 && recipeSortMode !== "pioneer"
@@ -4863,12 +5471,13 @@
                             <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
                               <span class="season-dish-badge ${SEC.escapeHtml(r.dishType || "main")}">${SEC.escapeHtml(r.dishLabel || "主菜")}</span>
                               <span class="season-taste-tag ${taste.cls}">${taste.label}</span>
+                              ${activeVar.pantryFit?.allHave ? `<span class="v41-pantry-ok">🧂家の調味料OK</span>` : activeVar.pantryFit?.missing?.length === 1 ? `<span class="v41-pantry-plus">＋${SEC.escapeHtml(activeVar.pantryFit.missing[0])}で可</span>` : ""}
                               ${urgentHits.length ? `<span class="season-urgent-badge">🔥 急ぎ消費：${SEC.escapeHtml(urgentHits.join("・"))}</span>` : ""}
                               ${alHits.length ? `<span class="season-allergen-pill">⚠️ ${SEC.escapeHtml(alHits.join("・"))}</span>` : ""}
                               ${hiddenAlHits.length ? `<span class="season-allergen-pill is-hidden">🔍 調味料由来:${SEC.escapeHtml(hiddenAlHits.join("・"))}</span>` : ""}
                               ${isPioneer ? `<span class="season-badge is-green">🌱 初レポ待ち</span>` : `<span class="season-score-pill">🔥 リピ${st.againRate}% (${st.count}件)</span>`}
                             </div>
-                            <span class="muted-text" style="font-size:11px;">⏱ ${Number(r.timeMin || 15)}分</span>
+                            <div style="display:flex;align-items:center;gap:5px;"><span class="muted-text" style="font-size:11px;">⏱ ${Number(r.timeMin || 15)}分</span><button type="button" class="v3-mini-act" data-v4-keep-rec="${SEC.escapeHtml(r.id)}">📌キープ</button></div>
                           </div>
                           <strong style="font-size:14px;line-height:1.35;">${SEC.escapeHtml(r.title)}</strong>
                           <div class="muted-text" style="font-size:11px;">
@@ -5221,7 +5830,7 @@
     `;
   }
 
-  function openSlotPickerModal(dayIdx, mealKey, slotKey, isExtraAdd, data) {
+  function openLegacyDaySlotPickerModal(dayIdx, mealKey, slotKey, isExtraAdd, data) {
     const recipes = data.recipes || [];
     const familyProfile = getSafeFamilyProfile(data);
     const fridgeItems = data.fridgeItems || [];
@@ -5333,6 +5942,125 @@
   // ---------------------------------------------------------
   // 6. レシピ詳細（1タップ濃度変換・構造系固定・推し銘柄・🍳クッキング・⚡5秒レポ・🔀差分アレンジ）
   // ---------------------------------------------------------
+  function buildRecipe4PhaseDiagramHtml(r, data, concMult, blocks, autoTags) {
+    const hs = data?.householdSettings || {};
+    const fit = analyzeRecipePantryFit(r, hs);
+    const equipNames = Array.from(new Set([
+      ...(Array.isArray(r.equipList) ? r.equipList : []),
+      ...(autoTags || []).map((t) => t.label.replace(/^[^\s]+\s/, ""))
+    ]));
+    if (!equipNames.length) equipNames.push("フライパンまたは鍋", "ボウル");
+
+    // 下ごしらえ行（構造化 prepTasks 優先、なければ blocks の下準備から抽出）
+    const prepMap = new Map();
+    if (Array.isArray(r.prepTasks) && r.prepTasks.length) {
+      r.prepTasks.forEach((pt) => {
+        if (!pt?.ingredient) return;
+        const desc = [pt.cut, pt.size ? `(${pt.size})` : "", pt.action].filter(Boolean).join("・");
+        if (desc) prepMap.set(pt.ingredient, desc);
+      });
+    } else {
+      (blocks || []).filter((b) => b.type === "prep").forEach((b) => {
+        const sp = extractPrepSpecFromText(b.text);
+        if (sp) {
+          (r.ingredients || []).forEach((ig) => {
+            const short = String(ig.name || "").replace(/^(冬|春|夏|秋|新|寒|霜降り|ちぢみ|完熟)/, "");
+            if (short && String(b.text || "").includes(short) && !prepMap.has(ig.name)) {
+              prepMap.set(ig.name, sp.label);
+            }
+          });
+        }
+      });
+    }
+
+    const cookBlocks = (blocks || []).filter((b) => b.type !== "prep");
+    const activeCookBlocks = cookBlocks.length ? cookBlocks : (blocks || []);
+
+    return `
+      <div class="v41-diagram-box">
+        <div class="v41-phase-card">
+          <div class="v41-phase-head"><span class="v41-phase-num">1</span><strong>器具・準備するもの</strong></div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            ${equipNames.map((eq) => `<span class="v3-mini-chip" style="font-size:11px;padding:3px 8px;">🍳 ${SEC.escapeHtml(eq)}</span>`).join("")}
+          </div>
+        </div>
+
+        <div class="v41-phase-card">
+          <div class="v41-phase-head">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="v41-phase-num">2</span>
+              <strong>調味料を計る${Math.abs(concMult - 1) > 0.01 ? `（味覚補正 ×${concMult}）` : ""}</strong>
+            </div>
+            ${fit.allHave ? `<span class="v41-pantry-ok">🧂 家のストックでOK</span>` : ""}
+          </div>
+          ${(r.seasonings || []).length ? `
+            <div style="display:grid;gap:5px;">
+              ${r.seasonings.map((s) => {
+                const isStruct = isStructureSeasoning(s);
+                const dispQty = isStruct ? (s.qtyText || "") : scaleQtyText(s.qtyText || "", concMult);
+                const canon = normalizeSeasoningCategory(s.name);
+                const stockedItem = canon ? fit.pantryMap.get(canon) : null;
+                const isMissing = canon && !/^(粉類|片栗粉|米粉|小麦粉|ごま)$/.test(canon) && !stockedItem;
+                const myBrand = stockedItem?.product || "";
+                return `
+                  <div class="v41-seas-line">
+                    <div style="min-width:0;flex:1;">
+                      <strong>${SEC.escapeHtml(s.name)}</strong>
+                      <span style="margin-left:6px;font-weight:900;color:#7c2d12;">${SEC.escapeHtml(dispQty)}</span>
+                      ${isStruct && Math.abs(concMult - 1) > 0.01 ? `<span class="season-struct-tag">構造固定</span>` : ""}
+                      ${s.brandNote ? `<span class="season-brand-pill">✨ 投稿者推し：${SEC.escapeHtml(s.brandNote)}</span>` : myBrand ? `<span class="muted-text" style="font-size:10.5px;margin-left:4px;">（わが家：${SEC.escapeHtml(myBrand)}）</span>` : ""}
+                    </div>
+                    ${isMissing ? `
+                      <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
+                        <button type="button" class="v3-mini-act" data-v41-detail-addpantry="${SEC.escapeHtml(canon)}">＋家にある</button>
+                        <a href="${SEC.escapeHtml(makePrUrl(`無添加 ${s.brandNote || s.name}`, ""))}" target="_blank" rel="noopener noreferrer" class="v41-pr-btn">楽天PR</a>
+                      </div>
+                    ` : `<span class="v41-have-dot">在庫◎</span>`}
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          ` : `<div class="muted-text" style="font-size:12px;">調味料なし（素材の塩味・旨みで調理）</div>`}
+        </div>
+
+        <div class="v41-phase-card">
+          <div class="v41-phase-head"><span class="v41-phase-num">3</span><strong>材料を切る（下ごしらえ・1人前）</strong></div>
+          <div style="display:grid;gap:5px;">
+            ${(r.ingredients || []).map((i) => {
+              const prepDesc = prepMap.get(i.name) || "";
+              return `
+                <div class="v41-ing-line">
+                  <div style="min-width:0;flex:1;">
+                    <strong>${SEC.escapeHtml(i.name)}</strong>
+                    <span class="muted-text" style="margin-left:5px;font-weight:700;">${i.qty ?? ""}${SEC.escapeHtml(i.unit || "")}</span>
+                    ${prepDesc ? `<span class="v41-cut-badge">🔪 ${SEC.escapeHtml(prepDesc)}</span>` : ""}
+                  </div>
+                  <button type="button" class="v3-mini-act" data-detail-keep-ing="${SEC.escapeHtml(i.name)}" title="この食材をキープ箱に保存">📌キープ</button>
+                </div>
+              `;
+            }).join("") || "<div>-</div>"}
+          </div>
+        </div>
+
+        <div class="v41-phase-card">
+          <div class="v41-phase-head"><span class="v41-phase-num">4</span><strong>調理する（計${activeCookBlocks.length}ステップ）</strong></div>
+          <div style="display:grid;gap:6px;">
+            ${activeCookBlocks.map((bl, idx) => `
+              <div class="v41-step-line ${bl.type === "branch" ? "is-branch" : ""}">
+                <span class="v41-step-idx">${idx + 1}</span>
+                <div style="flex:1;font-size:12.5px;line-height:1.5;">
+                  ${bl.type === "branch" ? `<strong style="color:#6d28d9;">[途中分岐] </strong>` : ""}
+                  ${SEC.escapeHtml(bl.text)}
+                  ${bl.timerSec > 0 ? `<strong style="color:#7c2d12;margin-left:4px;">[⏱ ${formatMmSs(bl.timerSec)}]</strong>` : ""}
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function openRecipeDetailModal(r, data, forcedMult = null) {
     if (!r) return;
     const recipes = data.recipes || [];
@@ -5443,46 +6171,7 @@
             : ""
         }
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <div class="season-item-tips">
-            <strong>食材（1人前）</strong>
-            ${(r.ingredients || []).map((i) => `<div>・${SEC.escapeHtml(i.name)} ${i.qty ?? ""}${SEC.escapeHtml(i.unit || "")}</div>`).join("") || "<div>-</div>"}
-          </div>
-          <div class="season-item-tips">
-            <strong>調味料${Math.abs(concMult - 1) > 0.01 ? `（×${concMult}）` : ""}</strong>
-            ${
-              (r.seasonings || []).length
-                ? r.seasonings
-                    .map((s) => {
-                      const isStruct = isStructureSeasoning(s);
-                      const dispQty = isStruct ? (s.qtyText || "") : scaleQtyText(s.qtyText || "", concMult);
-                      return `
-                        <div style="margin-bottom:3px;">
-                          ・${SEC.escapeHtml(s.name)} <strong>${SEC.escapeHtml(dispQty)}</strong>
-                          ${isStruct && Math.abs(concMult - 1) > 0.01 ? `<span class="season-struct-tag">構造固定</span>` : ""}
-                          ${s.brandNote ? `<span class="season-brand-pill">✨ 推し：${SEC.escapeHtml(s.brandNote)}</span>` : ""}
-                        </div>
-                      `;
-                    })
-                    .join("")
-                : `<div class="muted-text">なし</div>`
-            }
-          </div>
-        </div>
-
-        <div class="season-item-tips">
-          <strong>工程タイムライン（計${blocks.length}ステップ）</strong>
-          ${blocks
-            .map(
-              (bl, idx) => `
-              <div style="display:flex;align-items:flex-start;gap:6px;padding:3px 0;">
-                <span class="season-block-tag is-${SEC.escapeHtml(bl.type || "cook")}" style="flex-shrink:0;">${idx + 1}. ${blockTypeLabel[bl.type] || "工程"}</span>
-                <span style="flex:1;">${SEC.escapeHtml(bl.text)}${bl.timerSec > 0 ? ` <strong style="color:var(--accent);">[⏱ ${formatMmSs(bl.timerSec)}]</strong>` : ""}</span>
-              </div>
-            `
-            )
-            .join("")}
-        </div>
+        ${buildRecipe4PhaseDiagramHtml(r, data, concMult, blocks, autoTags)}
 
         ${
           st.reports.length
@@ -5515,10 +6204,11 @@
           <button type="button" class="btn btn-soft btn-full" id="rcQuickRepBtn">⚡ 5秒つくったレポ</button>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <button type="button" class="btn btn-soft btn-sm" id="rcForkVariantBtn">🔀 差分アレンジ投稿 (10秒)</button>
-          <button type="button" class="btn btn-soft btn-sm" id="rcDetailSetSlotBtn">＋ ${curDay}・${curMealLabel}へセット</button>
+        <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:8px;">
+          <button type="button" class="btn btn-soft btn-sm" id="rcDetailKeepRecBtn">📌 キープ箱に保存</button>
+          <button type="button" class="btn btn-primary btn-sm" id="rcDetailAddV4SetBtn">＋ 今回の買い出しセットへ追加</button>
         </div>
+        <button type="button" class="btn btn-soft btn-sm" id="rcForkVariantBtn">🔀 差分アレンジ投稿 (10秒)</button>
       `,
       (b) => {
         b.querySelectorAll("[data-conc-mult]").forEach((btn) => {
@@ -5549,21 +6239,42 @@
             data
           );
         });
-        b.querySelector("#rcDetailSetSlotBtn")?.addEventListener("click", async () => {
-          const weekMeals = cloneWeekMeals(data.weeklyMenu || buildPresetWeekMeals("immune"));
-          const mealObj = weekMeals[selectedDayIdx][selectedMealKey];
-          if (r.dishType === "prep") {
-            mealObj.extras.push(r.id);
-          } else if (["main", "side", "soup", "staple"].includes(r.dishType)) {
-            mealObj[r.dishType] = r.id;
-          } else {
-            mealObj.main = r.id;
-          }
-          STORE.saveWeeklyMenu(weekMeals, data.weekGoal);
+        b.querySelectorAll("[data-v41-detail-addpantry]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const cat = btn.getAttribute("data-v41-detail-addpantry") || "";
+            if (!cat) return;
+            const curHs = STORE.getHouseholdSettings ? STORE.getHouseholdSettings() : {};
+            const nextP = [{ id: `p-${Date.now()}`, category: cat, product: "", volume: "", status: "ok", url: "" }, ...(curHs.pantryItems || [])];
+            const saved = STORE.saveHouseholdSettings?.({ pantryItems: nextP });
+            if (saved?.settings) data.householdSettings = saved.settings;
+            SHELL.showToast(`🧂 「${cat}」をわが家の調味料ストックに追加しました！`);
+            openRecipeDetailModal(r, data, concMult);
+          });
+        });
+        b.querySelectorAll("[data-detail-keep-ing]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const rawNm = btn.getAttribute("data-detail-keep-ing") || "";
+            const canon = normalizeMainIngredientName(rawNm) || rawNm;
+            const res = STORE.toggleKeepItem?.({ kind: "ingredient", targetId: canon, name: canon, img: r.img || "", note: r.title.slice(0, 14) });
+            SHELL.showToast(res?.kept ? `📌 食材「${canon}」をキープ箱に保存しました` : `「${canon}」をキープ箱から外しました`);
+          });
+        });
+        b.querySelector("#rcDetailKeepRecBtn")?.addEventListener("click", () => {
+          const res = STORE.toggleKeepItem?.({ kind: "recipe", targetId: r.id, name: r.title, img: r.img || "", note: `${r.timeMin || 15}分・${r.kcal || 0}kcal` });
+          SHELL.showToast(res?.kept ? `📌 「${r.title.slice(0, 14)}」をキープ箱に保存しました` : "キープ箱から外しました");
+        });
+        b.querySelector("#rcDetailAddV4SetBtn")?.addEventListener("click", async () => {
+          const curSet = STORE.getCurrentMealSet ? STORE.getCurrentMealSet() : { items: [] };
+          const st = r.dishType === "soup" ? "soup" : r.dishType === "side" || r.dishType === "prep" ? "side" : "main";
+          const nextItems = [...(curSet.items || []), { itemId: `msi-${Date.now()}`, recipeId: r.id, slotType: st, done: false, assignedDay: -1, reason: "図鑑から追加" }];
+          STORE.saveCurrentMealSet?.({ ...curSet, items: nextItems });
           SHELL.closeModal();
           mainSubTab = "recipe";
           recipeSubMode = "weekly";
-          SHELL.showToast(`${curDay}曜・${curMealLabel}へセットしました（PFC＆買物リスト更新）`);
+          v4BuilderOpen = false;
+          v4HubMode = "current";
+          v4CurrentPane = "set";
+          SHELL.showToast(`「${r.title.slice(0, 14)}」を今回の買い出しセットへ追加しました！`);
           await renderSeason();
         });
       }
@@ -5971,601 +6682,869 @@
     return { ings, seas, blocks };
   }
 
-  // 保存前自動チェック（①材料⇄工程突合Lint ②安全加熱チェック ③類似レシピ重複ガード）
+  const V41_CUT_OPTIONS = Object.freeze([
+    "切らない", "ひと口大", "いちょう切り", "半月切り", "ざく切り",
+    "薄切り", "千切り", "乱切り", "みじん切り", "くし切り",
+    "そぎ切り", "角切り", "小房に分ける", "すりおろし", "手でちぎる・ハサミ"
+  ]);
+
+  const V41_ACTION_OPTIONS = Object.freeze([
+    "なし", "下茹で", "レンジ加熱", "塩麹・下味漬け",
+    "霜降り・湯通し", "塩もみ・水切り", "アク抜き", "水気拭き"
+  ]);
+
+  const V41_UNIT_OPTIONS = Object.freeze([
+    "g", "個", "本", "束", "玉", "株", "枚", "切れ", "パック", "丁", "ml", "適量"
+  ]);
+
+  const V41_EQUIP_OPTIONS = Object.freeze([
+    "フライパン", "鍋", "電子レンジ", "ボウル",
+    "ポリ袋（洗い物ゼロ）", "トースター", "包丁・まな板不要"
+  ]);
+
   function runRecipeChecks(state, existingRecipes) {
-    const ings = parseIngredientsLines(state.ingText);
-    const seas = parseSeasoningsLines(state.seasText);
-    const blocks = state.blocks || [];
-    const blockBlob = blocks.map((b) => `${b.label || ""} ${b.text || ""}`).join(" ");
+    const ings = (state.ingRows || []).filter((r) => String(r.name || "").trim());
+    const seas = (state.seasRows || []).filter((s) => String(s.name || "").trim());
+    const cooks = (state.cookRows || []).filter((c) => String(c.text || "").trim());
+    const cookBlob = cooks.map((c) => c.text).join(" ");
 
-    // ① 材料⇄工程 自動突合Lint
-    const missingInList = [];
-    const commonWatch = ["ごま油", "オリーブ油", "しょうゆ", "みりん", "酒", "塩麹", "ポン酢", "バター", "めんつゆ", "片栗粉", "米粉", "白ごま", "長ねぎ", "ゆず"];
-    const listedNames = [...ings.map((i) => i.name), ...seas.map((s) => s.name)].join(" ");
-    commonWatch.forEach((kw) => {
-      if (blockBlob.includes(kw) && !listedNames.includes(kw)) {
-        missingInList.push(kw);
-      }
-    });
-
-    const unusedIngs = ings
-      .filter((ig) => {
-        const short = ig.name.replace(/冬|霜降り|ちぢみ|新|香り|完熟|無添加|薄切り|切り身/g, "").slice(0, 3);
-        return short && !blockBlob.includes(short) && !blockBlob.includes(ig.name);
-      })
-      .map((i) => i.name);
-
-    // ② 安全加熱ガード（鶏・豚・挽肉・牡蠣など要中心加熱食材チェック）
     const needHeatIngs = ings.filter((ig) => HEAT_CORE_ING_RE.test(ig.name)).map((i) => i.name);
-    const totalCookSec = blocks.filter((b) => b.type === "cook").reduce((s, b) => s + Number(b.timerSec || 0), 0);
-    const hasHeatWord = /炒|焼|煮|蒸|揚|レンジ|チン|グリル|トースター|加熱|茹/.test(blockBlob);
+    const hasHeatWord = /炒|焼|煮|蒸|揚|レンジ|600W|500W|チン|グリル|トースター|加熱|茹|沸/.test(cookBlob);
     let safetyWarn = "";
-    if (needHeatIngs.length) {
-      if (!hasHeatWord) {
-        safetyWarn = `⚠️ 食中毒予防チェック：「${needHeatIngs.join("・")}」は中心まで十分な加熱が必要です。調理工程ブロックを追加してください。`;
-      } else if (totalCookSec > 0 && totalCookSec < 120) {
-        safetyWarn = `⚠️ 加熱時間チェック：「${needHeatIngs.join("・")}」に対し調理タイマー合計が${totalCookSec}秒と短めです。中心まで火が通る時間かご確認ください。`;
-      }
+    if (needHeatIngs.length && cooks.length && !hasHeatWord) {
+      safetyWarn = `食中毒予防チェック：「${needHeatIngs.join("・")}」は中心まで加熱が必要です。STEP 4に加熱工程を入れてください。`;
     }
 
-    // ③ 類似レシピ重複ガード（3段吸収：表記ゆれ正規化 ＋ 主食材×調理法構造一致）
-    let similarHit = null;
-    if (!state.parentDishId && state.title.trim()) {
-      const normNew = normalizeDishKey(state.title);
-      const mainIng = ings[0]?.name || "";
-      const newCookHit = COOK_MATRIX_DEFS.find((m) => m.kw.test(blockBlob + " " + state.title))?.key || "";
+    const listedBlob = [...ings.map((i) => i.name), ...seas.map((s) => s.name)].join(" ");
+    const watchWords = ["しょうゆ", "醤油", "みりん", "塩麹", "ポン酢", "みそ", "バター", "ごま油", "片栗粉", "めんつゆ"];
+    const missingInSeas = watchWords.filter((w) => cookBlob.includes(w) && !listedBlob.includes(w) && !listedBlob.includes(normalizeSeasoningCategory(w)));
 
+    let similarHit = null;
+    if (!state.parentDishId && String(state.title || "").trim()) {
+      const normNew = normalizeDishKey(state.title);
       for (const ex of existingRecipes || []) {
         const normEx = normalizeDishKey(ex.parentTitle || ex.title);
         if (normNew.length >= 2 && (normEx === normNew || normEx.includes(normNew) || normNew.includes(normEx))) {
-          similarHit = { recipe: ex, reason: "料理名が既存レシピと一致（表記ゆれ吸収）" };
+          similarHit = { recipe: ex, reason: "料理名が既存レシピと類似" };
           break;
-        }
-        if (mainIng && newCookHit) {
-          const exIngs = (ex.ingredients || []).map((i) => i.name).join(" ");
-          const exBlob = `${ex.title} ${(ex.steps || []).join(" ")}`;
-          const exCookHit = COOK_MATRIX_DEFS.find((m) => m.kw.test(exBlob))?.key || "";
-          if (exIngs.includes(mainIng.slice(0, 3)) && exCookHit === newCookHit) {
-            similarHit = { recipe: ex, reason: `主食材（${mainIng}）×調理法が一致` };
-            break;
-          }
         }
       }
     }
-
-    // 塩分異常値チェック
-    let saltWarn = "";
-    if (Number(state.saltG || 0) >= 6.0) {
-      saltWarn = `⚠️ 1人前の塩分が ${state.saltG}g とかなり高めです（大さじ／小さじの誤入力がないかご確認ください）。`;
-    }
-
-    return { missingInList, unusedIngs, safetyWarn, similarHit, saltWarn };
+    return { safetyWarn, missingInSeas, similarHit };
   }
 
   function openPostRecipeModal(presetOpts, data) {
     const opts = presetOpts || {};
     const existingRecipes = data?.recipes || [];
+    const hs = data?.householdSettings || (STORE.getHouseholdSettings ? STORE.getHouseholdSettings() : {});
+    const pantryItems = Array.isArray(hs.pantryItems) ? hs.pantryItems : [];
+    const stapleItems = Array.isArray(hs.weeklyStapleItems) ? hs.weeklyStapleItems : [];
     const fork = opts.forkFrom || null;
+    const savedDraft = !fork && !opts.wantedId && !opts.shunName && STORE.getRecipePostDraft ? STORE.getRecipePostDraft() : null;
 
-    const state = {
+    // 既存レシピからのフォーク時は構造化行へ自動変換
+    const buildInitialIngRows = () => {
+      if (fork && Array.isArray(fork.ingredients) && fork.ingredients.length) {
+        const ptMap = new Map((fork.prepTasks || []).map((p) => [p.ingredient, p]));
+        return fork.ingredients.map((ig) => {
+          const pt = ptMap.get(ig.name) || {};
+          return {
+            name: ig.name || "",
+            qty: ig.qty ?? 1,
+            unit: V41_UNIT_OPTIONS.includes(ig.unit) ? ig.unit : (ig.unit || "g"),
+            cut: V41_CUT_OPTIONS.includes(pt.cut) ? pt.cut : "ひと口大",
+            size: pt.size || "",
+            action: V41_ACTION_OPTIONS.includes(pt.action) ? pt.action : "なし"
+          };
+        });
+      }
+      if (opts.shunName) {
+        return [
+          { name: opts.shunName, qty: 150, unit: "g", cut: "ひと口大", size: "", action: "なし" },
+          { name: "鶏もも肉", qty: 150, unit: "g", cut: "ひと口大", size: "", action: "なし" }
+        ];
+      }
+      return [
+        { name: "冬大根", qty: 0.25, unit: "本", cut: "いちょう切り", size: "", action: "なし" },
+        { name: "鶏もも肉", qty: 150, unit: "g", cut: "ひと口大", size: "", action: "なし" }
+      ];
+    };
+
+    const buildInitialSeasRows = () => {
+      if (fork && Array.isArray(fork.seasonings) && fork.seasonings.length) {
+        return fork.seasonings.map((s) => ({
+          name: s.name || "",
+          qtyText: s.qtyText || "大さじ1",
+          brandNote: s.brandNote || ""
+        }));
+      }
+      const shoyu = pantryItems.find((p) => p.category.includes("醤油"));
+      const mirin = pantryItems.find((p) => p.category.includes("みりん"));
+      return [
+        { name: "醤油", qtyText: "大さじ1", brandNote: shoyu?.product || "" },
+        { name: "みりん", qtyText: "大さじ1", brandNote: mirin?.product || "" }
+      ];
+    };
+
+    const buildInitialCookRows = () => {
+      if (fork) {
+        const cks = getRecipeBlocks(fork).filter((b) => b.type !== "prep");
+        if (cks.length) return cks.map((b) => ({ type: b.type || "cook", text: b.text || "", timerMin: Math.round((Number(b.timerSec || 0) / 60) * 10) / 10 }));
+      }
+      return [
+        { type: "cook", text: "フライパンに具材を入れ、中火で焼き色がつくまで炒める", timerMin: 5 },
+        { type: "season", text: "計っておいた調味料を加え、全体に照りよく絡めて完成", timerMin: 1 }
+      ];
+    };
+
+    let state = {
       quickMemo: "",
       title: fork ? `${fork.title}（マイアレンジ）` : (opts.title || ""),
       dishType: fork?.dishType || "main",
       style: fork?.style || "jp",
       timeMin: fork?.timeMin || 15,
-      kcal: fork?.kcal || 340,
-      saltG: fork?.saltG || 1.6,
       parentDishId: opts.parentDishId || (fork ? getRecipeParentKey(fork) : ""),
       parentTitle: opts.parentTitle || (fork ? (fork.parentTitle || fork.title) : ""),
-      variantLabel: fork ? "✨ わが家の時短アレンジ" : "",
+      variantLabel: fork ? "わが家のアレンジ" : "",
       wantedId: opts.wantedId || "",
-      photoType: "real",
-      ingText: fork
-        ? formatIngredientsToLines(fork.ingredients)
-        : (opts.shunName ? `${opts.shunName} 0.3 個\n豚こま肉 150 g` : "冬大根 0.3 本\n鶏もも肉 150 g"),
-      seasText: fork
-        ? formatSeasoningsToLines(fork.seasonings)
-        : "しょうゆ 大さじ1\n本みりん 大さじ1\n料理酒 大さじ1",
-      blocks: fork
-        ? getRecipeBlocks(fork).map((b) => ({ ...b }))
-        : [
-            { type: "prep", label: "いちょう切り", text: "食べやすい大きさに切る", timerSec: 0 },
-            { type: "cook", label: "中火で炒める(5分)", text: "フライパンで中火5分、焼き色がつくまで炒める", timerSec: 300 },
-            { type: "season", label: "和風甘辛", text: "しょうゆ大1・本みりん大1・料理酒大1を加えて煮絡める", timerSec: 60 }
-          ]
+      photoUrl: "",
+      attachBrandDefault: false,
+      equipList: fork?.equipList?.length ? [...fork.equipList] : ["フライパン"],
+      ingRows: buildInitialIngRows(),
+      seasRows: buildInitialSeasRows(),
+      cookRows: buildInitialCookRows()
     };
 
-    const blockTypeMeta = {
-      prep:   { badge: "🔪 下準備", cls: "is-prep" },
-      cook:   { badge: "🔥 調理", cls: "is-cook" },
-      season: { badge: "🧂 味付け", cls: "is-season" },
-      branch: { badge: "🔀 途中分岐", cls: "is-branch" }
-    };
-
-    const templates = {
-      stir: [
-        { type: "prep", label: "ひと口大に切る", text: "材料を食べやすいひと口大に切る", timerSec: 0 },
-        { type: "cook", label: "中火で炒める(5分)", text: "フライパンで中火5分炒める", timerSec: 300 },
-        { type: "season", label: "仕上げ味付け", text: "調味料を加えて強火で30秒絡める", timerSec: 30 }
-      ],
-      marinate: [
-        { type: "prep", label: "キッチンバサミで切る", text: "ポリ袋の上から食べやすく切る", timerSec: 0 },
-        { type: "season", label: "下味揉み込み", text: "ポリ袋に調味料を入れ揉み込み5分置く", timerSec: 300 },
-        { type: "cook", label: "焼く・揚げる(5分)", text: "フライパンで両面こんがり5分焼く（または揚げる）", timerSec: 300 }
-      ],
-      onepot: [
-        { type: "prep", label: "ざく切り", text: "材料をざく切りにして鍋（または耐熱容器）へ入れる", timerSec: 0 },
-        { type: "season", label: "調味料投入", text: "調味料とだしを全部まとめて加える", timerSec: 0 },
-        { type: "cook", label: "蓋して煮込む・レンチン(8分)", text: "蓋をして中弱火で8分煮込む（または600Wで4分加熱）", timerSec: 480 }
-      ],
-      toss: [
-        { type: "prep", label: "切る・塩もみ", text: "食べやすく切り、必要なら水気を切る", timerSec: 0 },
-        { type: "season", label: "和えるだけ", text: "ボウルで調味料と和えて完成（火不使用）", timerSec: 0 }
-      ]
-    };
-
+    const monthItems = (data?.seasonalItems || [])
+      .filter((s) => Array.isArray(s.months) && s.months.includes(Number(data?.currentMonth || new Date().getMonth() + 1)))
+      .slice(0, 8);
+    const quickProteins = ["鶏もも肉", "鶏むね肉", "豚バラ", "豚こま", "ひき肉", "鮭", "豆腐", "卵"];
+    const extraSeasonings = ["塩麹", "ポン酢", "白だし", "めんつゆ", "片栗粉", "バター", "コンソメ", "マヨネーズ", "コチュジャン", "白ごま"];
     const parentGroups = groupRecipesByParent(existingRecipes, data?.recipeReports || []);
 
     openSafeModal(
       fork
-        ? `🔀 10秒差分アレンジ投稿（親：${state.parentTitle}）`
+        ? `差分アレンジ投稿（親：${state.parentTitle}）`
         : opts.wantedId
-          ? `🎯 WANTED応募：30秒ブロック投稿`
-          : "🧩 30秒ブロックでレシピ投稿",
-      `<div id="prBuilderHost"></div>`,
+          ? "WANTED応募：図解4フェーズ投稿"
+          : "レシピを追加（調味料ストック＆下ごしらえ連動）",
+      `<div id="v41PostHost"></div>`,
       (modalBody) => {
-        const host = modalBody.querySelector("#prBuilderHost");
+        const host = modalBody.querySelector("#v41PostHost");
+        if (!host) return;
 
         const syncFromDom = () => {
-          const qm = host.querySelector("#prQuickMemoIn");
-          const ti = host.querySelector("#prTitleIn");
-          const vl = host.querySelector("#prVarLabelIn");
-          const ds = host.querySelector("#prDishSel");
-          const ss = host.querySelector("#prStyleSel");
-          const tm = host.querySelector("#prTimeIn");
-          const kc = host.querySelector("#prKcalIn");
-          const sl = host.querySelector("#prSaltIn");
-          const ig = host.querySelector("#prIngIn");
-          const sg = host.querySelector("#prSeasIn");
+          const qm = host.querySelector("#v41QuickMemo");
+          const ti = host.querySelector("#v41Title");
+          const vl = host.querySelector("#v41VarLabel");
+          const ds = host.querySelector("#v41DishType");
+          const st = host.querySelector("#v41Style");
+          const tm = host.querySelector("#v41TimeMin");
+          const bd = host.querySelector("#v41AttachBrandChk");
           if (qm) state.quickMemo = qm.value;
           if (ti) state.title = ti.value;
           if (vl) state.variantLabel = vl.value;
           if (ds) state.dishType = ds.value;
-          if (ss) state.style = ss.value;
-          if (tm) state.timeMin = Number(tm.value || 15);
-          if (kc) state.kcal = Number(kc.value || 340);
-          if (sl) state.saltG = Number(sl.value || 1.6);
-          if (ig) state.ingText = ig.value;
-          if (sg) state.seasText = sg.value;
-          host.querySelectorAll("[data-blk-text]").forEach((el) => {
-            const i = Number(el.getAttribute("data-blk-text"));
-            if (state.blocks[i]) state.blocks[i].text = el.value;
+          if (st) state.style = st.value;
+          if (tm) state.timeMin = Math.max(1, Number(tm.value || 15));
+          if (bd) state.attachBrandDefault = bd.checked;
+
+          host.querySelectorAll("[data-ing-row]").forEach((row) => {
+            const idx = Number(row.getAttribute("data-ing-row"));
+            if (!state.ingRows[idx]) return;
+            state.ingRows[idx].name = row.querySelector(".ir-name")?.value || "";
+            const qVal = parseFloat(row.querySelector(".ir-qty")?.value || "1");
+            state.ingRows[idx].qty = isNaN(qVal) ? 1 : qVal;
+            state.ingRows[idx].unit = row.querySelector(".ir-unit")?.value || "g";
+            state.ingRows[idx].cut = row.querySelector(".ir-cut")?.value || "切らない";
+            state.ingRows[idx].size = row.querySelector(".ir-size")?.value || "";
+            state.ingRows[idx].action = row.querySelector(".ir-act")?.value || "なし";
           });
-          host.querySelectorAll("[data-blk-sec]").forEach((el) => {
-            const i = Number(el.getAttribute("data-blk-sec"));
-            if (state.blocks[i]) state.blocks[i].timerSec = Math.max(0, Number(el.value || 0));
+
+          host.querySelectorAll("[data-seas-row]").forEach((row) => {
+            const idx = Number(row.getAttribute("data-seas-row"));
+            if (!state.seasRows[idx]) return;
+            state.seasRows[idx].name = row.querySelector(".sr-name")?.value || "";
+            state.seasRows[idx].qtyText = row.querySelector(".sr-qty")?.value || "適量";
+            state.seasRows[idx].brandNote = row.querySelector(".sr-brand")?.value || "";
+          });
+
+          host.querySelectorAll("[data-cook-row]").forEach((row) => {
+            const idx = Number(row.getAttribute("data-cook-row"));
+            if (!state.cookRows[idx]) return;
+            state.cookRows[idx].text = row.querySelector(".cr-text")?.value || "";
+            const mVal = parseFloat(row.querySelector(".cr-min")?.value || "0");
+            state.cookRows[idx].timerMin = isNaN(mVal) ? 0 : Math.max(0, mVal);
           });
         };
 
-        const renderBuilder = () => {
+        const buildPayloadPreview = () => {
+          const ingredients = state.ingRows
+            .filter((r) => String(r.name || "").trim())
+            .map((r) => ({
+              name: r.name.trim(),
+              qty: Number(r.qty || 1),
+              unit: r.unit || "適量",
+              aisle: guessAisleByName(r.name)
+            }));
+          const prepTasks = state.ingRows
+            .filter((r) => String(r.name || "").trim() && (r.cut !== "切らない" || r.action !== "なし" || String(r.size || "").trim()))
+            .map((r) => ({
+              ingredient: r.name.trim(),
+              cut: r.cut === "切らない" ? "" : r.cut,
+              size: String(r.size || "").trim(),
+              action: r.action === "なし" ? "" : r.action
+            }));
+          const seasonings = state.seasRows
+            .filter((s) => String(s.name || "").trim())
+            .map((s) => ({
+              name: s.name.trim(),
+              qtyText: String(s.qtyText || "適量").trim(),
+              role: STRUCTURE_SEASONING_RE.test(s.name) ? "structure" : "taste",
+              brandNote: String(s.brandNote || "").trim()
+            }));
+
+          const blocks = [];
+          if (prepTasks.length) {
+            const prepSummary = prepTasks
+              .map((pt) => `${pt.ingredient}：${[pt.cut, pt.size ? `(${pt.size})` : "", pt.action].filter(Boolean).join("・")}`)
+              .join(" ／ ");
+            blocks.push({ type: "prep", label: "材料を切る（下ごしらえ）", text: prepSummary, timerSec: 0 });
+          }
+          state.cookRows
+            .filter((c) => String(c.text || "").trim())
+            .forEach((c) => {
+              blocks.push({
+                type: c.type || "cook",
+                label: c.type === "branch" ? "途中分岐" : c.type === "season" ? "味付け" : "調理",
+                text: c.text.trim(),
+                timerSec: Math.round(Number(c.timerMin || 0) * 60)
+              });
+            });
+
+          const autoNut = typeof STORE.calculateRecipeNutrition === "function"
+            ? STORE.calculateRecipeNutrition(ingredients, seasonings, blocks, state.dishType, state.title)
+            : null;
+          return { ingredients, prepTasks, seasonings, blocks, autoNut };
+        };
+
+        const renderForm = () => {
           const checks = runRecipeChecks(state, existingRecipes);
-          const tasteInfo = getTasteLevelInfo(state.saltG);
-          const liveTitleNorm = normalizeDishKey(state.title);
-          const liveParentHints = !state.parentDishId && liveTitleNorm.length >= 2
-            ? parentGroups.filter((g) => normalizeDishKey(g.parentTitle).includes(liveTitleNorm) || liveTitleNorm.includes(normalizeDishKey(g.parentTitle))).slice(0, 3)
+          const preview = buildPayloadPreview();
+          const nut = preview.autoNut;
+          const kcalDisp = nut && nut.kcal > 0 ? nut.kcal : 320;
+          const saltDisp = nut && nut.matchedCount > 0 ? nut.saltG : 1.5;
+          const pDisp = nut && nut.matchedCount > 0 ? nut.p : 18;
+          const tasteInfo = getTasteLevelInfo(saltDisp);
+
+          const liveNorm = normalizeDishKey(state.title);
+          const parentHints = !state.parentDishId && liveNorm.length >= 2
+            ? parentGroups.filter((g) => normalizeDishKey(g.parentTitle).includes(liveNorm) || liveNorm.includes(normalizeDishKey(g.parentTitle))).slice(0, 3)
             : [];
 
           host.innerHTML = `
-            <div style="display:flex;flex-direction:column;gap:10px;">
-              ${
-                state.parentDishId
-                  ? `
-                <div class="season-dup-alert">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                    <strong>🍽️ 親レシピ「${SEC.escapeHtml(state.parentTitle)}」の差分アレンジとして登録</strong>
-                    <button type="button" class="season-block-mini-btn" id="prUnlinkParentBtn">独立料理にする</button>
+            <div style="display:grid;gap:12px;">
+              ${savedDraft ? `
+                <div class="v4-resume-banner" style="padding:8px 10px;">
+                  <span style="font-size:12px;font-weight:800;">⏸ 前回の一時保存データ（${SEC.escapeHtml(savedDraft.title || "無題")}）があります</span>
+                  <div style="display:flex;gap:5px;">
+                    <button type="button" class="season-btn-sm is-primary" id="v41LoadDraftBtn">復元する</button>
+                    <button type="button" class="season-btn-sm" id="v41ClearDraftBtn">破棄</button>
                   </div>
-                  <input id="prVarLabelIn" class="season-block-input-yl" maxlength="36" value="${SEC.escapeHtml(state.variantLabel)}" placeholder="差分チップ名（例：⚡ ポリ袋×塩麹、👶 子ども甘口）" />
                 </div>
-              `
-                  : ""
-              }
+              ` : ""}
 
-              <div class="card" style="padding:9px 10px;background:#FAF7F2;gap:6px;">
-                <strong style="font-size:12px;">⚡ ルートA：LINEメモ1枠ポン投げ（音声入力もOK）</strong>
-                <div style="display:flex;gap:6px;">
-                  <input id="prQuickMemoIn" class="field-input" value="${SEC.escapeHtml(state.quickMemo)}" placeholder="例：大根1/3いちょう切り、豚バラ150g炒めて醤油大1みりん大1で5分" />
-                  <button type="button" class="btn btn-primary btn-sm" id="prParseMemoBtn" style="white-space:nowrap;">自動分解</button>
-                </div>
-              </div>
-
-              <div>
-                <label style="display:block;font-weight:800;font-size:12px;margin-bottom:4px;">料理名（未登録名なら自動で「🌱 初代」が誕生！）</label>
-                <input id="prTitleIn" class="season-block-input-yl" maxlength="70" value="${SEC.escapeHtml(state.title)}" placeholder="例：基本のからあげ／大根ののり塩焼き" />
-                ${
-                  liveParentHints.length
-                    ? `
-                  <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">
-                    <span class="muted-text" style="font-size:10.5px;align-self:center;">既存の親に紐づけ：</span>
-                    ${liveParentHints
-                      .map(
-                        (g) =>
-                          `<button type="button" class="season-variant-chip" data-link-parent="${SEC.escapeHtml(g.parentKey)}::${SEC.escapeHtml(g.parentTitle)}">🍽️ ${SEC.escapeHtml(g.parentTitle)} (${g.variants.length})</button>`
-                      )
-                      .join("")}
-                  </div>
-                `
-                    : ""
-                }
-              </div>
-
-              ${
-                checks.similarHit
-                  ? `
+              ${state.parentDishId ? `
                 <div class="season-dup-alert">
-                  <strong>🔍 類似レシピを検知（${SEC.escapeHtml(checks.similarHit.reason)}）</strong>
-                  <div>「${SEC.escapeHtml(checks.similarHit.recipe.parentTitle || checks.similarHit.recipe.title)}」にそっくりです。埋もれないよう差分アレンジとして統合しますか？</div>
-                  <button type="button" class="btn btn-soft btn-sm" style="align-self:flex-start;" id="prAcceptDupBtn">🍽️ 親レシピへ差分アレンジとして紐づける</button>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <strong>親レシピ「${SEC.escapeHtml(state.parentTitle)}」のアレンジとして投稿</strong>
+                    <button type="button" class="season-btn-sm" id="v41UnlinkParentBtn">独立レシピにする</button>
+                  </div>
+                  <input id="v41VarLabel" class="v3-input-yl" maxlength="36" value="${SEC.escapeHtml(state.variantLabel)}" placeholder="アレンジ名（例：塩麹×ポリ袋、子ども甘口）" />
                 </div>
-              `
-                  : ""
-              }
+              ` : ""}
 
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-                <div>
-                  <label style="font-weight:800;font-size:11.5px;">スロット</label>
-                  <select id="prDishSel" class="field-select">
-                    <option value="main" ${state.dishType === "main" ? "selected" : ""}>主菜</option>
-                    <option value="side" ${state.dishType === "side" ? "selected" : ""}>副菜</option>
-                    <option value="soup" ${state.dishType === "soup" ? "selected" : ""}>みそ汁・汁物</option>
-                    <option value="staple" ${state.dishType === "staple" ? "selected" : ""}>ご飯・主食</option>
-                    <option value="prep" ${state.dishType === "prep" ? "selected" : ""}>作り置き・小鉢</option>
-                  </select>
+              <!-- 任意：1行メモ自動分解ショートカット -->
+              <details class="v41-memo-details">
+                <summary>⚡ メモ1文から自動振り分け（音声入力・時短用）</summary>
+                <div style="display:flex;gap:6px;margin-top:7px;">
+                  <input id="v41QuickMemo" class="v3-input-yl" value="${SEC.escapeHtml(state.quickMemo)}" placeholder="例：大根1/4いちょう切り、鶏もも150g炒めて醤油大1みりん大1で5分煮る" />
+                  <button type="button" class="btn btn-soft btn-sm" id="v41ParseMemoBtn" style="white-space:nowrap;">自動セット</button>
                 </div>
-                <div>
-                  <label style="font-weight:800;font-size:11.5px;">テイスト</label>
-                  <select id="prStyleSel" class="field-select">
-                    <option value="jp" ${state.style === "jp" ? "selected" : ""}>和食</option>
-                    <option value="west" ${state.style === "west" ? "selected" : ""}>洋食</option>
-                    <option value="any" ${state.style === "any" ? "selected" : ""}>どちらでも</option>
-                  </select>
-                </div>
-              </div>
+              </details>
 
-              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
-                <div><label style="font-weight:800;font-size:11px;">時間(分)</label><input id="prTimeIn" class="field-input" type="number" min="1" value="${state.timeMin}" /></div>
-                <div><label style="font-weight:800;font-size:11px;">kcal目安</label><input id="prKcalIn" class="field-input" type="number" min="30" value="${state.kcal}" /></div>
-                <div>
-                  <label style="font-weight:800;font-size:11px;">塩分(g) <span class="season-taste-tag ${tasteInfo.cls}">${tasteInfo.label}</span></label>
-                  <input id="prSaltIn" class="field-input" type="number" step="0.1" min="0" value="${state.saltG}" />
-                </div>
-              </div>
+              <!-- 基本情報 ＆ 写真 -->
+              <section class="v41-sec">
+                <div style="display:grid;gap:8px;">
+                  <div>
+                    <label style="font-size:12px;font-weight:800;display:block;margin-bottom:3px;">料理名</label>
+                    <input id="v41Title" class="v3-input-yl" style="font-size:14px;font-weight:800;" maxlength="70" value="${SEC.escapeHtml(state.title)}" placeholder="例：冬大根と鶏のこっくり照り煮" />
+                    ${parentHints.length ? `
+                      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">
+                        <span class="muted-text" style="font-size:10.5px;align-self:center;">親レシピへ統合：</span>
+                        ${parentHints.map((g) => `<button type="button" class="season-chip" style="height:24px;font-size:10.5px;" data-v41-linkp="${SEC.escapeHtml(g.parentKey)}::${SEC.escapeHtml(g.parentTitle)}">🍽️ ${SEC.escapeHtml(g.parentTitle)}</button>`).join("")}
+                      </div>
+                    ` : ""}
+                  </div>
 
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-                <div>
-                  <label style="display:block;font-weight:800;font-size:11.5px;margin-bottom:3px;">材料（名前 数量 単位）</label>
-                  <textarea id="prIngIn" class="season-block-input-yl" rows="4">${SEC.escapeHtml(state.ingText)}</textarea>
-                </div>
-                <div>
-                  <label style="display:block;font-weight:800;font-size:11.5px;margin-bottom:3px;">調味料（名前 分量｜✨推し銘柄）</label>
-                  <textarea id="prSeasIn" class="season-block-input-yl" rows="4">${SEC.escapeHtml(state.seasText)}</textarea>
-                </div>
-              </div>
+                  ${checks.similarHit ? `
+                    <div class="season-dup-alert">
+                      <strong>類似レシピ「${SEC.escapeHtml(checks.similarHit.recipe.parentTitle || checks.similarHit.recipe.title)}」が見つかりました</strong>
+                      <button type="button" class="season-btn-sm" id="v41AcceptDupBtn" style="width:fit-content;">親レシピの差分アレンジにまとめる</button>
+                    </div>
+                  ` : ""}
 
-              <div>
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-                  <strong style="font-size:12px;">🧂 黄金比味付けマスター（1タップで調味料＋工程＋塩分を自動追加）</strong>
-                </div>
-                <div class="season-chip-rail" style="padding-bottom:2px;">
-                  ${GOLDEN_SEASONINGS.map((g) => `<button type="button" class="season-chip" data-add-golden="${g.id}">＋ ${SEC.escapeHtml(g.label)}</button>`).join("")}
-                </div>
-              </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr 86px;gap:6px;">
+                    <div>
+                      <label style="font-size:11px;font-weight:800;">区分</label>
+                      <select id="v41DishType" class="v3-input-yl">
+                        <option value="main" ${state.dishType === "main" ? "selected" : ""}>主菜</option>
+                        <option value="side" ${state.dishType === "side" ? "selected" : ""}>副菜</option>
+                        <option value="soup" ${state.dishType === "soup" ? "selected" : ""}>汁物</option>
+                        <option value="prep" ${state.dishType === "prep" ? "selected" : ""}>作り置き</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style="font-size:11px;font-weight:800;">テイスト</label>
+                      <select id="v41Style" class="v3-input-yl">
+                        <option value="jp" ${state.style === "jp" ? "selected" : ""}>和食</option>
+                        <option value="west" ${state.style === "west" ? "selected" : ""}>洋風</option>
+                        <option value="any" ${state.style === "any" ? "selected" : ""}>中華・万能</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style="font-size:11px;font-weight:800;">合計時間(分)</label>
+                      <input id="v41TimeMin" type="number" min="1" max="180" class="v3-input-yl" value="${state.timeMin}" />
+                    </div>
+                  </div>
 
-              <div>
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
-                  <strong style="font-size:12px;">🧩 工程ブロック列（↑↓で順番100%自由・タイマー秒数は🍳クッキング直結）</strong>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                    <label style="font-size:11.5px;font-weight:800;">📷 完成写真（任意・自動でWebP軽量化＆位置情報除去）</label>
+                    ${state.photoUrl ? `<span class="v41-pantry-ok">写真セット済 ✓</span>` : ""}
+                  </div>
+                  <input id="v41PhotoFile" type="file" accept="image/*" class="v3-input-yl" style="padding:4px;" />
                 </div>
-                <div class="season-chip-rail" style="padding-bottom:4px;">
-                  <span class="muted-text" style="font-size:10.5px;font-weight:800;white-space:nowrap;">骨組み型：</span>
-                  <button type="button" class="season-chip" data-tpl="stir">🍳 炒め絡め</button>
-                  <button type="button" class="season-chip" data-tpl="marinate">🍤 下味焼き/揚げ</button>
-                  <button type="button" class="season-chip" data-tpl="onepot">🍲 一発煮/レンチン</button>
-                  <button type="button" class="season-chip" data-tpl="toss">🥗 和えるだけ</button>
+              </section>
+
+              <!-- Phase 1：使う器具 -->
+              <section class="v41-sec">
+                <div class="v41-phase-head"><span class="v41-phase-num">1</span><strong>器具・お皿の準備（タップで選択）</strong></div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                  ${V41_EQUIP_OPTIONS.map((eq) => {
+                    const on = state.equipList.includes(eq);
+                    return `<button type="button" class="season-chip ${on ? "active" : ""}" style="height:28px;" data-v41-equip="${SEC.escapeHtml(eq)}">${on ? "✓ " : ""}${SEC.escapeHtml(eq)}</button>`;
+                  }).join("")}
+                </div>
+              </section>
+
+              <!-- Phase 2：材料 ＆ 下ごしらえ（切る・下処理直結） -->
+              <section class="v41-sec">
+                <div class="v41-phase-head">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="v41-phase-num">2</span>
+                    <strong>材料を切る・下ごしらえ（1人前）</strong>
+                  </div>
+                  <span class="muted-text" style="font-size:10.5px;">作るリストへ自動合算されます</span>
                 </div>
 
-                <div class="season-block-list">
-                  ${state.blocks
-                    .map((bl, idx) => {
-                      const meta = blockTypeMeta[bl.type] || blockTypeMeta.cook;
+                <div style="display:grid;gap:4px;">
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+                    <span class="muted-text" style="font-size:10.5px;font-weight:800;">定番・主材：</span>
+                    ${[...stapleItems.filter((s) => s.enabled).map((s) => s.name.replace(/\(.*\)/, "")), ...quickProteins].slice(0, 10).map((nm) => `
+                      <button type="button" class="v3-mini-act" data-v41-adding="${SEC.escapeHtml(nm)}">＋${SEC.escapeHtml(nm)}</button>
+                    `).join("")}
+                  </div>
+                  ${monthItems.length ? `
+                    <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+                      <span class="muted-text" style="font-size:10.5px;font-weight:800;">今月の旬：</span>
+                      ${monthItems.map((s) => `<button type="button" class="v3-mini-act" data-v41-adding="${SEC.escapeHtml(s.name)}">＋${SEC.escapeHtml(s.name)}</button>`).join("")}
+                    </div>
+                  ` : ""}
+                </div>
+
+                <div style="display:grid;gap:7px;">
+                  ${state.ingRows.map((row, idx) => `
+                    <div class="v41-edit-card" data-ing-row="${idx}">
+                      <div style="display:grid;grid-template-columns:1fr 64px 74px 28px;gap:5px;align-items:center;">
+                        <input type="text" class="v3-input-yl ir-name" value="${SEC.escapeHtml(row.name)}" placeholder="食材名（例:冬大根）" style="font-weight:800;" />
+                        <input type="number" step="0.05" min="0" class="v3-input-yl ir-qty" value="${row.qty}" placeholder="量" />
+                        <select class="v3-input-yl ir-unit">
+                          ${V41_UNIT_OPTIONS.map((u) => `<option value="${SEC.escapeHtml(u)}" ${row.unit === u ? "selected" : ""}>${SEC.escapeHtml(u)}</option>`).join("")}
+                        </select>
+                        <button type="button" class="v3-icon-del" data-v41-deling="${idx}" title="削除">✕</button>
+                      </div>
+                      <div style="display:grid;grid-template-columns:1.2fr 78px 1.1fr;gap:5px;align-items:center;">
+                        <select class="v3-input-yl ir-cut" title="切り方">
+                          ${V41_CUT_OPTIONS.map((c) => `<option value="${SEC.escapeHtml(c)}" ${row.cut === c ? "selected" : ""}>🔪 ${SEC.escapeHtml(c)}</option>`).join("")}
+                        </select>
+                        <input type="text" class="v3-input-yl ir-size" value="${SEC.escapeHtml(row.size)}" placeholder="例:2cm厚" maxlength="12" />
+                        <select class="v3-input-yl ir-act" title="下処理">
+                          ${V41_ACTION_OPTIONS.map((a) => `<option value="${SEC.escapeHtml(a)}" ${row.action === a ? "selected" : ""}>下処理:${SEC.escapeHtml(a)}</option>`).join("")}
+                        </select>
+                      </div>
+                    </div>
+                  `).join("")}
+                </div>
+                <button type="button" class="season-btn-sm" id="v41AddEmptyIngBtn" style="justify-self:start;">${UI_SVG.plus} 材料行を追加</button>
+              </section>
+
+              <!-- Phase 3：わが家の調味料ストックから選ぶ＆計る -->
+              <section class="v41-sec">
+                <div class="v41-phase-head">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="v41-phase-num">3</span>
+                    <strong>調味料を計る（わが家のストックから1タップ）</strong>
+                  </div>
+                  <label style="font-size:10.5px;font-weight:800;display:flex;align-items:center;gap:4px;cursor:pointer;">
+                    <input type="checkbox" id="v41AttachBrandChk" ${state.attachBrandDefault ? "checked" : ""} /> 登録銘柄も載せる
+                  </label>
+                </div>
+
+                <div class="v41-pantry-picker">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="font-size:11px;font-weight:900;color:#3d5245;">🧂 わが家の調味料ストック（タップで追加）</span>
+                    <button type="button" class="v3-mini-act" id="v41JumpPantrySetBtn">${UI_SVG.gear} ストック編集</button>
+                  </div>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    ${pantryItems.map((pi, pIdx) => {
+                      const added = state.seasRows.some((s) => normalizeSeasoningCategory(s.name) === normalizeSeasoningCategory(pi.category));
                       return `
-                        <div class="season-block-item">
-                          <div class="season-block-head">
-                            <span class="season-block-tag ${meta.cls}">${idx + 1}. ${meta.badge}${bl.label ? `：${SEC.escapeHtml(bl.label)}` : ""}</span>
-                            <div class="season-block-controls">
-                              <button type="button" class="season-block-mini-btn" data-blk-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
-                              <button type="button" class="season-block-mini-btn" data-blk-dn="${idx}" ${idx === state.blocks.length - 1 ? "disabled" : ""}>↓</button>
-                              <button type="button" class="season-block-mini-btn" data-blk-del="${idx}">✕</button>
-                            </div>
-                          </div>
-                          <input class="season-block-input-yl" data-blk-text="${idx}" value="${SEC.escapeHtml(bl.text)}" placeholder="手順のひとこと（そのままでもOK）" />
-                          <div style="display:flex;align-items:center;gap:6px;font-size:11px;">
-                            <span class="muted-text" style="font-weight:800;">⏱ タイマー(秒)：</span>
-                            <input type="number" min="0" step="30" class="field-input" style="width:86px;padding:3px 7px;min-height:28px;" data-blk-sec="${idx}" value="${Number(bl.timerSec || 0)}" />
-                            <span class="muted-text">${bl.timerSec > 0 ? `(${formatMmSs(bl.timerSec)})` : "なし"}</span>
-                          </div>
-                        </div>
+                        <button type="button" class="season-chip ${added ? "active" : ""}" style="height:28px;font-size:11px;" data-v41-pick-pantry="${pIdx}">
+                          ${added ? "✓ " : "＋ "}${SEC.escapeHtml(pi.category)}${pi.product ? `（${SEC.escapeHtml(pi.product.slice(0, 8))}）` : ""}
+                        </button>
                       `;
-                    })
-                    .join("")}
+                    }).join("")}
+                  </div>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;padding-top:3px;border-top:1px dashed #e2ddd3;">
+                    <span class="muted-text" style="font-size:10px;font-weight:800;align-self:center;">黄金比セット：</span>
+                    ${GOLDEN_SEASONINGS.map((g) => `<button type="button" class="v3-mini-act" data-v41-golden="${g.id}">✨${SEC.escapeHtml(g.label)}</button>`).join("")}
+                  </div>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                    <span class="muted-text" style="font-size:10px;font-weight:800;align-self:center;">その他：</span>
+                    ${extraSeasonings.map((es) => `<button type="button" class="v3-mini-act" data-v41-addseas="${SEC.escapeHtml(es)}">＋${SEC.escapeHtml(es)}</button>`).join("")}
+                  </div>
                 </div>
 
-                <div class="season-chip-rail" style="margin-top:6px;">
-                  <button type="button" class="season-chip" data-add-blk="prep">＋ 🔪 下準備</button>
-                  <button type="button" class="season-chip" data-add-blk="cook">＋ 🔥 調理タイマー</button>
-                  <button type="button" class="season-chip" data-add-blk="season">＋ 🧂 味付け</button>
-                  <button type="button" class="season-chip" data-add-blk="branch">＋ 🔀 途中分岐</button>
+                <div style="display:grid;gap:6px;">
+                  ${state.seasRows.map((sr, idx) => `
+                    <div class="v41-edit-card" data-seas-row="${idx}">
+                      <div style="display:grid;grid-template-columns:1fr 1fr 28px;gap:5px;align-items:center;">
+                        <input type="text" class="v3-input-yl sr-name" value="${SEC.escapeHtml(sr.name)}" placeholder="調味料名" style="font-weight:800;" />
+                        <input type="text" class="v3-input-yl sr-qty" value="${SEC.escapeHtml(sr.qtyText)}" placeholder="分量（例:大さじ1）" />
+                        <button type="button" class="v3-icon-del" data-v41-delseas="${idx}" title="削除">✕</button>
+                      </div>
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;">
+                        <div style="display:flex;gap:3px;flex-wrap:wrap;">
+                          ${["小さじ1", "大さじ1", "大さじ1.5", "大さじ2", "少々"].map((q) => `
+                            <button type="button" class="v3-mini-act ${sr.qtyText === q ? "is-fav" : ""}" style="height:22px;font-size:9.5px;" data-v41-setq="${idx}::${q}">${q.replace("小さじ", "小").replace("大さじ", "大")}</button>
+                          `).join("")}
+                        </div>
+                        <input type="text" class="v3-input-yl sr-brand" value="${SEC.escapeHtml(sr.brandNote)}" placeholder="任意：推し銘柄メモ" style="width:140px;font-size:11px;padding:3px 6px;" />
+                      </div>
+                    </div>
+                  `).join("")}
+                </div>
+                <button type="button" class="season-btn-sm" id="v41AddEmptySeasBtn" style="justify-self:start;">${UI_SVG.plus} 調味料行を追加</button>
+              </section>
+
+              <!-- Phase 4：調理する（火入れ・和える・タイマー） -->
+              <section class="v41-sec">
+                <div class="v41-phase-head">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="v41-phase-num">4</span>
+                    <strong>調理する（加熱・仕上げ・タイマー）</strong>
+                  </div>
+                  <span class="muted-text" style="font-size:10.5px;">切る・計る以外の工程だけ</span>
                 </div>
 
-                <div class="season-chip-rail" style="margin-top:3px;">
-                  <span class="muted-text" style="font-size:10px;font-weight:800;white-space:nowrap;">クイック下準備：</span>
-                  ${PREP_PRESETS.slice(0, 5).map((p, i) => `<button type="button" class="season-variant-chip" data-add-prep="${i}">${SEC.escapeHtml(p.label)}</button>`).join("")}
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                  ${COOK_PRESETS.slice(0, 6).map((cp, ci) => `<button type="button" class="v3-mini-act" data-v41-cookpre="${ci}">＋${SEC.escapeHtml(cp.label)}</button>`).join("")}
+                  <button type="button" class="v3-mini-act" id="v41AddMixSeasStepBtn">＋合わせた調味料を絡める</button>
+                  <button type="button" class="v3-mini-act" id="v41AddBranchStepBtn">＋🔀途中分岐</button>
                 </div>
-                <div class="season-chip-rail" style="margin-top:3px;">
-                  <span class="muted-text" style="font-size:10px;font-weight:800;white-space:nowrap;">クイック調理：</span>
-                  ${COOK_PRESETS.slice(0, 5).map((c, i) => `<button type="button" class="season-variant-chip" data-add-cook="${i}">${SEC.escapeHtml(c.label)}</button>`).join("")}
+
+                <div style="display:grid;gap:7px;">
+                  ${state.cookRows.map((cr, idx) => `
+                    <div class="v41-edit-card" data-cook-row="${idx}">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                        <span style="font-size:11.5px;font-weight:900;color:${cr.type === "branch" ? "#6d28d9" : "#3d5245"};">
+                          STEP ${idx + 1}${cr.type === "branch" ? "（🔀 途中分岐）" : ""}
+                        </span>
+                        <div style="display:flex;align-items:center;gap:4px;">
+                          <span class="muted-text" style="font-size:10.5px;">⏱タイマー(分)</span>
+                          <input type="number" step="0.5" min="0" max="120" class="v3-input-yl cr-min" value="${cr.timerMin}" style="width:58px;padding:3px 6px;" />
+                          <button type="button" class="season-block-mini-btn" data-v41-ckup="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+                          <button type="button" class="season-block-mini-btn" data-v41-ckdn="${idx}" ${idx === state.cookRows.length - 1 ? "disabled" : ""}>↓</button>
+                          <button type="button" class="v3-icon-del" style="width:24px;height:24px;" data-v41-ckdel="${idx}">✕</button>
+                        </div>
+                      </div>
+                      <input type="text" class="v3-input-yl cr-text" value="${SEC.escapeHtml(cr.text)}" placeholder="加熱や仕上げの動きを入力" />
+                    </div>
+                  `).join("")}
                 </div>
-              </div>
+                <button type="button" class="season-btn-sm" id="v41AddEmptyCookBtn" style="justify-self:start;">${UI_SVG.plus} 調理ステップを追加</button>
+              </section>
+
+              <!-- 八訂リアルタイム栄養計算 ＆ 抜け漏れチェック -->
+              <section class="v41-nut-preview">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong style="font-size:12.5px;">📊 八訂リアルタイム栄養計算（1人前）</strong>
+                  <span class="season-taste-tag ${tasteInfo.cls}">${tasteInfo.label}</span>
+                </div>
+                <div style="font-size:12.5px;font-weight:800;">
+                  約 <strong>${kcalDisp}</strong> kcal ／ たんぱく質 <strong>${pDisp}</strong>g ／ 食塩相当量 <strong>${saltDisp}</strong>g
+                </div>
+                <div class="muted-text" style="font-size:11px;">
+                  下ごしらえ構造化：${preview.prepTasks.length}件（作るリストへ自動連携）
+                </div>
+              </section>
 
               ${checks.safetyWarn ? `<div class="season-safety-alert">${SEC.escapeHtml(checks.safetyWarn)}</div>` : ""}
-              ${checks.saltWarn ? `<div class="season-safety-alert">${SEC.escapeHtml(checks.saltWarn)}</div>` : ""}
-              ${
-                checks.missingInList.length || checks.unusedIngs.length
-                  ? `
+              ${checks.missingInSeas.length ? `
                 <div class="season-lint-alert">
-                  <strong>🔍 材料 ⇄ 工程 自動突合チェック（乖離防止）</strong>
-                  ${
-                    checks.missingInList.length
-                      ? `
-                    <div>手順にある <strong>「${SEC.escapeHtml(checks.missingInList.join("・"))}」</strong> が材料・調味料欄に見当たりません。</div>
-                    <button type="button" class="btn btn-soft btn-sm" style="align-self:flex-start;" id="prAutoAddMissingBtn">＋ 抜けている項目を調味料欄へ1タップ追加</button>
-                  `
-                      : ""
-                  }
-                  ${
-                    checks.unusedIngs.length
-                      ? `<div>材料欄にある <strong>「${SEC.escapeHtml(checks.unusedIngs.join("・"))}」</strong> が手順文に出てきていません（入れ忘れ確認）。</div>`
-                      : ""
-                  }
+                  <div>手順文にある「<strong>${SEC.escapeHtml(checks.missingInSeas.join("・"))}</strong>」がSTEP 3（調味料）に未登録です。</div>
+                  <button type="button" class="season-btn-sm" id="v41FixMissingSeasBtn" style="width:fit-content;">＋ ワンタップでSTEP 3へ追加</button>
                 </div>
-              `
-                  : ""
-              }
+              ` : ""}
 
-              <button type="button" class="btn btn-primary btn-full" id="prSubmitFinalBtn">
-                ${state.parentDishId ? `🔀 「${SEC.escapeHtml(state.parentTitle)}」のアレンジとして投稿` : "🍳 このレシピを投稿する"}
-              </button>
+              <div style="display:grid;grid-template-columns:1fr 1.8fr;gap:8px;">
+                <button type="button" class="btn btn-soft" id="v41SaveDraftBtn">💾 一時保存</button>
+                <button type="button" class="btn btn-primary" id="v41SubmitRecipeBtn">🍳 レシピを公開・登録する</button>
+              </div>
             </div>
           `;
 
-          // イベント配線
-          host.querySelector("#prParseMemoBtn")?.addEventListener("click", () => {
+          // --- イベント結線 ---
+          host.querySelector("#v41LoadDraftBtn")?.addEventListener("click", () => {
+            if (savedDraft) state = { ...state, ...savedDraft };
+            renderForm();
+          });
+          host.querySelector("#v41ClearDraftBtn")?.addEventListener("click", () => {
+            STORE.clearRecipePostDraft?.();
+            SHELL.showToast("一時保存を破棄しました");
+            openPostRecipeModal(presetOpts, data);
+          });
+
+          host.querySelector("#v41Title")?.addEventListener("change", () => { syncFromDom(); renderForm(); });
+          host.querySelectorAll(".ir-name, .ir-qty, .ir-unit, .ir-cut, .ir-act, .sr-name, .sr-qty").forEach((el) => {
+            el.addEventListener("change", () => { syncFromDom(); renderForm(); });
+          });
+
+          host.querySelector("#v41PhotoFile")?.addEventListener("change", async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
             syncFromDom();
-            if (!state.quickMemo.trim()) return SHELL.showToast("メモ欄に料理の流れを入力してください");
+            try {
+              const { blob } = await SEC.convertImageToSafeWebP(file);
+              const dataUrl = await new Promise((resolve) => {
+                const fr = new FileReader();
+                fr.onload = () => resolve(String(fr.result || ""));
+                fr.onerror = () => resolve("");
+                fr.readAsDataURL(blob);
+              });
+              if (dataUrl) {
+                state.photoUrl = dataUrl;
+                SHELL.showToast("📷 写真を軽量WebP化＆EXIF除去でセットしました");
+                renderForm();
+              }
+            } catch {
+              SHELL.showToast("画像の読み込みに失敗しました");
+            }
+          });
+
+          host.querySelector("#v41ParseMemoBtn")?.addEventListener("click", () => {
+            syncFromDom();
+            if (!state.quickMemo.trim()) return SHELL.showToast("メモを入力してください");
             const parsed = parseQuickMemoToRecipe(state.quickMemo);
-            if (parsed.ings.length) state.ingText = formatIngredientsToLines(parsed.ings);
-            if (parsed.seas.length) state.seasText = formatSeasoningsToLines(parsed.seas);
-            if (parsed.blocks.length) state.blocks = parsed.blocks;
+            if (parsed.ings.length) {
+              state.ingRows = parsed.ings.map((ig) => ({
+                name: ig.name, qty: ig.qty || 1, unit: V41_UNIT_OPTIONS.includes(ig.unit) ? ig.unit : "適量",
+                cut: "ひと口大", size: "", action: "なし"
+              }));
+            }
+            if (parsed.seas.length) {
+              state.seasRows = parsed.seas.map((sg) => {
+                const hitP = pantryItems.find((p) => normalizeSeasoningCategory(p.category) === normalizeSeasoningCategory(sg.name));
+                return { name: sg.name, qtyText: sg.qtyText || "大さじ1", brandNote: state.attachBrandDefault ? (hitP?.product || "") : "" };
+              });
+            }
+            const cookBlks = parsed.blocks.filter((b) => b.type !== "prep");
+            if (cookBlks.length) {
+              state.cookRows = cookBlks.map((b) => ({ type: b.type || "cook", text: b.text, timerMin: Math.round((Number(b.timerSec || 0) / 60) * 10) / 10 }));
+            }
             if (!state.title.trim()) state.title = state.quickMemo.slice(0, 22);
-            SHELL.showToast("⚡ メモから材料・調味料・工程ブロックを自動分解しました！");
-            renderBuilder();
+            SHELL.showToast("⚡ メモから4フェーズへ自動振り分けしました！");
+            renderForm();
           });
 
-          host.querySelector("#prTitleIn")?.addEventListener("change", () => {
-            syncFromDom();
-            renderBuilder();
+          host.querySelector("#v41UnlinkParentBtn")?.addEventListener("click", () => {
+            syncFromDom(); state.parentDishId = ""; state.parentTitle = ""; renderForm();
           });
-          host.querySelector("#prSaltIn")?.addEventListener("change", () => {
-            syncFromDom();
-            renderBuilder();
-          });
-          host.querySelector("#prIngIn")?.addEventListener("change", () => {
-            syncFromDom();
-            renderBuilder();
-          });
-          host.querySelector("#prSeasIn")?.addEventListener("change", () => {
-            syncFromDom();
-            renderBuilder();
-          });
-
-          host.querySelector("#prUnlinkParentBtn")?.addEventListener("click", () => {
-            syncFromDom();
-            state.parentDishId = "";
-            state.parentTitle = "";
-            renderBuilder();
-          });
-          host.querySelectorAll("[data-link-parent]").forEach((btn) => {
+          host.querySelectorAll("[data-v41-linkp]").forEach((btn) => {
             btn.addEventListener("click", () => {
               syncFromDom();
-              const [pk, pt] = String(btn.getAttribute("data-link-parent") || "").split("::");
-              state.parentDishId = pk;
-              state.parentTitle = pt;
-              if (!state.variantLabel) state.variantLabel = "✨ マイアレンジ";
-              renderBuilder();
+              const [pk, pt] = String(btn.getAttribute("data-v41-linkp") || "").split("::");
+              state.parentDishId = pk; state.parentTitle = pt;
+              if (!state.variantLabel) state.variantLabel = "わが家のアレンジ";
+              renderForm();
             });
           });
-          host.querySelector("#prAcceptDupBtn")?.addEventListener("click", () => {
+          host.querySelector("#v41AcceptDupBtn")?.addEventListener("click", () => {
             syncFromDom();
             if (checks.similarHit?.recipe) {
               const ex = checks.similarHit.recipe;
               state.parentDishId = getRecipeParentKey(ex);
               state.parentTitle = ex.parentTitle || ex.title;
-              if (!state.variantLabel) state.variantLabel = "✨ マイアレンジ";
-              SHELL.showToast(`🍽️ 「${state.parentTitle}」へ紐づけました！`);
-              renderBuilder();
+              if (!state.variantLabel) state.variantLabel = "わが家のアレンジ";
+              renderForm();
             }
           });
 
-          host.querySelectorAll("[data-add-golden]").forEach((btn) => {
+          // Phase 1 器具
+          host.querySelectorAll("[data-v41-equip]").forEach((btn) => {
             btn.addEventListener("click", () => {
               syncFromDom();
-              const g = GOLDEN_SEASONINGS.find((x) => x.id === btn.getAttribute("data-add-golden"));
-              if (!g) return;
-              const curSeas = parseSeasoningsLines(state.seasText);
-              g.items.forEach((it) => {
-                if (!curSeas.some((x) => x.name === it.name)) curSeas.push({ ...it, brandNote: "" });
+              const eq = btn.getAttribute("data-v41-equip") || "";
+              if (state.equipList.includes(eq)) state.equipList = state.equipList.filter((x) => x !== eq);
+              else state.equipList.push(eq);
+              renderForm();
+            });
+          });
+
+          // Phase 2 材料＆下ごしらえ
+          host.querySelectorAll("[data-v41-adding]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncFromDom();
+              const nm = btn.getAttribute("data-v41-adding") || "";
+              if (!nm) return;
+              const isMeat = /肉|鶏|豚|牛|ひき肉/.test(nm);
+              const isNoCut = /卵|納豆|牛乳|ヨーグルト/.test(nm);
+              state.ingRows.push({
+                name: nm,
+                qty: isMeat ? 150 : 1,
+                unit: isMeat ? "g" : /卵/.test(nm) ? "個" : /納豆/.test(nm) ? "パック" : /豆腐/.test(nm) ? "丁" : "適量",
+                cut: isNoCut ? "切らない" : "ひと口大",
+                size: "",
+                action: "なし"
               });
-              state.seasText = formatSeasoningsToLines(curSeas);
-              state.saltG = g.saltG;
-              state.blocks.push({ type: "season", label: g.label, text: g.text, timerSec: 0 });
-              SHELL.showToast(`🧂 黄金比「${g.label}」を追加しました（調味料＆塩分自動連動）`);
-              renderBuilder();
+              renderForm();
             });
           });
-
-          host.querySelectorAll("[data-tpl]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              syncFromDom();
-              const tpl = templates[btn.getAttribute("data-tpl")];
-              if (tpl) {
-                state.blocks = tpl.map((x) => ({ ...x }));
-                renderBuilder();
-              }
-            });
-          });
-
-          host.querySelectorAll("[data-add-blk]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              syncFromDom();
-              const t = btn.getAttribute("data-add-blk");
-              const defText = t === "branch" ? "【ここで半分取り分け！】子ども用と大人用で味を分ける" : "";
-              state.blocks.push({ type: t, label: "", text: defText, timerSec: t === "cook" ? 180 : 0 });
-              renderBuilder();
-            });
-          });
-          host.querySelectorAll("[data-add-prep]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              syncFromDom();
-              const p = PREP_PRESETS[Number(btn.getAttribute("data-add-prep"))];
-              if (p) {
-                state.blocks.push({ type: "prep", label: p.label, text: p.text, timerSec: 0 });
-                renderBuilder();
-              }
-            });
-          });
-          host.querySelectorAll("[data-add-cook]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              syncFromDom();
-              const c = COOK_PRESETS[Number(btn.getAttribute("data-add-cook"))];
-              if (c) {
-                state.blocks.push({ type: "cook", label: c.label, text: c.text, timerSec: c.sec });
-                renderBuilder();
-              }
-            });
-          });
-
-          host.querySelectorAll("[data-blk-up]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              syncFromDom();
-              const i = Number(btn.getAttribute("data-blk-up"));
-              if (i > 0) {
-                const tmp = state.blocks[i - 1];
-                state.blocks[i - 1] = state.blocks[i];
-                state.blocks[i] = tmp;
-                renderBuilder();
-              }
-            });
-          });
-          host.querySelectorAll("[data-blk-dn]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              syncFromDom();
-              const i = Number(btn.getAttribute("data-blk-dn"));
-              if (i < state.blocks.length - 1) {
-                const tmp = state.blocks[i + 1];
-                state.blocks[i + 1] = state.blocks[i];
-                state.blocks[i] = tmp;
-                renderBuilder();
-              }
-            });
-          });
-          host.querySelectorAll("[data-blk-del]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              syncFromDom();
-              const i = Number(btn.getAttribute("data-blk-del"));
-              state.blocks.splice(i, 1);
-              renderBuilder();
-            });
-          });
-
-          host.querySelector("#prAutoAddMissingBtn")?.addEventListener("click", () => {
+          host.querySelector("#v41AddEmptyIngBtn")?.addEventListener("click", () => {
             syncFromDom();
-            const curSeas = parseSeasoningsLines(state.seasText);
-            checks.missingInList.forEach((kw) => {
-              if (!curSeas.some((x) => x.name === kw)) {
-                curSeas.push({ name: kw, qtyText: "適量", role: STRUCTURE_SEASONING_RE.test(kw) ? "structure" : "taste", brandNote: "" });
-              }
+            state.ingRows.push({ name: "", qty: 100, unit: "g", cut: "ひと口大", size: "", action: "なし" });
+            renderForm();
+          });
+          host.querySelectorAll("[data-v41-deling]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncFromDom();
+              state.ingRows.splice(Number(btn.getAttribute("data-v41-deling")), 1);
+              renderForm();
             });
-            state.seasText = formatSeasoningsToLines(curSeas);
-            SHELL.showToast("✨ 抜けている項目を調味料欄へ追加しました！");
-            renderBuilder();
           });
 
-          host.querySelector("#prSubmitFinalBtn")?.addEventListener("click", async () => {
+          // Phase 3 調味料ストック選択
+          host.querySelector("#v41JumpPantrySetBtn")?.addEventListener("click", () => {
+            syncFromDom();
+            STORE.saveRecipePostDraft?.(state);
+            SHELL.closeModal();
+            openHouseholdSettingsModal(data, "pantry");
+            SHELL.showToast("入力内容は一時保存しました。調味料ストック編集後に再開できます");
+          });
+          host.querySelectorAll("[data-v41-pick-pantry]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncFromDom();
+              const pi = pantryItems[Number(btn.getAttribute("data-v41-pick-pantry"))];
+              if (!pi) return;
+              const canon = normalizeSeasoningCategory(pi.category);
+              const exIdx = state.seasRows.findIndex((s) => normalizeSeasoningCategory(s.name) === canon);
+              if (exIdx >= 0) {
+                state.seasRows.splice(exIdx, 1);
+              } else {
+                state.seasRows.push({
+                  name: pi.category,
+                  qtyText: /塩|だし/.test(pi.category) ? "小さじ1" : "大さじ1",
+                  brandNote: state.attachBrandDefault ? (pi.product || "") : ""
+                });
+              }
+              renderForm();
+            });
+          });
+          host.querySelectorAll("[data-v41-golden]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncFromDom();
+              const g = GOLDEN_SEASONINGS.find((x) => x.id === btn.getAttribute("data-v41-golden"));
+              if (!g) return;
+              g.items.forEach((it) => {
+                const canon = normalizeSeasoningCategory(it.name);
+                if (!state.seasRows.some((s) => normalizeSeasoningCategory(s.name) === canon)) {
+                  const hitP = pantryItems.find((p) => normalizeSeasoningCategory(p.category) === canon);
+                  state.seasRows.push({ name: it.name, qtyText: it.qtyText, brandNote: state.attachBrandDefault ? (hitP?.product || "") : "" });
+                }
+              });
+              if (!state.cookRows.some((c) => c.text.includes(g.label))) {
+                state.cookRows.push({ type: "season", text: g.text, timerMin: 1 });
+              }
+              SHELL.showToast(`✨ 黄金比「${g.label}」をセットしました`);
+              renderForm();
+            });
+          });
+          host.querySelectorAll("[data-v41-addseas]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncFromDom();
+              const nm = btn.getAttribute("data-v41-addseas") || "";
+              if (nm && !state.seasRows.some((s) => s.name === nm)) {
+                state.seasRows.push({ name: nm, qtyText: "大さじ1", brandNote: "" });
+                renderForm();
+              }
+            });
+          });
+          host.querySelectorAll("[data-v41-setq]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncFromDom();
+              const [iStr, qTxt] = String(btn.getAttribute("data-v41-setq") || "").split("::");
+              const idx = Number(iStr);
+              if (state.seasRows[idx]) {
+                state.seasRows[idx].qtyText = qTxt;
+                renderForm();
+              }
+            });
+          });
+          host.querySelector("#v41AddEmptySeasBtn")?.addEventListener("click", () => {
+            syncFromDom();
+            state.seasRows.push({ name: "", qtyText: "大さじ1", brandNote: "" });
+            renderForm();
+          });
+          host.querySelectorAll("[data-v41-delseas]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncFromDom();
+              state.seasRows.splice(Number(btn.getAttribute("data-v41-delseas")), 1);
+              renderForm();
+            });
+          });
+
+          // Phase 4 調理する
+          host.querySelectorAll("[data-v41-cookpre]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncFromDom();
+              const cp = COOK_PRESETS[Number(btn.getAttribute("data-v41-cookpre"))];
+              if (cp) {
+                state.cookRows.push({ type: "cook", text: cp.text, timerMin: Math.round((cp.sec / 60) * 10) / 10 });
+                renderForm();
+              }
+            });
+          });
+          host.querySelector("#v41AddMixSeasStepBtn")?.addEventListener("click", () => {
+            syncFromDom();
+            const names = state.seasRows.map((s) => s.name).filter(Boolean).slice(0, 3).join("・");
+            state.cookRows.push({ type: "season", text: `計っておいた調味料${names ? `（${names}）` : ""}を加えて全体に絡める`, timerMin: 1 });
+            renderForm();
+          });
+          host.querySelector("#v41AddBranchStepBtn")?.addEventListener("click", () => {
+            syncFromDom();
+            state.cookRows.push({ type: "branch", text: "【途中分岐】ここで子ども用を取り分け、大人用に薬味・辛味を足す", timerMin: 0 });
+            renderForm();
+          });
+          host.querySelector("#v41AddEmptyCookBtn")?.addEventListener("click", () => {
+            syncFromDom();
+            state.cookRows.push({ type: "cook", text: "", timerMin: 3 });
+            renderForm();
+          });
+          host.querySelectorAll("[data-v41-ckup]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncFromDom();
+              const i = Number(btn.getAttribute("data-v41-ckup"));
+              if (i > 0) { const t = state.cookRows[i - 1]; state.cookRows[i - 1] = state.cookRows[i]; state.cookRows[i] = t; renderForm(); }
+            });
+          });
+          host.querySelectorAll("[data-v41-ckdn]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncFromDom();
+              const i = Number(btn.getAttribute("data-v41-ckdn"));
+              if (i < state.cookRows.length - 1) { const t = state.cookRows[i + 1]; state.cookRows[i + 1] = state.cookRows[i]; state.cookRows[i] = t; renderForm(); }
+            });
+          });
+          host.querySelectorAll("[data-v41-ckdel]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncFromDom();
+              state.cookRows.splice(Number(btn.getAttribute("data-v41-ckdel")), 1);
+              renderForm();
+            });
+          });
+
+          host.querySelector("#v41FixMissingSeasBtn")?.addEventListener("click", () => {
+            syncFromDom();
+            checks.missingInSeas.forEach((w) => {
+              const canon = normalizeSeasoningCategory(w) || w;
+              if (!state.seasRows.some((s) => normalizeSeasoningCategory(s.name) === canon)) {
+                const hitP = pantryItems.find((p) => normalizeSeasoningCategory(p.category) === canon);
+                state.seasRows.push({ name: canon, qtyText: "大さじ1", brandNote: state.attachBrandDefault ? (hitP?.product || "") : "" });
+              }
+            });
+            renderForm();
+          });
+
+          // 一時保存 ＆ 公開登録
+          host.querySelector("#v41SaveDraftBtn")?.addEventListener("click", () => {
+            syncFromDom();
+            STORE.saveRecipePostDraft?.(state);
+            SHELL.closeModal();
+            SHELL.showToast("💾 レシピ下書きを一時保存しました（次回『＋レシピ追加』から再開できます）");
+          });
+
+          host.querySelector("#v41SubmitRecipeBtn")?.addEventListener("click", async () => {
             syncFromDom();
             if (!state.title.trim()) return SHELL.showToast("料理名を入力してください");
-            const ingredients = parseIngredientsLines(state.ingText);
-            const seasonings = parseSeasoningsLines(state.seasText);
-            const cleanBlocks = state.blocks.filter((b) => String(b.text || "").trim());
-            const branchBlock = cleanBlocks.find((b) => b.type === "branch");
-            const autoNut = typeof STORE.calculateRecipeNutrition === "function"
-              ? STORE.calculateRecipeNutrition(ingredients, seasonings, cleanBlocks, state.dishType, state.title)
-              : null;
-            const useAuto = Boolean(autoNut && autoNut.matchedCount > 0 && autoNut.kcal > 0);
+            const pv = buildPayloadPreview();
+            if (!pv.ingredients.length) return SHELL.showToast("STEP 2に材料を1つ以上入力してください");
+
+            const branchBlk = pv.blocks.find((b) => b.type === "branch");
+            const useAuto = Boolean(pv.autoNut && pv.autoNut.matchedCount > 0 && pv.autoNut.kcal > 0);
             const res = STORE.submitUserRecipe({
-              title: state.title,
+              title: state.title.trim(),
               dishType: state.dishType,
               style: state.style,
               timeMin: state.timeMin,
+              photoUrl: state.photoUrl,
+              equipList: state.equipList,
               nutritionMode: useAuto ? "auto" : "manual",
-              kcal: useAuto ? autoNut.kcal : state.kcal,
-              p: useAuto ? autoNut.p : 18,
-              f: useAuto ? autoNut.f : 12,
-              c: useAuto ? autoNut.c : 24,
-              saltG: useAuto ? autoNut.saltG : state.saltG,
+              kcal: useAuto ? pv.autoNut.kcal : 320,
+              p: useAuto ? pv.autoNut.p : 18,
+              f: useAuto ? pv.autoNut.f : 12,
+              c: useAuto ? pv.autoNut.c : 24,
+              saltG: useAuto ? pv.autoNut.saltG : 1.5,
               parentDishId: state.parentDishId,
-              parentTitle: state.parentTitle || state.title,
-              variantLabel: state.variantLabel || (state.parentDishId ? "✨ マイアレンジ" : "🌱 初代レシピ"),
+              parentTitle: state.parentTitle || state.title.trim(),
+              variantLabel: state.variantLabel || (state.parentDishId ? "わが家のアレンジ" : "初代レシピ"),
               wantedId: state.wantedId,
-              photoType: state.photoType,
-              hasBranch: Boolean(branchBlock),
-              branchA: branchBlock ? branchBlock.text : "",
+              photoType: "real",
+              hasBranch: Boolean(branchBlk),
+              branchA: branchBlk ? branchBlk.text : "",
               branchB: "",
-              ingredients,
-              seasonings,
-              blocks: cleanBlocks,
-              steps: cleanBlocks.map((b) => b.text)
+              ingredients: pv.ingredients,
+              prepTasks: pv.prepTasks,
+              seasonings: pv.seasonings,
+              blocks: pv.blocks,
+              steps: pv.blocks.map((b) => b.text)
             });
-            if (res.ok) {
+
+            if (res?.ok) {
+              STORE.clearRecipePostDraft?.();
               SHELL.closeModal();
               mainSubTab = "recipe";
               recipeSubMode = "recipes";
               if (state.parentDishId && res.recipe?.id) {
                 selectedVariantByGroup[state.parentDishId] = res.recipe.id;
               }
-              SHELL.showToast(
-                state.wantedId
-                  ? "🎯 旬レシピWANTEDへ応募しました！（初レポ待ち枠へ掲載）"
-                  : state.parentDishId
-                    ? `🔀 「${state.parentTitle}」のアレンジとして追加しました！`
-                    : "🌱 新レシピを投稿しました！（初レポ待ち枠でみんなに届きます）"
-              );
+              SHELL.showToast("🎉 図解4フェーズレシピを登録しました！（下ごしらえ＆調味料ストック自動連動）");
               await renderSeason();
             } else {
-              SHELL.showToast(res.error || "投稿できませんでした");
+              SHELL.showToast(res?.error || "投稿できませんでした");
             }
           });
         };
 
-        renderBuilder();
+        renderForm();
       }
     );
   }
@@ -7440,7 +8419,7 @@
 
     container.innerHTML = `
       <div class="season-wrap">
-        <div class="season-tabs" role="tablist" aria-label="役立ちタブ">
+        <div class="season-tabs" role="tablist" aria-label="役立ちタブ" style="${mainSubTab === "recipe" && recipeSubMode === "weekly" && v4BuilderOpen ? "display:none;" : ""}">
           <button type="button" role="tab" class="season-tab ${mainSubTab === "seasonal" ? "active" : ""}" data-sn-tab="seasonal" aria-selected="${mainSubTab === "seasonal" ? "true" : "false"}">旬のもの</button>
           <button type="button" role="tab" class="season-tab ${mainSubTab === "recipe" ? "active" : ""}" data-sn-tab="recipe" aria-selected="${mainSubTab === "recipe" ? "true" : "false"}">レシピ・献立</button>
           <button type="button" role="tab" class="season-tab ${mainSubTab === "news" ? "active" : ""}" data-sn-tab="news" aria-selected="${mainSubTab === "news" ? "true" : "false"}">ニュース・食の科学</button>
@@ -7574,599 +8553,19 @@
       }
 
       if (recipeSubMode === "weekly") {
-        container.querySelectorAll("[data-wk-mode]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            weeklyViewMode = btn.getAttribute("data-wk-mode") === "shared" ? "shared" : "my";
-            renderSeason();
-          });
-        });
-        container.querySelector("#wkOpenFamilyBtn")?.addEventListener("click", () => openFamilyProfileModal(data));
-        container.querySelector("#wkQuickAddMemberBtn")?.addEventListener("click", () => openFamilyProfileModal(data));
-
-        if (weeklyViewMode === "shared") {
-          container.querySelectorAll("[data-import-plan-all]").forEach((btn) => {
-            btn.addEventListener("click", async () => {
-              const pid = btn.getAttribute("data-import-plan-all");
-              const plan = (data.sharedPlans || []).find((x) => x.id === pid);
-              if (!plan) return;
-              const { weekMeals: safeWeek, replacedCount } = sanitizeWeekMealsForAllergens(plan.weekMeals, data.recipes || [], familyProfile);
-              STORE.saveWeeklyMenu(safeWeek, data.weekGoal);
-              STORE.markSharedPlanImported(plan.id);
-              lastImportedPlanTitle = plan.title;
-              weeklyViewMode = "my";
-              SHELL.showToast(
-                replacedCount > 0
-                  ? `📥 7日間を取り込みました！（NG食材${replacedCount}枠を安全レシピへ自動差替済）`
-                  : `📥 「${plan.title.slice(0, 16)}…」を取り込みました！自由に足し引きできます`
-              );
-              await renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-import-plan-day]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const [pid, dIdx] = String(btn.getAttribute("data-import-plan-day") || "").split("::");
-              const plan = (data.sharedPlans || []).find((x) => x.id === pid);
-              if (plan) openSharedPlanDayImportModal(plan, Number(dIdx || 0), data);
-            });
-          });
-        } else {
-          // ⚙️ 栄養・最適化・設定パネル開閉（初期閉で1画面スッキリ表示）
-          // 🎯 v3.2 プレート組み立て・写真ピッカー・枠クリア・(i)情報ポップイベント
-          container.querySelectorAll("[data-v3-open-builder]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              openWeeklyBuilderModal(
-                data,
-                Array.isArray(data?.recipes) ? data.recipes : [],
-                data?.familyProfile || {},
-                Array.isArray(data?.fridgeItems) ? data.fridgeItems : []
-              );
-            });
-          });
-          container.querySelectorAll("[data-v3-pick-day]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const dIdx = Number(btn.getAttribute("data-v3-pick-day") || 0);
-              const slot = btn.getAttribute("data-v3-pick-slot") || "main";
-              openSlotPickerModal(dIdx, slot, data);
-            });
-          });
-          container.querySelectorAll("[data-v3-clear-day]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const dIdx = Number(btn.getAttribute("data-v3-clear-day") || 0);
-              const slot = btn.getAttribute("data-v3-clear-slot") || "main";
-              const next = getSafeWeekFromData(data);
-              if (next[dIdx]?.dinner) next[dIdx].dinner[slot] = "";
-              STORE.saveWeeklyMenu(next, data.weekGoal || "strategy");
-              SHELL.showToast(`${DAYS_JP[dIdx]}曜のメニューを外しました`);
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-info-body]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              openInfoHint(btn.getAttribute("data-v3-info-title") || "解説", btn.getAttribute("data-v3-info-body") || "");
-            });
-          });
-          container.querySelectorAll("[data-v3-groupby]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              makeListGroupBy = btn.getAttribute("data-v3-groupby") || "type";
-              renderSeason();
-            });
-          });
-          // 🎯 v3.8 4ボタンFTA・案A×案B中継・コストキャップ切替・季節お気に入り棚
-          const rebuildProposal = () => {
-            if (!builderDerived) return;
-            builderDerived = buildWeekProposalByMode(
-              builderDerived.mode,
-              { ...(builderDerived.opts || {}), budgetMode: builderBudgetMode },
-              Array.isArray(data?.recipes) ? data.recipes : [],
-              data?.familyProfile || {},
-              data?.householdSettings || {},
-              strategyStyle,
-              builderCookDays
-            );
-          };
-
-          container.querySelectorAll("[data-v3-open-builder]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              weekBoardPane = "build";
-              builderMode = "";
-              builderStep = 1;
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-breset]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderMode = "";
-              builderStep = 1;
-              builderAnchorRecId = "";
-              builderSecondRecId = "";
-              builderDerived = null;
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bmode]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderMode = btn.getAttribute("data-v3-bmode") || "auto";
-              builderCat = "";
-              builderPair = "";
-              builderAnchorRecId = "";
-              builderSecondRecId = "";
-              builderStep = builderMode === "anchor" ? 21 : 2;
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bauto-mood]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderAutoMood = btn.getAttribute("data-v3-bauto-mood") || "fav";
-              builderBudgetMode = builderAutoMood === "balance" ? "treat" : builderAutoMood === "fav" ? "routine" : "budget";
-              builderDerived = buildWeekProposalByMode(
-                "auto",
-                { mood: builderAutoMood, budgetMode: builderBudgetMode },
-                Array.isArray(data?.recipes) ? data.recipes : [],
-                data?.familyProfile || {},
-                data?.householdSettings || {},
-                strategyStyle,
-                builderCookDays
-              );
-              builderStep = 4;
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bcat]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderCat = btn.getAttribute("data-v3-bcat") || "chicken";
-              builderPair = "";
-              builderStep = 22;
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bpair]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderPair = btn.getAttribute("data-v3-bpair") || "";
-              builderStep = 23;
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bstep]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderStep = Number(btn.getAttribute("data-v3-bstep") || 1);
-              renderSeason();
-            });
-          });
-          // 1品目決定 → いきなり5日完成させず、案B×案A中継画面（Step 24）へ
-          container.querySelectorAll("[data-v3-banchor]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderAnchorRecId = btn.getAttribute("data-v3-banchor") || "";
-              builderSecondRecId = "";
-              builderStep = 24;
-              renderSeason();
-            });
-          });
-          // 案B：余り食材の2品目トグル選択
-          container.querySelectorAll("[data-v3-bsecond]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const rid = btn.getAttribute("data-v3-bsecond") || "";
-              builderSecondRecId = builderSecondRecId === rid ? "" : rid;
-              renderSeason();
-            });
-          });
-          // 案A：残りの日の方向性1タップ → 共通確認画面（Step 4）へ
-          container.querySelectorAll("[data-v3-banchor-go]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderBudgetMode = btn.getAttribute("data-v3-banchor-go") || "budget";
-              const allR = Array.isArray(data?.recipes) ? data.recipes : [];
-              const anchorRec = allR.find((r) => r.id === builderAnchorRecId) || allR[0];
-              const bridge = findBridgeCandidates(anchorRec, allR);
-              const hitSecond = bridge.items.find((x) => x.rec.id === builderSecondRecId);
-              builderDerived = buildWeekProposalByMode(
-                "anchor",
-                {
-                  anchorRec,
-                  secondRec: hitSecond?.rec || null,
-                  secondReason: hitSecond ? `${hitSecond.hitIng}つなぎ（2品目）` : "",
-                  budgetMode: builderBudgetMode
-                },
-                allR,
-                data?.familyProfile || {},
-                data?.householdSettings || {},
-                strategyStyle,
-                builderCookDays
-              );
-              builderStep = 4;
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bbudget]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderBudgetMode = btn.getAttribute("data-v3-bbudget") || "budget";
-              if (builderStep === 4) rebuildProposal();
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-ingf]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderIngFilter = btn.getAttribute("data-v3-ingf") || "all";
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bsort]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderSortBy = btn.getAttribute("data-v3-bsort") || "season";
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bing]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const ing = btn.getAttribute("data-v3-bing") || "";
-              if (!ing) return;
-              if (builderPickedIngs.includes(ing)) builderPickedIngs = builderPickedIngs.filter((x) => x !== ing);
-              else builderPickedIngs = [...builderPickedIngs.slice(-2), ing];
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bing-go]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderBudgetMode = "budget";
-              builderDerived = buildWeekProposalByMode(
-                "ingredient",
-                { ingredients: [...builderPickedIngs], budgetMode: "budget" },
-                Array.isArray(data?.recipes) ? data.recipes : [],
-                data?.familyProfile || {},
-                data?.householdSettings || {},
-                strategyStyle,
-                builderCookDays
-              );
-              builderStep = 4;
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bfav]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const rid = btn.getAttribute("data-v3-bfav") || "";
-              if (!rid) return;
-              if (builderPickedFavs.includes(rid)) builderPickedFavs = builderPickedFavs.filter((x) => x !== rid);
-              else builderPickedFavs = [...builderPickedFavs, rid];
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bfav-go]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderBudgetMode = "routine";
-              builderDerived = buildWeekProposalByMode(
-                "routine",
-                { favIds: [...builderPickedFavs], budgetMode: "routine" },
-                Array.isArray(data?.recipes) ? data.recipes : [],
-                data?.familyProfile || {},
-                data?.householdSettings || {},
-                strategyStyle,
-                builderCookDays
-              );
-              builderStep = 4;
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bdays]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              builderCookDays = Math.max(1, Math.min(7, builderCookDays + Number(btn.getAttribute("data-v3-bdays") || 0)));
-              if (builderStep === 4) rebuildProposal();
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bstyle]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              strategyStyle = btn.getAttribute("data-v3-bstyle") || "full";
-              if (builderStep === 4) rebuildProposal();
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bswap]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              if (!builderDerived) return;
-              const dIdx = Number(btn.getAttribute("data-v3-bswap") || 0);
-              const allR = (Array.isArray(data?.recipes) ? data.recipes : []).filter((r) => (r.dishType || "main") === "main");
-              const curId = builderDerived.week[dIdx]?.dinner?.main || "";
-              let pool = allR.filter((r) => r.id !== curId);
-              if (builderBudgetMode !== "treat") {
-                const affordable = pool.filter((r) => getRecipeCostTier(r).tier !== "high");
-                if (affordable.length) pool = affordable;
-              }
-              const alt = pool[Math.floor(Math.random() * Math.max(1, pool.length))];
-              if (!alt) return;
-              builderDerived.week[dIdx].dinner.main = alt.id;
-              const mItem = builderDerived.meta.find((x) => x.dayIdx === dIdx);
-              if (mItem) { mItem.mainRec = alt; mItem.reason = "別案に変更"; }
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-bconfirm]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              if (!builderDerived?.week) return;
-              if (builderDerived.anchorIngs?.length) strategyPillars = builderDerived.anchorIngs.slice(0, 2);
-              STORE.saveWeeklyMenu(builderDerived.week, "strategy");
-              cookedPlanKeys = [];
-              builderMode = "";
-              builderStep = 1;
-              builderAnchorRecId = "";
-              builderSecondRecId = "";
-              builderDerived = null;
-              weekBoardPane = "timeline";
-              SHELL.showToast("今週の献立ベースを確定しました");
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-guide-ing]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              openStorageGuideModal(btn.getAttribute("data-v3-guide-ing") || "", {
-                kind: btn.getAttribute("data-v3-guide-kind") || "fridge",
-                reason: btn.getAttribute("data-v3-guide-reason") || ""
-              });
-            });
-          });
-          container.querySelectorAll("[data-v3-fav-rec]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const rid = btn.getAttribute("data-v3-fav-rec") || "";
-              const res = STORE.toggleFavoriteRecipe?.(rid);
-              SHELL.showToast(res?.isFav ? "お気に入り（定番）に登録しました" : "お気に入りから外しました");
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-fav-add]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const rid = btn.getAttribute("data-v3-fav-add") || "";
-              const allR = Array.isArray(data?.recipes) ? data.recipes : [];
-              const rec = allR.find((r) => r.id === rid);
-              if (!rec) return;
-              const slotKey = rec.dishType === "soup" ? "soup" : rec.dishType === "side" || rec.dishType === "prep" ? "side" : "main";
-              const next = getSafeWeekFromData(data);
-              let targetDay = next.findIndex((d) => !d.dinner?.[slotKey]);
-              if (targetDay < 0) targetDay = (new Date().getDay() + 6) % 7;
-              next[targetDay].dinner.quickMode = "";
-              next[targetDay].dinner[slotKey] = rec.id;
-              STORE.saveWeeklyMenu(next, data.weekGoal || "strategy");
-              SHELL.showToast(`${DAYS_JP[targetDay]}曜に「${rec.title.slice(0, 12)}」を追加しました`);
-              renderSeason();
-            });
-          });
-
-          container.querySelectorAll("[data-v3-pane]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              weekBoardPane = btn.getAttribute("data-v3-pane") || "list";
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-edit-day]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const idx = Number(btn.getAttribute("data-v3-edit-day") || 0);
-              if (timelineDetailDay === idx) {
-                timelineDetailDay = -1;
-              } else {
-                timelineDetailDay = idx;
-                selectedDayIdx = idx;
-              }
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-person]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              nutPersonIdx = Number(btn.getAttribute("data-v3-person") || -1);
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-v3-cooked]").forEach((chk) => {
-            chk.addEventListener("change", () => {
-              const k = chk.getAttribute("data-v3-cooked") || "";
-              if (!k) return;
-              if (chk.checked) {
-                if (!cookedPlanKeys.includes(k)) cookedPlanKeys.push(k);
-                STORE.recordUserSignal?.("meal_cooked_check", { tab: "season", targetId: k });
-              } else {
-                cookedPlanKeys = cookedPlanKeys.filter((x) => x !== k);
-              }
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-open-household-settings]").forEach((btn) => {
-            btn.addEventListener("click", () => { const t = btn.getAttribute("data-open-household-settings"); openHouseholdSettingsModal(data, t && t !== "1" ? t : undefined); });
-          });
-          container.querySelectorAll("[data-wk-panel-toggle]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              weekPanelOpen = !weekPanelOpen;
-              renderSeason();
-            });
-          });
-
-          // ⚡ 今日の次のご飯ショートカット
-          container.querySelectorAll("[data-today-cook]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const hit = (data.recipes || []).find((r) => r.id === btn.getAttribute("data-today-cook"));
-              if (hit) openCookingModeModal(hit, data, getEffectiveTasteMult(hit, myTastePref));
-            });
-          });
-          container.querySelectorAll("[data-today-jump]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const [dIdx, mk] = String(btn.getAttribute("data-today-jump") || "").split("::");
-              selectedDayIdx = Number(dIdx || 0);
-              if (["breakfast", "lunch", "dinner"].includes(mk)) selectedMealKey = mk;
-              renderSeason();
-            });
-          });
-
-          // ⚖️ 週間栄養からの量自動調整（メンバー盛り付け比率 → 買物人数自動同期）
-          container.querySelector("#wkAutoPortionBtn")?.addEventListener("click", async () => {
-            const weekMealsCur = Array.isArray(data.weeklyMenu) && data.weeklyMenu.length === 7 ? data.weeklyMenu : buildPresetWeekMeals("immune");
-            const weekAvg = computeNutritionSummary(weekMealsCur, data.recipes || [], "week", selectedDayIdx, familyProfile, myTastePref);
-            const plan = typeof STORE.computeFamilyServingPlan === "function"
-              ? STORE.computeFamilyServingPlan(familyProfile.members, weekAvg)
-              : null;
-            if (!plan || !plan.plans.length) return;
-            STORE.saveFamilyProfile({
-              ...familyProfile,
-              servings: plan.recommendedServings,
-              portionOverrides: { adjustedAt: new Date().toISOString(), recommendedServings: plan.recommendedServings }
-            });
-            SHELL.showToast(`⚖️ 家族${plan.plans.length}人の週間栄養に合わせて買物人数を ${plan.recommendedServings}人前 へ自動調整しました！（汁物・タレ1.0倍固定）`);
-            await renderSeason();
-          });
-
-          // 🔁 3調理スタイル切替（そのまま動的最適化へ反映）
-          container.querySelectorAll("[data-cook-style]").forEach((btn) => {
-            btn.addEventListener("click", async () => {
-              const nextStyle = btn.getAttribute("data-cook-style") || "variety";
-              const updatedProfile = { ...familyProfile, cookStyle: nextStyle };
-              STORE.saveFamilyProfile(updatedProfile);
-              const res = generateDynamicWeekMeals(data.weekGoal || "immune", nextStyle, data.recipes || [], updatedProfile, fridgeItems, myTastePref);
-              STORE.saveWeeklyMenu(res.weekMeals, data.weekGoal || "immune");
-              SHELL.showToast(`✨ 「${res.styleLabel}」で7日間を動的最適化しました！（急ぎ食材＆好み反映済）`);
-              await renderSeason();
-            });
-          });
-
-          container.querySelectorAll("[data-serv-delta]").forEach((btn) => {
-            btn.addEventListener("click", async () => {
-              const delta = parseFloat(btn.getAttribute("data-serv-delta") || "0");
-              const nextServ = Math.max(0.5, Math.min(8, Math.round((familyProfile.servings + delta) * 2) / 2));
-              STORE.saveFamilyProfile({ ...familyProfile, servings: nextServ });
-              SHELL.showToast(`🛒 買物人数を ${nextServ}人前 に変更しました（栄養は1人前基準のまま）`);
-              await renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-nut-scope]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              nutScope = btn.getAttribute("data-nut-scope") === "week" ? "week" : "day";
-              renderSeason();
-            });
-          });
-          container.querySelector("#wkBoostBtn")?.addEventListener("click", async (e) => {
-            const rid = e.currentTarget.getAttribute("data-boost-rec");
-            if (!rid) return;
-            const next = cloneWeekMeals(data.weeklyMenu || buildPresetWeekMeals("immune"));
-            const targetMeal = next[selectedDayIdx][selectedMealKey];
-            targetMeal.quickMode = "";
-            targetMeal.extras.push(rid);
-            STORE.saveWeeklyMenu(next, data.weekGoal);
-            SHELL.showToast("✨ 不足栄養を1タップで補完しました（PFC＆買物リスト更新済）");
-            await renderSeason();
-          });
-          container.querySelectorAll("[data-wk-goal]").forEach((btn) => {
-            btn.addEventListener("click", async () => {
-              const g = btn.getAttribute("data-wk-goal") || "immune";
-              const res = generateDynamicWeekMeals(g, familyProfile.cookStyle, data.recipes || [], familyProfile, fridgeItems, myTastePref);
-              STORE.saveWeeklyMenu(res.weekMeals, g);
-              SHELL.showToast(`✨ 「${res.styleLabel}」× 急ぎ在庫・アレルギー保護で7日間を動的最適化しました！`);
-              await renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-wk-day]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              selectedDayIdx = Number(btn.getAttribute("data-wk-day") || 0);
-              renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-wk-meal]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const mk = btn.getAttribute("data-wk-meal");
-              if (["breakfast", "lunch", "dinner"].includes(mk)) {
-                selectedMealKey = mk;
-                renderSeason();
-              }
-            });
-          });
-          container.querySelectorAll("[data-qm-set]").forEach((btn) => {
-            btn.addEventListener("click", async () => {
-              const qm = btn.getAttribute("data-qm-set") || "";
-              const next = cloneWeekMeals(data.weeklyMenu || buildPresetWeekMeals("immune"));
-              next[selectedDayIdx][selectedMealKey].quickMode = qm;
-              if (qm) next[selectedDayIdx][selectedMealKey].isLeftover = false;
-              STORE.saveWeeklyMenu(next, data.weekGoal);
-              SHELL.showToast(qm ? `${QUICK_MEAL_SPECS[qm]?.label || ""} に設定しました` : "🍳 自炊スロットへ戻しました");
-              await renderSeason();
-            });
-          });
-          container.querySelector("#wkCopyPrevDinnerBtn")?.addEventListener("click", async () => {
-            const next = cloneWeekMeals(data.weeklyMenu || buildPresetWeekMeals("immune"));
-            const prevDayIdx = (selectedDayIdx + 6) % 7;
-            const prevDinner = next[prevDayIdx]?.dinner;
-            if (!prevDinner || prevDinner.quickMode || !getMealRecipeIds(prevDinner).length) {
-              return SHELL.showToast(`${DAYS_JP[prevDayIdx]}曜の夜に流用できる自炊メニューがありません`);
-            }
-            next[selectedDayIdx][selectedMealKey] = {
-              main: prevDinner.main,
-              side: prevDinner.side,
-              soup: prevDinner.soup,
-              staple: prevDinner.staple,
-              extras: [...(prevDinner.extras || [])],
-              quickMode: "",
-              isLeftover: true
-            };
-            STORE.saveWeeklyMenu(next, data.weekGoal);
-            const hasShortKeep = getMealRecipeIds(prevDinner).some((id) => {
-              const rr = (data.recipes || []).find((x) => x.id === id);
-              return rr && Number(rr.keepDays ?? 2) <= 1;
-            });
-            SHELL.showToast(
-              hasShortKeep
-                ? `⚠️ ${DAYS_JP[prevDayIdx]}曜の夜を流用しました（日持ち1日の品あり・冷蔵と再加熱に注意！）`
-                : `♻️ ${DAYS_JP[prevDayIdx]}曜の夜を残り物流用しました（買物リスト重複除外済）`
-            );
-            await renderSeason();
-          });
-          container.querySelector("#wkClearLeftoverBtn")?.addEventListener("click", async () => {
-            const next = cloneWeekMeals(data.weeklyMenu || buildPresetWeekMeals("immune"));
-            next[selectedDayIdx][selectedMealKey].isLeftover = false;
-            STORE.saveWeeklyMenu(next, data.weekGoal);
-            SHELL.showToast("残り物流用フラグを解除しました（買物リストへ再加算）");
-            await renderSeason();
-          });
-          container.querySelectorAll("[data-slot-detail]").forEach((img) => {
-            img.addEventListener("click", (e) => {
-              e.stopPropagation();
-              const hit = (data.recipes || []).find((r) => r.id === img.getAttribute("data-slot-detail"));
-              if (hit) openRecipeDetailModal(hit, data);
-            });
-          });
-          container.querySelectorAll("[data-open-slot]").forEach((el) => {
-            el.addEventListener("click", () => {
-              openSlotPickerModal(selectedDayIdx, selectedMealKey, el.getAttribute("data-open-slot"), false, data);
-            });
-          });
-          container.querySelectorAll("[data-clear-slot]").forEach((btn) => {
-            btn.addEventListener("click", async (e) => {
-              e.stopPropagation();
-              const sk = btn.getAttribute("data-clear-slot");
-              const next = cloneWeekMeals(data.weeklyMenu || buildPresetWeekMeals("immune"));
-              next[selectedDayIdx][selectedMealKey][sk] = "";
-              STORE.saveWeeklyMenu(next, data.weekGoal);
-              SHELL.showToast("枠を外しました（PFC＆買物リスト再計算済）");
-              await renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-rm-extra]").forEach((btn) => {
-            btn.addEventListener("click", async (e) => {
-              e.stopPropagation();
-              const idx = Number(btn.getAttribute("data-rm-extra"));
-              const next = cloneWeekMeals(data.weeklyMenu || buildPresetWeekMeals("immune"));
-              next[selectedDayIdx][selectedMealKey].extras.splice(idx, 1);
-              STORE.saveWeeklyMenu(next, data.weekGoal);
-              SHELL.showToast("追加品を外しました（PFC再計算済）");
-              await renderSeason();
-            });
-          });
-          container.querySelectorAll("[data-open-recipe]").forEach((el) => {
-            el.addEventListener("click", () => {
-              const hit = (data.recipes || []).find((r) => r.id === el.getAttribute("data-open-recipe"));
-              if (hit) openRecipeDetailModal(hit, data);
-            });
-          });
-          container.querySelector("#wkAddExtraBtn")?.addEventListener("click", () => {
-            openSlotPickerModal(selectedDayIdx, selectedMealKey, "extra", true, data);
-          });
-          container.querySelector("#wkGoShopBtn")?.addEventListener("click", () => {
-            recipeSubMode = "shopping";
-            renderSeason();
-          });
-        }
+        bindV4WeeklyEvents(container, data);
       }
 
       if (recipeSubMode === "recipes") {
+        container.querySelectorAll("[data-v4-keep-rec]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const rec = (data.recipes || []).find((r) => r.id === btn.getAttribute("data-v4-keep-rec"));
+            if (!rec) return;
+            const res = STORE.toggleKeepItem?.({ kind: "recipe", targetId: rec.id, name: rec.title, img: rec.img || "", note: `${rec.timeMin || 15}分` });
+            SHELL.showToast(res?.kept ? `📌 「${rec.title.slice(0, 14)}」をキープ箱に保存しました` : "キープ箱から外しました");
+          });
+        });
         container.querySelectorAll("[data-taste-pref]").forEach((btn) => {
           btn.addEventListener("click", async () => {
             const pref = btn.getAttribute("data-taste-pref") || "normal";
@@ -8177,24 +8576,55 @@
           });
         });
         const searchIn = container.querySelector("#rcSearchIn");
-        searchIn?.addEventListener("keydown", (e) => {
-          if (e.key === "Enter") {
-            recipeSearchQ = searchIn.value || "";
-            renderSeason();
+        const applyRecSearch = (val) => {
+          recipeSearchQ = String(val || "");
+          const qClean = recipeSearchQ.trim();
+          if (qClean) {
+            const hits = filterRecipeGroups(groupRecipesByParent(data.recipes || [], data.recipeReports || []), familyProfile, fridgeItems, data.householdSettings);
+            if (hits.length === 0) STORE.recordUserSignal?.("season_zero_hit_search", { tab: "season", tag: qClean.slice(0, 40) });
           }
-        });
-        searchIn?.addEventListener("change", () => {
-          recipeSearchQ = searchIn.value || "";
           renderSeason();
+        };
+        searchIn?.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") applyRecSearch(searchIn.value);
         });
+        searchIn?.addEventListener("change", () => applyRecSearch(searchIn.value));
         container.querySelector("#rcSearchClearBtn")?.addEventListener("click", () => {
           recipeSearchQ = "";
           renderSeason();
+        });
+        container.querySelector("#rcTogglePantryOnly")?.addEventListener("click", () => {
+          recipePantryOnly = !recipePantryOnly;
+          renderSeason();
+        });
+        container.querySelectorAll("[data-open-household-settings]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            openHouseholdSettingsModal(data, btn.getAttribute("data-open-household-settings") || "pantry");
+          });
+        });
+        container.querySelectorAll("[data-v41-filter-unlock]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            recipePantryOnly = false;
+            recipeSearchQ = btn.getAttribute("data-v41-filter-unlock") || "";
+            renderSeason();
+          });
+        });
+        container.querySelectorAll("[data-v41-add-pantry]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const cat = btn.getAttribute("data-v41-add-pantry") || "";
+            if (!cat) return;
+            const curHs = STORE.getHouseholdSettings ? STORE.getHouseholdSettings() : {};
+            const nextP = [{ id: `p-${Date.now()}`, category: cat, product: "", volume: "", status: "ok", url: "" }, ...(curHs.pantryItems || [])];
+            STORE.saveHouseholdSettings?.({ pantryItems: nextP });
+            SHELL.showToast(`🧂 「${cat}」をわが家の調味料ストックに登録しました！`);
+            renderSeason();
+          });
         });
         container.querySelector("#rcResetFilterBtn")?.addEventListener("click", () => {
           recipeSearchQ = "";
           recipeCatFilter = "all";
           recipeEquipFilter = "all";
+          recipePantryOnly = false;
           renderSeason();
         });
         container.querySelectorAll("[data-rc-cat]").forEach((btn) => {
@@ -8406,6 +8836,41 @@
           }
         });
       });
+      container.querySelectorAll("[data-sci-genre]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          scienceGenreFilter = btn.getAttribute("data-sci-genre") || "all";
+          renderSeason();
+        });
+      });
+      container.querySelectorAll("[data-sci-toggle]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const cid = el.getAttribute("data-sci-toggle") || "";
+          expandedScienceId = expandedScienceId === cid ? "" : cid;
+          renderSeason();
+        });
+      });
+      container.querySelectorAll("[data-sci-pin]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const res = STORE.toggleSciencePin?.(btn.getAttribute("data-sci-pin") || "", btn.getAttribute("data-sci-g") || "");
+          SHELL.showToast(res?.pinned ? "📌 ピン留め保存しました" : "ピン留めを外しました");
+          renderSeason();
+        });
+      });
+      container.querySelectorAll("[data-sci-quiz]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cid = btn.getAttribute("data-sci-quiz") || "";
+          const choice = btn.getAttribute("data-sci-choice") || "";
+          const ans = btn.getAttribute("data-sci-ans") || "";
+          STORE.recordScienceAction?.(cid, "quiz", { choice, correct: choice === ans, genre: btn.getAttribute("data-sci-g") || "" });
+          renderSeason();
+        });
+      });
+      container.querySelectorAll("[data-sci-react]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          STORE.recordScienceAction?.(btn.getAttribute("data-sci-react") || "", btn.getAttribute("data-sci-rtype") || "wow", { genre: btn.getAttribute("data-sci-g") || "" });
+          renderSeason();
+        });
+      });
       container.querySelectorAll("[data-sci-search]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const kw = btn.getAttribute("data-sci-search") || "";
@@ -8448,6 +8913,26 @@
       renderSeason();
     });
   }
+
+  window.addEventListener("enjoy:deeplink", async (e) => {
+    if (e.detail?.tab !== "season" || !e.detail?.open) return;
+    const data = await STORE.getSeasonData();
+    const targetId = String(e.detail.open);
+    const hitRec = (data.recipes || []).find((r) => r.id === targetId);
+    if (hitRec) {
+      mainSubTab = "recipe";
+      recipeSubMode = "recipes";
+      await renderSeason();
+      openRecipeDetailModal(hitRec, data);
+      return;
+    }
+    const hitShun = (data.seasonalItems || []).find((s) => s.id === targetId);
+    if (hitShun) {
+      mainSubTab = "seasonal";
+      await renderSeason();
+      openShunDetailModal(hitShun, data.recipes || [], data);
+    }
+  });
 
   SHELL.registerViewRenderer("season", renderSeason);
 })();

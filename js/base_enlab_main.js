@@ -46,6 +46,7 @@
   let makerRole = "all";
   let mapDistanceKm = 0;            // 0(すべて) | 5 | 15 | 30
   let selectedMakerId = "";
+  let _liveDevSeedsBank = null;
 
   const GENRE_OPTIONS = Object.freeze([
     "乾燥野菜・フルーツ",
@@ -58,6 +59,12 @@
   ]);
 
   // 運営協力・初期シード辞書（Stage 0〜1用：Stage 2以降は R2 enjoy_dev_seeds.json ＆ MLへ自動切替）
+  function getGenreSeed(genre) {
+    const r2g = _liveDevSeedsBank?.genres?.[genre];
+    if (r2g && r2g.tip) return { tip: String(r2g.tip), priceHint: String(r2g.priceHint || "480〜880円目安") };
+    return DEV_GENRE_SEEDS[genre] || DEV_GENRE_SEEDS.default;
+  }
+
   const DEV_GENRE_SEEDS = Object.freeze({
     "乾燥野菜・フルーツ": {
       tip: "60℃前後の低温乾燥×厚み調整で旨みと柔らかさを両立し、中身が見える窓付きクラフト袋＋40g食べきりサイズが初動の鉄板です。",
@@ -320,9 +327,9 @@
     const allChecks = checks.length || 7;
     const ib = room.imageBoard || { album: [], cards: [] };
     const mb = room.menuBoard || { items: [] };
-    const visibleAlbum = (ib.album || []).filter((a) => a.visible !== false).length;
-    const visibleCards = (ib.cards || []).filter((x) => x.visible !== false).length;
-    const visibleMenu = (mb.items || []).filter((x) => x.visible !== false).length;
+    const visibleAlbum = (ib.album || []).filter((a) => a.visible !== false && a.url).length;
+    const visibleCards = (ib.cards || []).filter((x) => x.visible !== false && String(x.body || "").trim().length >= 8).length;
+    const visibleMenu = (mb.items || []).filter((x) => x.visible !== false && String(x.name || "").trim().length >= 2).length;
     const voiceTotal = (room.voiceCounts || []).reduce((s, v) => s + Number(v.count || 0), 0);
     const bites = room.biteQuests || [];
 
@@ -364,7 +371,7 @@
 
     let lv = 1;
     let rank = { key: "seed", label: "Lv.1 タネ", nextTarget: 28 };
-    if (score >= 85 && minParam >= 60) {
+    if (score >= 85 && minParam >= 60 && hasAdoptedProto && doneChecks === allChecks && sellPrice > totalCost) {
       lv = 5; rank = { key: "master", label: "Lv.5 極み", nextTarget: 100 };
     } else if (score >= 68) {
       lv = 4; rank = { key: "bloom", label: "Lv.4 開花", nextTarget: 85 };
@@ -463,42 +470,329 @@
     `;
   }
 
+  const STARTER_MICRO_QUESTS = Object.freeze([
+    {
+      id: "bq-taste-1", param: "taste", stepIdx: 2, genre: "all",
+      question: "直近の試作の味バランス、いまの感触はどれに近い？",
+      options: [
+        { label: "ちょうどいい！", memo: "【ひとくち記録】味のバランス良好。このまま再現性を固める" },
+        { label: "甘み・旨みをもう少し足したい", memo: "【ひとくち記録】次回試作で甘み・旨みを強化する" },
+        { label: "食感・加熱時間を見直したい", memo: "【ひとくち記録】次回試作で食感・乾燥/加熱条件を調整する" }
+      ]
+    },
+    {
+      id: "bq-profit-3cm", param: "profit", stepIdx: 1, genre: "all",
+      question: "EC発送を見据えた『厚さ3cm以内（ポスト投函・送料約210円）』に収まりそう？",
+      options: [
+        { label: "平袋で3cm以内に収まる！", memo: "【ひとくち記録】厚さ3cm以内のポスト投函対応。送料負けを防いで全国EC販売可能" },
+        { label: "瓶・立体なのでコンパクト便想定", memo: "【ひとくち記録】宅急便コンパクト想定。2個セット売りの単価設計で送料比率を下げる" },
+        { label: "要冷蔵・冷凍（クール便）", memo: "【ひとくち記録】クール便想定。マルシェ手渡し主軸＋ECは3個まとめ買いセットにする" }
+      ]
+    },
+    {
+      id: "bq-profit-channel", param: "profit", stepIdx: 1, genre: "all",
+      question: "最初に一番売りたい主戦場はどこを想定してる？",
+      options: [
+        { label: "週末マルシェ（手渡し）", memo: "【ひとくち記録】主戦場は週末マルシェ。試食と手残り粗利重視で値付け" },
+        { label: "EN•joyマルシェ（EC）", memo: "【ひとくち記録】主戦場はEC。梱包厚3cm＆送料無料応援枠を活かした価格設計" },
+        { label: "地域カフェ・道の駅へ卸", memo: "【ひとくち記録】主戦場は卸販売。掛率65%でも黒字になる原価率45%以内を厳守" }
+      ]
+    },
+    {
+      id: "bq-safety-recall", param: "safety", stepIdx: 3, genre: "all",
+      question: "消費者庁リコールで最多の『加工調味料・サブ原料由来のアレルゲン（小麦・乳・くるみ等）』は確認した？",
+      options: [
+        { label: "原材料規格書まで全部確認済！", memo: "【ひとくち記録】サブ原料・調味料を含む特定原材料8品目＋準ずる品目の転記確認完了" },
+        { label: "これから調味料の裏面を確認する", memo: "【ひとくち記録】使用調味料の原材料表示から隠れアレルゲン（小麦・大豆・乳等）を洗い出す" },
+        { label: "単一素材・無添加でアレルゲンなし", memo: "【ひとくち記録】単一農産物原料。同一製造ラインのコンタミ注意表記のみ確認する" }
+      ]
+    },
+    {
+      id: "bq-safety-moisture", param: "safety", stepIdx: 2, genre: "乾燥野菜・フルーツ",
+      question: "乾燥品の湿気り・カビ防止、袋と乾燥剤の組み合わせは決まった？",
+      options: [
+        { label: "防湿袋＋シリカゲル封入でテスト済", memo: "【ひとくち記録】ガスバリア防湿袋＋シリカゲルで常温賞味期限テスト実施" },
+        { label: "脱酸素剤＋ヒートシール予定", memo: "【ひとくち記録】酸化・変色防止のため脱酸素剤対応バリア袋＋シーラー密封を採用" },
+        { label: "これから小ロット袋を探す", memo: "【ひとくち記録】『食の知恵袋＞調べもの』から防湿スタンド袋サンプルを取り寄せる" }
+      ]
+    },
+    {
+      id: "bq-safety-expiry", param: "safety", stepIdx: 3, genre: "all",
+      question: "賞味期限の設定根拠（保存テスト＋安全係数0.7〜0.8）はどう進める？",
+      options: [
+        { label: "実保存テスト×0.8掛けで設定", memo: "【ひとくち記録】自宅・工房での保存官能テスト期間に安全係数0.8を掛けて賞味期限を設定" },
+        { label: "委託OEM工房の基準値を使う", memo: "【ひとくち記録】製造委託先（OEM工房）の既存検査基準に基づいて賞味期限を設定" },
+        { label: "検査機関へ菌数検査を依頼予定", memo: "【ひとくち記録】本格販売前に食品検査機関の保存試験で客観データを取得予定" }
+      ]
+    },
+    {
+      id: "bq-appeal-1", param: "appeal", stepIdx: 0, genre: "all",
+      question: "お客さんが3秒で手に取る『一番の決め手』はどこに置きたい？",
+      options: [
+        { label: "地元素材×無添加の安心感", memo: "【ひとくち記録】訴求軸は『地元素材×無添加の安心感』" },
+        { label: "手土産・プチギフト映え", memo: "【ひとくち記録】訴求軸は『ちょっと贅沢な手土産・ギフト映え』" },
+        { label: "毎日の料理がラクになる時短感", memo: "【ひとくち記録】訴求軸は『お湯や料理に足すだけの時短・手軽さ』" }
+      ]
+    },
+    {
+      id: "bq-appeal-eatway", param: "appeal", stepIdx: 4, genre: "all",
+      question: "買った人が迷わない『一番おいしい食べ方・使い道』はお品書きに入れた？",
+      options: [
+        { label: "おすすめ食べ方2パターン記載済！", memo: "【ひとくち記録】アトリエのお品書きに定番＋アレンジの食べ方2wayを明記済" },
+        { label: "これからお品書きに追記する", memo: "【ひとくち記録】アトリエのお品書きボードに『おすすめの食べ方一言』を追加する" },
+        { label: "レシピ図鑑に連動レシピを投稿する", memo: "【ひとくち記録】食の知恵袋のレシピ図鑑にこの商品を使うアレンジ料理を投稿予定" }
+      ]
+    }
+  ]);
+
+  async function mountEnlabAiPartnerBar(container, thread, room) {
+    if (!container || !thread || !room) return;
+    if (container.querySelector("#enlabCloudAiBar")) return;
+
+    const hostBtn = container.querySelector("#wsTogglePublicBtn");
+    const bar = document.createElement("section");
+    bar.id = "enlabCloudAiBar";
+    bar.className = "card";
+    bar.style.cssText = "padding:10px 12px;margin:8px 0;background:#f4f8f5;border:1.5px solid #bfd3c6;display:grid;gap:8px;";
+
+    const cred = await (STORE.getAiCreditStatus?.(false) || Promise.resolve({ dailyRemainingPt: 5, dailyLimitPt: 5 }));
+    bar.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <strong style="font-size:12.5px;color:#2f4136;">🤖 専任ビルダーAI ＆ 法律確認者AI パートナー</strong>
+        <span class="season-badge is-green" id="enlabAiCredBadge" style="font-size:11px;">本日残り ${cred.dailyRemainingPt ?? 5}/${cred.dailyLimitPt ?? 5} pt</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:6px;">
+        <button type="button" class="season-btn-sm" id="enlabAiIdeaBtn" style="font-weight:800;background:#fff;">💡 小ロット3cm企画提案 (1pt)</button>
+        <button type="button" class="season-btn-sm" id="enlabAiAtelierBtn" style="font-weight:800;background:#fff;">✍️ アトリエ紹介文下書き (1pt)</button>
+        <button type="button" class="season-btn-sm" id="enlabAiLegalBtn" style="font-weight:800;background:#fff;">⚖️ 法規AI赤ペン表示点検 (1pt)</button>
+      </div>
+    `;
+
+    if (hostBtn && hostBtn.parentElement) {
+      hostBtn.parentElement.insertBefore(bar, hostBtn);
+    } else {
+      container.prepend(bar);
+    }
+
+    const updateBadge = (c) => {
+      const el = bar.querySelector("#enlabAiCredBadge");
+      if (el && c) el.textContent = `本日残り ${c.dailyRemainingPt}/${c.dailyLimitPt} pt`;
+    };
+
+    // TEAM_ONLY（cost金額・protoAB配合詳細・whyList・agreement）は一切含めない安全コンテキスト抽出
+    const buildSafeRoomContext = () => ({
+      title: room.title || "",
+      genre: room.genre || "加工食品",
+      stepShort: room.stepShort || "",
+      targetDate: room.targetDate || "",
+      publicNotesSample: (room.boardNotes || []).slice(0, 5).map((n) => String(n?.text || "").slice(0, 80)),
+      currentCatchcopy: room.imageBoard?.catchcopy || "",
+      currentIntro: room.imageBoard?.intro || "",
+      menuNames: (room.menuBoard?.items || []).slice(0, 5).map((m) => `${m?.name || ""} ${m?.spec || ""}`.trim()),
+      protoCount: (room.protoAB || []).length
+    });
+
+    bar.querySelector("#enlabAiIdeaBtn")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      btn.textContent = "💡 AIが企画・採算を試算中...";
+      const res = await STORE.callAiGateway?.("enlab_idea", buildSafeRoomContext());
+      btn.disabled = false;
+      btn.textContent = "💡 小ロット3cm企画提案 (1pt)";
+      if (!res?.ok) {
+        SHELL.showToast(res?.message || "AI呼び出しに失敗しました");
+        return;
+      }
+      updateBadge(res.credit);
+      const d = res.data || {};
+      SHELL.openModal(
+        "💡 専任ビルダーAI：小ロット＆3cm送料負け回避プラン",
+        `
+          <div style="display:grid;gap:10px;font-size:13px;line-height:1.6;">
+            <div class="card" style="padding:10px 12px;background:#fffbf5;">
+              <strong style="color:#7c2d12;">✨ 企画案：${SEC.escapeHtml(String(d.ideaTitle || ""))}</strong>
+              <p style="margin:6px 0 0;">📦 <strong>包材・初回ロット設計：</strong><br/>${SEC.escapeHtml(String(d.packAndLotPlan || ""))}</p>
+              <p style="margin:6px 0 0;">⏱️ <strong>今日10分の一歩：</strong><br/>${SEC.escapeHtml(String(d.today10MinAction || ""))}</p>
+            </div>
+            ${d.cheerMessage ? `<div class="muted-text" style="font-size:12px;">🐣 ${SEC.escapeHtml(String(d.cheerMessage))}</div>` : ""}
+            <button type="button" class="btn btn-primary btn-full" id="applyAiIdeaToNoteBtn">📌 アイデア付箋ボードへ追加する</button>
+          </div>
+        `,
+        (bodyEl) => {
+          bodyEl.querySelector("#applyAiIdeaToNoteBtn")?.addEventListener("click", async () => {
+            const notes = Array.isArray(room.boardNotes) ? [...room.boardNotes] : [];
+            notes.unshift({
+              id: `ai-note-${Date.now()}`,
+              cat: "idea",
+              text: SEC.sanitizePlainText(`【AI企画】${d.ideaTitle || ""}｜${d.packAndLotPlan || ""}｜次の一歩:${d.today10MinAction || ""}`, 220),
+              createdAt: new Date().toISOString()
+            });
+            STORE.updateDevRoom(thread.id, room.id, { boardNotes: notes });
+            SHELL.closeModal();
+            SHELL.showToast("📌 アイデア付箋ボードに追加しました！");
+            await renderEnlab();
+          });
+        }
+      );
+    });
+
+    bar.querySelector("#enlabAiAtelierBtn")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      btn.textContent = "✍️ アトリエ文章を執筆中...";
+      const res = await STORE.callAiGateway?.("enlab_atelier_draft", buildSafeRoomContext());
+      btn.disabled = false;
+      btn.textContent = "✍️ アトリエ紹介文下書き (1pt)";
+      if (!res?.ok) {
+        SHELL.showToast(res?.message || "AI呼び出しに失敗しました");
+        return;
+      }
+      updateBadge(res.credit);
+      const d = res.data || {};
+      SHELL.openModal(
+        "✍️ 専任ビルダーAI：アトリエお品書き＆ストーリー下書き",
+        `
+          <div style="display:grid;gap:10px;font-size:13px;line-height:1.6;">
+            <div class="card" style="padding:10px 12px;background:#faf8f4;display:grid;gap:6px;">
+              <div><strong>🏷️ 商品名案：</strong> ${SEC.escapeHtml(String(d.displayTitle || ""))}</div>
+              <div><strong>💬 キャッチコピー：</strong> 「${SEC.escapeHtml(String(d.catchcopy || ""))}」</div>
+              <div><strong>📖 紹介ストーリー：</strong><br/>${SEC.escapeHtml(String(d.introStory || ""))}</div>
+              <div><strong>🍽️ おすすめの食べ方：</strong> ${SEC.escapeHtml(String(d.eatWayTip || ""))}</div>
+            </div>
+            <button type="button" class="btn btn-primary btn-full" id="applyAiAtelierDraftBtn">✨ アトリエ（外見え紹介ボード）へ反映する</button>
+          </div>
+        `,
+        (bodyEl) => {
+          bodyEl.querySelector("#applyAiAtelierDraftBtn")?.addEventListener("click", async () => {
+            const curIb = room.imageBoard && typeof room.imageBoard === "object" ? { ...room.imageBoard } : {};
+            curIb.displayTitle = SEC.sanitizePlainText(String(d.displayTitle || room.title || ""), 80);
+            curIb.catchcopy = SEC.sanitizePlainText(String(d.catchcopy || ""), 90);
+            curIb.intro = SEC.sanitizePlainText(
+              `${d.introStory || ""}${d.eatWayTip ? `\n【おすすめの食べ方】${d.eatWayTip}` : ""}`,
+              360
+            );
+            STORE.updateDevRoom(thread.id, room.id, { imageBoard: curIb });
+            SHELL.closeModal();
+            SHELL.showToast("✨ アトリエ下書きへ反映しました！");
+            await renderEnlab();
+          });
+        }
+      );
+    });
+
+    bar.querySelector("#enlabAiLegalBtn")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      btn.textContent = "⚖️ 薬機法・アレルゲン点検中...";
+      const res = await STORE.callAiGateway?.("legal_check", buildSafeRoomContext());
+      btn.disabled = false;
+      btn.textContent = "⚖️ 法規AI赤ペン表示点検 (1pt)";
+      if (!res?.ok) {
+        SHELL.showToast(res?.message || "AI呼び出しに失敗しました");
+        return;
+      }
+      updateBadge(res.credit);
+      const d = res.data || {};
+      const issues = Array.isArray(d.detectedIssues) ? d.detectedIssues : [];
+      const rems = Array.isArray(d.allergenReminders) ? d.allergenReminders : [];
+      SHELL.openModal(
+        "⚖️ 法律確認者AI：食品表示・薬機法 赤ペン点検レポート",
+        `
+          <div style="display:grid;gap:10px;font-size:12.5px;line-height:1.6;">
+            <div>
+              <span class="season-badge ${d.riskLevel === "ok" ? "is-green" : "is-orange"}">
+                判定：${d.riskLevel === "ok" ? "大きなNG表現なし" : "表現・表示の要確認ポイントあり"}
+              </span>
+            </div>
+            ${issues.length ? `
+              <div class="card" style="padding:9px 11px;background:#fef2f2;border:1px solid #fecaca;">
+                <strong>🚨 注意ポイント：</strong>
+                <ul style="margin:4px 0 0;padding-left:18px;">${issues.map((x) => `<li>${SEC.escapeHtml(String(x))}</li>`).join("")}</ul>
+              </div>
+            ` : ""}
+            ${d.safeRewrite ? `
+              <div class="card" style="padding:9px 11px;background:#ecfdf5;border:1px solid #a7f3d0;">
+                <strong>✅ 魅力を保った安全な言い換え案：</strong>
+                <div style="margin-top:4px;">${SEC.escapeHtml(String(d.safeRewrite))}</div>
+              </div>
+            ` : ""}
+            ${rems.length ? `
+              <div class="card" style="padding:9px 11px;background:#faf8f4;">
+                <strong>🥜 原材料・アレルゲン重点確認リスト：</strong>
+                <ul style="margin:4px 0 0;padding-left:18px;">${rems.map((x) => `<li>${SEC.escapeHtml(String(x))}</li>`).join("")}</ul>
+              </div>
+            ` : ""}
+            <div class="muted-text" style="font-size:11px;background:#f5f2ec;padding:8px;border-radius:8px;">
+              ${SEC.escapeHtml(String(d.disclaimer || "※食品表示・法規確認の補助情報です。最終判断は所轄保健所・専門家へご確認ください。"))}<br/>
+              ※安全設計上、AI点検だけではAREA 4のチェックは自動完了になりません。内容を確認のうえ法規シールド画面でチェックを入れてください。
+            </div>
+            ${d.safeRewrite ? `<button type="button" class="btn btn-soft btn-full" id="copyLegalRewriteBtn">📋 安全な言い換え案をコピー</button>` : ""}
+          </div>
+        `,
+        (bodyEl) => {
+          bodyEl.querySelector("#copyLegalRewriteBtn")?.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(String(d.safeRewrite || ""));
+              SHELL.showToast("安全な言い換え案をコピーしました！");
+            } catch {
+              SHELL.showToast("コピーに失敗しました");
+            }
+          });
+        }
+      );
+    });
+  }
+
+  function checkMidBossGate(room) {
+    const checks = Array.isArray(room?.checks) ? room.checks : [];
+    const doneChecks = checks.filter((c) => c && c.done).length;
+    const allChecks = checks.length || 7;
+    const unapprovedAi = typeof SEC.countUnapprovedAiLegal === "function" ? SEC.countUnapprovedAiLegal(checks) : 0;
+    if (unapprovedAi > 0 || doneChecks < allChecks) {
+      return {
+        ok: false,
+        board: "legal",
+        reason: `🛡️ 中ボス『安心の関所』ロック中：食品表示・法規チェック（現在 ${doneChecks}/${allChecks}）をすべて確認してから巣立ち公開できます！`
+      };
+    }
+    const c = room?.cost || {};
+    const totalCost = Number(c.materialYen || 0) + Number(c.packageYen || 0) + Number(c.processYen || 0);
+    const sellPrice = Number(c.priceYen || 0);
+    if (sellPrice <= 0 || sellPrice <= totalCost) {
+      return {
+        ok: false,
+        board: "cost",
+        reason: "💰『利益の砦』赤字ガード：想定売価が原価以下のため公開できません。黒字ラインを設定してください！"
+      };
+    }
+    return { ok: true, board: "", reason: "" };
+  }
+
   function pickBiteQuest(room, growth) {
     const answered = new Set((room.biteQuests || []).map((b) => b.id));
-    const pool = [
-      {
-        id: "bq-taste-1",
-        param: "taste",
-        question: "直近の試作・イメージの味バランス、いまの感触はどれに近い？",
-        options: [
-          { label: "ちょうどいい！", memo: "【ひとくち記録】味のバランス良好。このまま再現性を固める" },
-          { label: "もう少し甘み・旨みを足したい", memo: "【ひとくち記録】次回試作で甘み・旨みを強化する" },
-          { label: "食感・硬さを見直したい", memo: "【ひとくち記録】次回試作で食感・乾燥/加熱条件を調整する" }
-        ]
-      },
-      {
-        id: "bq-profit-1",
-        param: "profit",
-        question: "最初に一番売りたい場所はどこを想定してる？",
-        options: [
-          { label: "週末マルシェ（手渡し）", memo: "【ひとくち記録】主戦場は週末マルシェ。試食と手残り重視で値付け" },
-          { label: "EN•joyマルシェ（EC）", memo: "【ひとくち記録】主戦場はEC。送料・梱包耐性を前提に価格設計" },
-          { label: "地域のカフェ・道の駅へ卸", memo: "【ひとくち記録】主戦場は卸販売。掛率65%でも黒字になる原価率を目指す" }
-        ]
-      },
-      {
-        id: "bq-appeal-1",
-        param: "appeal",
-        question: "お客さんが手に取る「一番の決め手」はどこに置きたい？",
-        options: [
-          { label: "無添加・地元素材の安心感", memo: "【ひとくち記録】訴求軸は『地元素材×無添加の安心感』" },
-          { label: "ちょっと贅沢なギフト・手土産感", memo: "【ひとくち記録】訴求軸は『手土産・ギフト映え』" },
-          { label: "毎日の時短・手軽なおいしさ", memo: "【ひとくち記録】訴求軸は『毎日使える手軽さ』" }
-        ]
+    const r2Quests = Array.isArray(_liveDevSeedsBank?.microQuests) ? _liveDevSeedsBank.microQuests : [];
+    const mergedMap = new Map();
+    [...r2Quests, ...STARTER_MICRO_QUESTS].forEach((q) => {
+      if (q && q.id && q.question && Array.isArray(q.options) && q.options.length >= 2 && !mergedMap.has(q.id)) {
+        mergedMap.set(q.id, q);
       }
-    ];
-    const sorted = [...pool].sort((a, b) => (a.param === growth.weakest.key ? -1 : b.param === growth.weakest.key ? 1 : 0));
-    return sorted.find((q) => !answered.has(q.id)) || null;
+    });
+
+    const curStep = Number(room.stepIdx || 0);
+    const candidates = Array.from(mergedMap.values())
+      .filter((q) => !answered.has(q.id))
+      .map((q) => {
+        let sc = 0;
+        if (q.param === growth.weakest.key) sc += 20;
+        if (q.genre && q.genre !== "all" && q.genre === room.genre) sc += 15;
+        else if (q.genre && q.genre !== "all" && q.genre !== room.genre) sc -= 25;
+        if (typeof q.stepIdx === "number" && q.stepIdx === curStep) sc += 10;
+        return { q, sc };
+      })
+      .filter((x) => x.sc > -15)
+      .sort((a, b) => b.sc - a.sc);
+
+    return candidates[0]?.q || null;
   }
 
   // ---------------------------------------------------------
@@ -2527,6 +2821,7 @@
 
   async function openBoardDetailModal(threadId, roomId, boardKey) {
     const data = await STORE.getEnlabData();
+    _liveDevSeedsBank = data.devSeedsBank || null;
     const thread = (data.threads || []).find((t) => t.id === threadId);
     const room = (thread?.devRooms || []).find((r) => r.id === roomId);
     if (!room) return;
@@ -2579,7 +2874,7 @@
 
     if (boardKey === "market") {
       const mp = room.marketPos || {};
-      const seed = DEV_GENRE_SEEDS[room.genre] || DEV_GENRE_SEEDS.default;
+      const seed = getGenreSeed(room.genre);
       openSafeModal(
         "📌 市場・ターゲット整理",
         `
@@ -2717,9 +3012,14 @@
             <div><div class="muted-text" style="font-size:11px;">マルシェ粗利</div><strong style="font-size:16px;color:${profit >= 0 ? "var(--green)" : "#B91C1C"};">¥${profit.toLocaleString()}</strong></div>
             <div><div class="muted-text" style="font-size:11px;">原価率</div><strong style="font-size:16px;color:${rate <= 50 ? "var(--accent)" : "#B91C1C"};">${rate}%</strong></div>
           </div>
-          <div class="card" style="padding:9px 12px;background:#FFFBF5;font-size:12px;line-height:1.55;">
-            <strong>販路別 1個あたり手残り目安：</strong> マルシェ ¥${profit.toLocaleString()} ／ EC(手数料10%) ¥${ecNet.toLocaleString()} ／ 卸(掛率65%) ¥${wholesaleNet.toLocaleString()}<br/>
-            <span style="color:var(--green);font-weight:800;">💡 原価率45%目安の推奨売価：¥${recSell.toLocaleString()}〜</span>
+          <div class="card" style="padding:9px 12px;background:#FFFBF5;font-size:12px;line-height:1.55;display:grid;gap:5px;">
+            <div><strong>販路別 1個手残り：</strong> マルシェ ¥${profit.toLocaleString()} ／ EC(手数料10%) ¥${ecNet.toLocaleString()} ／ 卸(65%) ¥${wholesaleNet.toLocaleString()}</div>
+            <div style="color:var(--green);font-weight:800;">💡 原価率45%目安の推奨売価：¥${recSell.toLocaleString()}〜</div>
+            <div style="padding-top:5px;border-top:1px dashed var(--line);font-size:11.5px;">
+              <strong>📦 EC送料負け診断（お客さん支払総額の比較）：</strong><br/>
+              ・厚さ3cm以内ポスト投函(約¥210)：支払 <strong>¥${(sell + 210).toLocaleString()}</strong>（Lv.5送料無料応援枠で実質 <strong>¥${sell.toLocaleString()}</strong>！）<br/>
+              ・宅急便コンパクト(約¥520)：支払 <strong>¥${(sell + 520).toLocaleString()}</strong> ／ クール便(約¥950)：2〜3個セット販売推奨
+            </div>
           </div>
           <div class="enlab-cost-grid">
             <div><label style="font-weight:800;font-size:12px;">原材料費（円）</label><input id="bdCostMat" class="field-input" type="number" min="0" value="${Number(c.materialYen || 0)}" /></div>
@@ -3041,7 +3341,7 @@
 
     // boardKey === "aidea"
     const ideas = room.aiIdeas || [];
-    const seed = DEV_GENRE_SEEDS[room.genre] || DEV_GENRE_SEEDS.default;
+    const seed = getGenreSeed(room.genre);
     openSafeModal(
       "✨ AIディア ＆ 運営王道シード",
       `
@@ -3992,6 +4292,14 @@
       container.querySelectorAll("[data-set-step]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const nextIdx = Number(btn.getAttribute("data-set-step"));
+          if (nextIdx >= 4) {
+            const gate = checkMidBossGate(room);
+            if (!gate.ok) {
+              SHELL.showToast(gate.reason);
+              openBoardDetailModal(thread.id, room.id, gate.board);
+              return;
+            }
+          }
           STORE.updateDevRoom(thread.id, room.id, { stepIdx: nextIdx });
           SHELL.showToast(`🎉 ${ROADMAP_AREAS[nextIdx]?.name || "次のエリア"} へ進みました！`);
           await renderEnlab();
@@ -4225,11 +4533,18 @@
         SHELL.showToast("📅 目標日から逆算した予定をカレンダーへ自動配置しました！");
         await renderEnlab();
       });
+      mountEnlabAiPartnerBar(container, thread, room);
       container.querySelector("#wsTogglePublicBtn")?.addEventListener("click", async () => {
         if (room.publicPreview) {
           STORE.updateDevRoom(thread.id, room.id, { publicPreview: false });
-          SHELL.showToast("🔒 外見え公開をOFFにしました");
+          SHELL.showToast("🔒 外見え公開をOFFにしました（マルシェ販売予定からも即非表示）");
         } else {
+          const gate = checkMidBossGate(room);
+          if (!gate.ok) {
+            SHELL.showToast(gate.reason);
+            openBoardDetailModal(thread.id, room.id, gate.board);
+            return;
+          }
           STORE.updateDevRoom(thread.id, room.id, {
             proposePublish: { targetType: "publicPreview", targetLabel: "外見え全体公開（販売予定へ）をONにする" }
           });

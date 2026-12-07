@@ -3537,3 +3537,808 @@
   border-color: #ea580c;
   color: #ea580c;
 }
+
+/* =========================================================
+   v4.0 3経路買い出しハブ・専用フル画面3ステップ・いい買い物リスト
+   ========================================================= */
+
+/* --- 一時保存からの再開バナー --- */
+.v4-resume-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fff7ed;
+  border: 1.5px solid #fb923c;
+  box-shadow: 0 3px 10px rgba(234, 88, 12, 0.1);
+}
+
+/* --- 3経路ナビゲーションハブ（道①・道②・道③） --- */
+.v4-hub-hero {
+  display: grid;
+  gap: 9px;
+}
+
+.v4-path1-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 15px;
+  border-radius: 18px;
+  border: none;
+  background: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
+  color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(234, 88, 12, 0.24);
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.v4-path1-btn:hover {
+  box-shadow: 0 10px 24px rgba(234, 88, 12, 0.32);
+}
+
+.v4-path1-btn:active {
+  transform: scale(0.985);
+}
+
+.v4-path1-btn > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.v4-path-kicker {
+  display: inline-block;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.v4-path1-btn strong {
+  font-size: calc(16px * var(--font-scale, 1));
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.v4-path1-btn small {
+  font-size: 11.5px;
+  opacity: 0.92;
+  line-height: 1.35;
+}
+
+.v4-path1-arrow {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.v4-subpaths-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 13px;
+  background: #ede8df;
+}
+
+.v4-subpath-tab {
+  min-height: 38px;
+  padding: 6px 4px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #575047;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.v4-subpath-tab.active {
+  background: #ffffff;
+  border-color: #fdba74;
+  color: #c2410c;
+  box-shadow: 0 2px 6px rgba(31, 28, 24, 0.08);
+}
+
+/* --- 専用フル画面 3ステップビルダー --- */
+.v4-fs-stage {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 18px;
+}
+
+.v4-fs-header {
+  position: sticky;
+  top: var(--header-h, 54px);
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  margin: 0 -2px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid #e7e1d6;
+  box-shadow: 0 3px 12px rgba(31, 28, 24, 0.06);
+}
+
+.v4-step-pills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.v4-step-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.v4-step-pill {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid #e2ddd3;
+  background: #faf8f4;
+  color: #78716c;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.v4-step-pill.active {
+  background: #ea580c;
+  border-color: #ea580c;
+  color: #ffffff;
+}
+
+.v4-step-pill.is-done {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #c2410c;
+}
+
+.v4-step-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.v4-fs-body {
+  display: grid;
+  gap: 12px;
+}
+
+.v4-fs-title {
+  margin: 5px 0 0;
+  font-size: calc(17px * var(--font-scale, 1));
+  font-weight: 900;
+  color: #1f1c18;
+  line-height: 1.3;
+}
+
+.v4-box {
+  display: grid;
+  gap: 9px;
+  padding: 13px;
+  border-radius: 16px;
+  border: 1.5px solid #e7e1d6;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(31, 28, 24, 0.04);
+}
+
+/* Step 1 品数カウンター */
+.v4-counter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #faf8f4;
+  border: 1px solid #ece6db;
+}
+
+.v4-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.v4-step-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1.5px solid #d6cfc2;
+  background: #ffffff;
+  color: #1f1c18;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.v4-step-btn:hover {
+  border-color: #ea580c;
+  background: #fff7ed;
+  color: #ea580c;
+}
+
+.v4-step-num {
+  min-width: 44px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 900;
+  color: #1f1c18;
+}
+
+.v4-step-num span {
+  font-size: 11px;
+  font-weight: 800;
+  color: #78716c;
+  margin-left: 2px;
+}
+
+/* 親指エリア下部固定フッター（モバイル下ナビ＆PCサイドバー完全対応） */
+.v4-fs-footer {
+  position: sticky;
+  bottom: calc(var(--nav-h, 62px) + 8px);
+  z-index: 27;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid #fdba74;
+  box-shadow: 0 8px 24px rgba(31, 28, 24, 0.14);
+}
+
+@media (min-width: 900px) {
+  .v4-fs-footer {
+    bottom: 14px;
+  }
+}
+
+/* --- Step 3：下準備コストメーター ＆ 家族別栄養チェック ＆ 1タップ補正 --- */
+.v4-prep-meter {
+  display: grid;
+  gap: 5px;
+  padding: 11px 13px;
+  border-radius: 15px;
+  border: 1.5px solid #bbf7d0;
+  background: #f0fdf4;
+}
+
+.v4-prep-meter.is-normal {
+  border-color: #fed7aa;
+  background: #fffdf8;
+}
+
+.v4-prep-meter.is-heavy {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.v4-load-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.v4-load-pill.is-normal {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.v4-load-pill.is-heavy {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.v4-prep-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.v4-prep-tag.is-normal {
+  background: #f5f2ec;
+  color: #575047;
+}
+
+.v4-prep-tag.is-heavy {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.v4-member-chip {
+  display: grid;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  font-size: 11.5px;
+}
+
+.v4-member-chip.is-warn {
+  border-color: #fed7aa;
+  background: #fff7ed;
+}
+
+.v4-member-chip strong {
+  color: #1f1c18;
+  font-size: 12px;
+}
+
+.v4-member-chip span {
+  color: #575047;
+  font-size: 10.5px;
+}
+
+.v4-fix-banner {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  border: 1.5px solid #fb923c;
+  background: linear-gradient(135deg, #fff7ed 0%, #fffbeb 100%);
+}
+
+.v4-prop-card {
+  display: grid;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 13px;
+  border: 1px solid #e7e1d6;
+  background: #faf8f4;
+}
+
+.v4-prop-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px dashed #e5ddd0;
+}
+
+/* --- 今回のセット（曜日フリー消化＋任意曜日割当） --- */
+.v4-set-card {
+  display: grid;
+  gap: 7px;
+  padding: 10px 11px;
+  border-radius: 14px;
+  border: 1.5px solid #e7e1d6;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(31, 28, 24, 0.04);
+}
+
+.v4-set-card.is-done {
+  opacity: 0.56;
+  background: #f8fafc;
+}
+
+.v4-set-card.is-done .v3-plate-title {
+  text-decoration: line-through;
+}
+
+.v4-set-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px dashed #ece6db;
+}
+
+.v4-day-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px dashed #d6cfc2;
+  background: #faf8f4;
+  color: #6b6359;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.v4-day-chip.is-assigned {
+  border-style: solid;
+  border-color: #fdba74;
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.v4-day-picker-inline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #faf8f4;
+}
+
+.v4-after-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* --- 道②・道③：いい買い物リストカード ＆ 反省・改良メモ --- */
+.v4-goodlist-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 13px;
+  border-radius: 15px;
+  border: 1.5px solid #e7e1d6;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(31, 28, 24, 0.04);
+}
+
+.v4-reflection-note {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fffdf2;
+  border: 1px solid #fde68a;
+  border-left: 3.5px solid #f59e0b;
+  color: #78350f;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* === v4.0.1 高コントラスト配色 ＆ 固定バー位置連動 === */
+
+/* 1) 道①メインカード：全面オレンジベタ塗りを廃止し、白背景×濃墨文字×左テラコッタラインへ */
+.v4-path1-btn {
+  background: #ffffff;
+  color: #1f1c18;
+  border: 1.5px solid #dec6b2;
+  border-left: 5px solid #c85a17;
+  box-shadow: 0 4px 14px rgba(31, 28, 24, 0.06);
+}
+
+.v4-path1-btn:hover {
+  background: #fffaf5;
+  border-color: #c85a17;
+  box-shadow: 0 6px 18px rgba(31, 28, 24, 0.1);
+}
+
+.v4-path-kicker {
+  background: #fff1e6;
+  color: #8a2c0d;
+  border: 1px solid #f3c6a3;
+}
+
+.v4-path1-btn strong {
+  color: #1f1c18;
+}
+
+.v4-path1-btn small {
+  color: #5a554e;
+  opacity: 1;
+}
+
+.v4-path1-arrow {
+  background: #c85a17;
+  color: #ffffff;
+}
+
+/* 2) 小文字ピル・ボタン類：オレンジベタ×白抜きをやめ、淡杏背景×濃焦げ茶文字×オレンジ枠でくっきり表示 */
+.season-action-btn {
+  background: #fff4eb;
+  color: #7c2d12;
+  border: 1.5px solid #c85a17;
+  box-shadow: none;
+}
+
+.season-action-btn:hover {
+  background: #ffe8d6;
+}
+
+.season-chip.active,
+.v3-filter-pill.active,
+.v4-step-pill.active,
+.season-btn-sm.is-primary {
+  background: #fff1e6;
+  border-color: #c85a17;
+  color: #7c2d12;
+  box-shadow: inset 0 0 0 0.5px #c85a17;
+}
+
+.season-btn-sm.is-primary:hover {
+  background: #ffe4cf;
+  border-color: #9a3412;
+  color: #7c2d12;
+}
+
+.v3-tag-accent,
+.v3-derive-tag.is-anchor,
+.v3-merge-badge {
+  background: #ffedd5;
+  border: 1px solid #d9651c;
+  color: #7c2d12;
+}
+
+.v3-photo-badge.is-accent {
+  background: rgba(124, 45, 18, 0.92);
+  color: #ffffff;
+}
+
+.v3-board-tab.active,
+.v4-subpath-tab.active {
+  color: #7c2d12;
+}
+
+/* 3) フル画面3ステップ：上下バー隠蔽時にヘッダー・フッターを画面端へピタッと吸着＆下部被り防止 */
+.v4-fs-stage {
+  padding-bottom: 84px;
+}
+
+.v4-fs-header {
+  transition: top 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.bars-hidden .v4-fs-header {
+  top: 8px;
+}
+
+.v4-fs-footer {
+  border-color: #d6cfc2;
+  transition: bottom 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.bars-hidden .v4-fs-footer {
+  bottom: 10px;
+}
+
+/* === v4.1 図解4フェーズ投稿・調味料ストック照合＆PRアンロック === */
+
+.v41-unlock-box {
+  display: grid;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 15px;
+  border: 1.5px solid #d6cfc2;
+  border-left: 4px solid #3d5245;
+  background: #ffffff;
+}
+
+.v41-unlock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: #faf8f4;
+  border: 1px solid #ece6db;
+}
+
+.v41-pr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1.5px solid #c85a17;
+  background: #fff4eb;
+  color: #7c2d12;
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.v41-pr-btn:hover {
+  background: #ffe6d1;
+}
+
+.v41-pantry-ok {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.v41-pantry-plus {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff4eb;
+  border: 1px solid #f3c6a3;
+  color: #7c2d12;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* 図解4フェーズ（詳細＆投稿共通） */
+.v41-diagram-box {
+  display: grid;
+  gap: 9px;
+}
+
+.v41-phase-card,
+.v41-sec {
+  display: grid;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1.5px solid #e5ddd0;
+  background: #ffffff;
+}
+
+.v41-phase-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+
+.v41-phase-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: #3d5245;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.v41-seas-line,
+.v41-ing-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #faf8f4;
+  border: 1px solid #efeae0;
+  font-size: 12px;
+}
+
+.v41-have-dot {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #15803d;
+  white-space: nowrap;
+}
+
+.v41-cut-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #ebf1ed;
+  color: #2f4136;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.v41-step-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: #faf8f4;
+  border: 1px solid #efeae0;
+}
+
+.v41-step-line.is-branch {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+}
+
+.v41-step-idx {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #efeae1;
+  color: #1f1c18;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.v41-memo-details {
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: #faf8f4;
+  border: 1px dashed #c5beb2;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.v41-memo-details summary {
+  cursor: pointer;
+  color: #3d5245;
+}
+
+.v41-pantry-picker {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: #f6f9f7;
+  border: 1px solid #d5e2d9;
+}
+
+.v41-edit-card {
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #faf8f4;
+  border: 1px solid #e7e1d6;
+}
+
+.v41-nut-preview {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f4f8f5;
+  border: 1.5px solid #bfd3c6;
+  color: #1f1c18;
+}

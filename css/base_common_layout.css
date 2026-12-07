@@ -555,3 +555,32 @@
 @keyframes ptrSpin {
   to { transform: rotate(360deg); }
 }
+
+/* === v4.0.1 スクロール時の2段目タブ連動隠蔽 === */
+.season-tabs,
+.home-subtabs,
+.comm-tabs,
+.enlab-tabs {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  will-change: transform;
+}
+
+body.bars-hidden .season-tabs,
+body.bars-hidden .home-subtabs,
+body.bars-hidden .comm-tabs,
+body.bars-hidden .enlab-tabs {
+  transform: translateY(calc(-100% - var(--header-h, 54px) - 8px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (min-width: 900px) {
+  body.bars-hidden .season-tabs,
+  body.bars-hidden .home-subtabs,
+  body.bars-hidden .comm-tabs,
+  body.bars-hidden .enlab-tabs {
+    transform: none !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+}

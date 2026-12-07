@@ -1024,6 +1024,7 @@
         const key = btn.getAttribute("data-vote-key");
         const res = await STORE.voteDailyPoll(pollId, key);
         if (res.ok) {
+          STORE.recordUserSignal?.("home_daily_poll_vote", { tab: "home", targetId: pollId, tag: key });
           SHELL.showToast(
             res.rewardedNow
               ? "7スタンプ達成！新しい特典が届きました"
@@ -1041,7 +1042,10 @@
     container.querySelectorAll("[data-dash-detail]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.getAttribute("data-dash-detail");
-        if (key) openDashDetailModal(key, data);
+        if (key) {
+          STORE.recordUserSignal?.("home_dash_inspect", { tab: "home", targetId: key });
+          openDashDetailModal(key, data);
+        }
       });
     });
 

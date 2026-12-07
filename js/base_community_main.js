@@ -263,7 +263,7 @@
                       ${ava ? `<img src="${SEC.escapeHtml(ava)}" alt="" loading="lazy" />` : SEC.escapeHtml((t.authorName || "M").slice(0, 1))}
                     </div>
                     <div style="min-width:0;">
-                      <div class="comm-author-name">${SEC.escapeHtml(t.authorName || "メンバー")}</div>
+                      <div class="comm-author-name">${SEC.escapeHtml(t.authorName || "メンバー")}${t.isEditorial || t.authorName === "EN•joy 公式編集部" ? ` <span class="comm-cat-badge" style="background:#ebf1ed;color:#3d5245;font-size:10px;">公式編集部</span>` : ""}</div>
                       <div class="comm-author-meta">${SEC.escapeHtml(t.authorArea || "エリア未設定")} ・ ${SEC.escapeHtml(t.time || "")}</div>
                     </div>
                   </div>
@@ -332,7 +332,7 @@
                 ${cover ? `<img class="comm-blog-cover" src="${SEC.escapeHtml(cover)}" alt="${SEC.escapeHtml(b.title)}" loading="lazy" />` : ""}
                 <div class="comm-blog-body">
                   <div class="comm-author-row">
-                    <span class="comm-cat-badge">${SEC.escapeHtml(b.category || "ブログ")}</span>
+                    <div style="display:flex;gap:5px;align-items:center;"><span class="comm-cat-badge">${SEC.escapeHtml(b.category || "ブログ")}</span>${b.isEditorial || b.authorName === "EN•joy 公式編集部" ? `<span class="comm-cat-badge" style="background:#ebf1ed;color:#3d5245;">公式編集部</span>` : ""}</div>
                     <span class="muted-text">${SEC.escapeHtml(b.time || "")}</span>
                   </div>
                   <h3 class="comm-blog-title">${SEC.escapeHtml(b.title)}</h3>
@@ -389,7 +389,7 @@
                   <span class="comm-author-meta">紹介：${SEC.escapeHtml(it.authorName || "メンバー")}</span>
                   ${
                     safeUrl
-                      ? `<a class="comm-aff-link-btn" href="${SEC.escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer sponsored">${SEC.escapeHtml(it.platform || "商品")}で見る ↗</a>`
+                      ? `<a class="comm-aff-link-btn" data-aff-click="${SEC.escapeHtml(it.id)}::${SEC.escapeHtml(it.category || "")}" href="${SEC.escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer sponsored">${SEC.escapeHtml(it.platform || "商品")}で見る ↗</a>`
                       : ""
                   }
                 </div>
@@ -785,16 +785,20 @@
       renderCommunity();
     });
 
+    mountCommunityAiDraftBar(container);
     const qIn = container.querySelector("#commQueryIn");
-    container.querySelector("#commSearchApply")?.addEventListener("click", () => {
-      queryText = qIn?.value || "";
-      renderCommunity();
-    });
-    qIn?.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        queryText = qIn.value || "";
-        renderCommunity();
+    const applyCommQuery = (val) => {
+      queryText = String(val || "");
+      const qClean = queryText.trim();
+      if (qClean) {
+        const hits = mainSubTab === "tweet" ? filterTweets(data.tweets).length : mainSubTab === "blog" ? filterBlogs(data.blogs).length : filterAffItems(data.affItems).length;
+        if (hits === 0) STORE.recordUserSignal?.("comm_zero_hit_search", { tab: "community", tag: qClean.slice(0, 40) });
       }
+      renderCommunity();
+    };
+    container.querySelector("#commSearchApply")?.addEventListener("click", () => applyCommQuery(qIn?.value));
+    qIn?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") applyCommQuery(qIn.value);
     });
 
     container.querySelectorAll("[data-tweet-cat]").forEach((btn) => {
@@ -832,21 +836,33 @@
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-open-blog");
         const found = (data.blogs || []).find((b) => b.id === id);
-        if (found) openBlogReaderModal(found);
-        else SHELL.showToast("ブログ記事が見つかりませんでした");
+        if (found) {
+          STORE.recordUserSignal?.("comm_open_blog", { tab: "community", targetId: id, tag: found.category || "" });
+          openBlogReaderModal(found);
+        } else SHELL.showToast("ブログ記事が見つかりませんでした");
       });
     });
 
     container.querySelectorAll("[data-react-like]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        STORE.toggleTweetReaction(btn.getAttribute("data-react-like"), "like");
+        const tid = btn.getAttribute("data-react-like");
+        const r = STORE.toggleTweetReaction(tid, "like");
+        if (r?.active) STORE.recordUserSignal?.("comm_react_like", { tab: "community", targetId: tid });
         renderCommunity();
       });
     });
     container.querySelectorAll("[data-react-seed]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        STORE.toggleTweetReaction(btn.getAttribute("data-react-seed"), "seed");
+        const tid = btn.getAttribute("data-react-seed");
+        const r = STORE.toggleTweetReaction(tid, "seed");
+        if (r?.active) STORE.recordUserSignal?.("comm_react_seed", { tab: "community", targetId: tid });
         renderCommunity();
+      });
+    });
+    container.querySelectorAll("[data-aff-click]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const [aid, cat] = String(el.getAttribute("data-aff-click") || "").split("::");
+        STORE.recordUserSignal?.("comm_aff50_click", { tab: "community", targetId: aid, tag: cat || "" });
       });
     });
     container.querySelectorAll("[data-open-comments]").forEach((btn) => {
@@ -869,6 +885,97 @@
       const nextIdx = (order.indexOf(mainSubTab) + 1) % order.length;
       mainSubTab = order[nextIdx];
       renderCommunity();
+    });
+  }
+
+  window.addEventListener("enjoy:deeplink", async (e) => {
+    if (e.detail?.tab !== "community" || !e.detail?.open) return;
+    const data = await STORE.getCommunityData();
+    const hitBlog = (data.blogs || []).find((b) => b.id === e.detail.open);
+    if (hitBlog) {
+      mainSubTab = "blog";
+      await renderCommunity();
+      openBlogReaderModal(hitBlog);
+    }
+  });
+
+  function mountCommunityAiDraftBar(container) {
+    if (!container || container.querySelector("#commAiDraftBtn")) return;
+    const qIn = container.querySelector("#commQueryIn");
+    if (!qIn) return;
+    const hostCard = qIn.closest(".card") || qIn.parentElement;
+    if (!hostCard) return;
+
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "display:flex;justify-content:flex-end;margin-top:6px;";
+    wrap.innerHTML = `<button type="button" class="season-btn-sm" id="commAiDraftBtn" style="background:#f4f8f5;border-color:#bfd3c6;color:#2f4136;font-weight:800;">✨ AI投稿・ブログ下書きアシスト (1pt)</button>`;
+    hostCard.appendChild(wrap);
+
+    wrap.querySelector("#commAiDraftBtn")?.addEventListener("click", () => {
+      SHELL.openModal(
+        "✨ 専任ビルダーAI：投稿・ブログ下書きアシスト (1pt)",
+        `
+          <div style="display:grid;gap:10px;">
+            <p class="muted-text" style="margin:0;font-size:12px;">
+              書きたい出来事や食材・道具メモを1行入れると、温かく読みやすい下書きを作ります（50:50紹介を選ぶとステマ規制対応の【PR】表記を自動付与します）。
+            </p>
+            <select id="commAiKindSel" class="field-input">
+              <option value="tweet">💬 つぶやき（140〜180字目安）</option>
+              <option value="blog">📖 ブログ記事（タイトル＋本文）</option>
+              <option value="aff50">🛍️ 50:50 おすすめ道具・資材紹介（【PR】自動明記）</option>
+            </select>
+            <textarea id="commAiSeedText" class="field-textarea" rows="3" placeholder="例：北河内の直売所で曲がりきゅうりと完熟みかんをゲット！平袋でドライフルーツ試作中"></textarea>
+            <button type="button" class="btn btn-primary btn-full" id="commAiRunBtn">✨ 下書きを生成する (1pt)</button>
+            <div id="commAiResultBox"></div>
+          </div>
+        `,
+        (bodyEl) => {
+          bodyEl.querySelector("#commAiRunBtn")?.addEventListener("click", async (ev) => {
+            const memo = String(bodyEl.querySelector("#commAiSeedText")?.value || "").trim();
+            const kind = String(bodyEl.querySelector("#commAiKindSel")?.value || "tweet");
+            if (!memo) {
+              SHELL.showToast("ひとことメモを入力してください");
+              return;
+            }
+            const btn = ev.currentTarget;
+            btn.disabled = true;
+            btn.textContent = "✨ AIが下書きを作成中...";
+            const res = await STORE.callAiGateway?.("community_draft", {
+              postKind: kind,
+              requirePrDisclosure: kind === "aff50",
+              userMemo: memo
+            });
+            btn.disabled = false;
+            btn.textContent = "✨ 下書きを再生成する (1pt)";
+            if (!res?.ok) {
+              SHELL.showToast(res?.message || "AI呼び出しに失敗しました");
+              return;
+            }
+            const d = res.data || {};
+            const tags = Array.isArray(d.suggestedTags) ? d.suggestedTags.map((t) => `#${t}`).join(" ") : "";
+            const combined = `${d.title ? `【${d.title}】\n` : ""}${d.draftBody || ""}${tags ? `\n${tags}` : ""}`.trim();
+            const box = bodyEl.querySelector("#commAiResultBox");
+            if (box) {
+              box.innerHTML = `
+                <div class="card" style="padding:10px;background:#faf8f4;display:grid;gap:8px;">
+                  <textarea id="commAiOutArea" class="field-textarea" rows="6">${SEC.escapeHtml(combined)}</textarea>
+                  <button type="button" class="btn btn-soft btn-full" id="commAiCopyBtn">📋 下書きをコピーして投稿画面で使う</button>
+                </div>
+              `;
+              box.querySelector("#commAiCopyBtn")?.addEventListener("click", async () => {
+                const val = box.querySelector("#commAiOutArea")?.value || combined;
+                try {
+                  await navigator.clipboard.writeText(val);
+                  SHELL.showToast("📋 コピーしました！投稿フォームに貼り付けて使えます");
+                } catch {
+                  box.querySelector("#commAiOutArea")?.select();
+                  SHELL.showToast("テキストを選択しました（Ctrl+Cでコピー）");
+                }
+              });
+            }
+          });
+        }
+      );
     });
   }
 

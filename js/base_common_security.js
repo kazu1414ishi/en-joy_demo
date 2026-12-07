@@ -12,12 +12,15 @@
 
   const CFG = window.ENJOY_CONFIG;
 
-  // 1. データ4区分ポリシー
+  // 1. データ6区分＋端末限定（LOCAL_ONLY）ポリシー
   const DATA_SCOPE = Object.freeze({
     PUBLIC: "PUBLIC",
     TEAM_ONLY: "TEAM_ONLY",
     MATCHED_ONLY: "MATCHED_ONLY",
-    RESERVED_ONLY: "RESERVED_ONLY"
+    RESERVED_ONLY: "RESERVED_ONLY",
+    USER_ONLY: "USER_ONLY",
+    SYSTEM_ADMIN: "SYSTEM_ADMIN",
+    LOCAL_ONLY: "LOCAL_ONLY"
   });
 
   // 2. HTMLエスケープ・入力サニタイズ・URL検証

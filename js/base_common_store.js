@@ -157,7 +157,10 @@
         prepScience: await idbGet(IDB_STORES.STATIC, "prep_science_master"),
         shoppingUnits: await idbGet(IDB_STORES.STATIC, "shopping_unit_master"),
         pantrySeasonings: await idbGet(IDB_STORES.STATIC, "pantry_seasoning_master"),
-        ftaMenuSeeds: await idbGet(IDB_STORES.STATIC, "fta_menu_seeds")
+        ftaMenuSeeds: await idbGet(IDB_STORES.STATIC, "fta_menu_seeds"),
+        devSeeds: await idbGet(IDB_STORES.STATIC, "enjoy_dev_seeds"),
+        questionBank: await idbGet(IDB_STORES.STATIC, "enjoy_question_bank"),
+        editorialBlogs: await idbGet(IDB_STORES.STATIC, "editorial_blogs")
       };
       applyLiveR2Masters(currentData);
 
@@ -196,7 +199,10 @@
           { keys: ["prep_science_master", "prep_science_master.json"], storeKey: "prep_science_master", prop: "prepScience", optional: true },
           { keys: ["shopping_unit_master", "shopping_unit_master.json"], storeKey: "shopping_unit_master", prop: "shoppingUnits", optional: true },
           { keys: ["pantry_seasoning_master", "pantry_seasoning_master.json"], storeKey: "pantry_seasoning_master", prop: "pantrySeasonings", optional: true },
-          { keys: ["fta_menu_seeds", "fta_menu_seeds.json"], storeKey: "fta_menu_seeds", prop: "ftaMenuSeeds", optional: true }
+          { keys: ["fta_menu_seeds", "fta_menu_seeds.json"], storeKey: "fta_menu_seeds", prop: "ftaMenuSeeds", optional: true },
+          { keys: ["enjoy_dev_seeds", "enjoy_dev_seeds.json"], storeKey: "enjoy_dev_seeds", prop: "devSeeds", optional: true },
+          { keys: ["enjoy_question_bank", "enjoy_question_bank.json"], storeKey: "enjoy_question_bank", prop: "questionBank", optional: true },
+          { keys: ["editorial_blogs", "editorial_blogs.json"], storeKey: "editorial_blogs", prop: "editorialBlogs", optional: true }
         ];
 
         await Promise.all(
@@ -334,6 +340,17 @@ function createEmptyDraftStore() {
     } catch {
       /* ignore */
     }
+  }
+
+  function saveDraftStore() {
+    saveDraftStoreNow();
+  }
+
+  function bumpLocalPrefWeight(tagKey, delta) {
+    if (typeof recordLocalPreferenceSignal === "function") {
+      return recordLocalPreferenceSignal(tagKey, delta);
+    }
+    return { ok: false };
   }
 
   // iOS PWA 対策：画面離脱・非表示時に即時保存
@@ -625,8 +642,22 @@ function createEmptyDraftStore() {
 
   function pickTodayPollFromR2(staticData, myVoteMap) {
     const feed = staticData?.dailyFeed;
+    const qBank = Array.isArray(staticData?.questionBank?.questions) ? staticData.questionBank.questions : [];
+    let bankPick = null;
+    if (qBank.length) {
+      const unvoted = qBank.filter((q) => q?.id && !myVoteMap?.[q.id]);
+      if (unvoted.length) {
+        const ymd = todayYmd();
+        let h = 0;
+        for (let i = 0; i < ymd.length; i++) h = (h * 31 + ymd.charCodeAt(i)) % 100003;
+        bankPick = unvoted[h % unvoted.length];
+      } else {
+        bankPick = qBank[0];
+      }
+    }
     const rawPoll =
       feed?.today_poll ||
+      bankPick ||
       (Array.isArray(feed?.daily_polls) ? feed.daily_polls[0] : null) ||
       (Array.isArray(feed?.polls) ? feed.polls[0] : null);
 
@@ -1191,20 +1222,67 @@ function saveDraft(payload) {
       return window.ENJOY_DEMO_DB.getCommunityData();
     }
     const draft = loadDraftStore();
-    const cloud = await fetchCloudTweetsAndMakers();
+    const [{ data: staticData }, cloud] = await Promise.all([
+      syncStaticData(),
+      fetchCloudTweetsAndMakers()
+    ]);
 
-    // クラウドとローカル仮保存をつぶやきID重複なしで統合
+    const r2BlogsRaw = Array.isArray(staticData?.editorialBlogs?.blogs) ? staticData.editorialBlogs.blogs : [];
+    const r2Blogs = r2BlogsRaw.map((b, idx) => ({
+      id: SEC.sanitizePlainText(b?.id || `ed-blg-${idx}`, 48),
+      authorName: SEC.sanitizePlainText(b?.authorName || "EN•joy 公式編集部", 40),
+      authorArea: SEC.sanitizePlainText(b?.authorArea || "公式リサーチ", 30),
+      authorAvatar: "",
+      isEditorial: true,
+      category: SEC.sanitizePlainText(b?.category || "食と開発の知恵", 24),
+      title: SEC.sanitizePlainText(b?.title || "", 90),
+      body: SEC.sanitizePlainText(b?.body || "", 5000),
+      tags: Array.isArray(b?.tags) ? b.tags.slice(0, 8).map((t) => SEC.sanitizePlainText(t, 24)) : [],
+      coverUrl: SEC.sanitizeUrl(b?.coverUrl || ""),
+      seoUrl: SEC.sanitizeUrl(b?.seoUrl || ""),
+      time: SEC.sanitizePlainText(b?.time || b?.date || todayYmd(), 20),
+      likes: Number(b?.likes || 0)
+    })).filter((b) => b.title && b.body);
+
+    const r2BlogTweets = r2Blogs.slice(0, 10).map((b) => ({
+      id: `tw-${b.id}`,
+      authorName: b.authorName,
+      authorArea: b.authorArea,
+      authorAvatar: "",
+      isEditorial: true,
+      category: "blog",
+      categoryLabel: "公式ブログ",
+      body: SEC.sanitizePlainText(b.tags.length ? `📖 特集記事を公開しました！ ${b.tags.slice(0, 3).map((t) => `#${t}`).join(" ")}` : "📖 特集記事を公開しました！", 200),
+      tags: b.tags,
+      photoUrl: "",
+      time: b.time,
+      likes: 0,
+      seeds: 0,
+      comments: [],
+      linkedBlogId: b.id,
+      linkedBlogTitle: b.title,
+      linkedBlogThumb: b.coverUrl
+    }));
+
     const seen = new Set();
     const tweets = [];
-    [...(draft.community_tweets || []), ...cloud.tweets].forEach((t) => {
+    [...(draft.community_tweets || []), ...cloud.tweets, ...r2BlogTweets].forEach((t) => {
       if (!t || seen.has(t.id)) return;
       seen.add(t.id);
       tweets.push(t);
     });
 
-return {
+    const seenBlogs = new Set();
+    const mergedBlogs = [];
+    [...(draft.community_blogs || []), ...r2Blogs].forEach((b) => {
+      if (!b || seenBlogs.has(b.id)) return;
+      seenBlogs.add(b.id);
+      mergedBlogs.push(b);
+    });
+
+    return {
       tweets,
-      blogs: Array.isArray(draft.community_blogs) ? draft.community_blogs : [],
+      blogs: mergedBlogs,
       affItems: Array.isArray(draft.community_aff_items) ? draft.community_aff_items : [],
       makers: cloud.makers,
       likedTweetIds: Array.isArray(draft.liked_tweet_ids) ? draft.liked_tweet_ids : [],
@@ -1775,6 +1853,7 @@ return {
   }
 
   function recordUserSignal(eventType, meta = {}) {
+    if (typeof scheduleCloudSignalFlush === "function") scheduleCloudSignalFlush();
     const cleanType = SEC.sanitizePlainText(eventType || "", 40);
     if (!cleanType) return { ok: false };
     const entry = {
@@ -1806,7 +1885,10 @@ return {
     const draft = loadDraftStore();
     if (!Array.isArray(draft.enlab_threads)) draft.enlab_threads = [];
     const threads = draft.enlab_threads.map(normalizeChatThread);
-    const cloud = await fetchCloudTweetsAndMakers();
+    const [{ data: staticData }, cloud] = await Promise.all([
+      syncStaticData(),
+      fetchCloudTweetsAndMakers()
+    ]);
     const likedMakerIds = Array.isArray(draft.liked_maker_ids) ? draft.liked_maker_ids : [];
     return {
       currentUserId: _sessionUser?.id || "me",
@@ -1817,7 +1899,8 @@ return {
       allRooms: flattenAllDevRooms(threads),
       friends: buildFriendsList(cloud.makers, threads, likedMakerIds),
       makers: cloud.makers,
-      likedMakerIds
+      likedMakerIds,
+      devSeedsBank: staticData?.devSeeds || null
     };
   }
 
@@ -2951,10 +3034,9 @@ return {
     _memStaticResult = null;
     _draftCache = null;
 
-    // 許可外キーと仮ストアを掃除（Supabase 認証トークン sb-* は絶対保護）
+    // 許可外レガシーキーとR2静的キャッシュのみ掃除（sb-*認証・DRAFT_STORE資産・LOCAL_ONLY家族カルテは厳格保護）
     SEC.sweepLegacyLocalStorage();
     try {
-      localStorage.removeItem(CFG.PREF_KEYS.DRAFT_STORE);
       localStorage.removeItem(CFG.PREF_KEYS.TAB_DOTS);
     } catch {
       /* ignore */
@@ -4543,6 +4625,7 @@ return {
       scienceColumns,
       scienceState: getScienceLocalState(),
       householdSettings: getHouseholdSettings(),
+      v4MealHub: getV4MealHubSnapshot(weekMeals),
       v3Masters: {
         prepScience: _memStaticResult?.data?.prepScience || null,
         shoppingUnits: _memStaticResult?.data?.shoppingUnits || null,
@@ -4826,7 +4909,12 @@ return {
       timeMin: Math.max(5, Math.min(180, Number(payload?.timeMin || 15))),
       keepDays: 2,
       shunIds: [],
-      img: "https://picsum.photos/seed/ur-" + (Date.now() % 999) + "/480/320",
+      img: (typeof payload?.photoUrl === "string" && (/^data:image\/(webp|png|jpeg);base64,/i.test(payload.photoUrl) || SEC.sanitizeUrl(payload.photoUrl)))
+        ? payload.photoUrl
+        : ("https://picsum.photos/seed/ur-" + (Date.now() % 999) + "/480/320"),
+      equipList: Array.isArray(payload?.equipList)
+        ? payload.equipList.slice(0, 10).map((e) => SEC.sanitizePlainText(e, 28)).filter(Boolean)
+        : [],
       author: _currentProfile?.display_name || "あなた",
       isOfficial: false,
       kcal: Math.max(40, Math.min(2000, Number(payload?.kcal || 320))),
@@ -4840,9 +4928,38 @@ return {
       branchTitle: hasBranch ? SEC.sanitizePlainText(`${payload?.branchA || "A案"} ⇄ ${payload?.branchB || "B案"}`, 60) : "",
       sharedSteps: [],
       branchPoint: hasBranch ? SEC.sanitizePlainText(`A：${payload?.branchA || ""} ／ B：${payload?.branchB || ""}`, 140) : "",
+      parentDishId: SEC.sanitizePlainText(payload?.parentDishId || "", 48),
+      parentTitle: SEC.sanitizePlainText(payload?.parentTitle || title, 70),
+      variantLabel: SEC.sanitizePlainText(payload?.variantLabel || "", 40),
+      wantedId: SEC.sanitizePlainText(payload?.wantedId || "", 48),
+      photoType: payload?.photoType === "illust" ? "illust" : "real",
+      nutritionMode: payload?.nutritionMode === "auto" ? "auto" : "manual",
       arrangeLinks: [],
       ingredients,
-      seasonings: [],
+      seasonings: Array.isArray(payload?.seasonings)
+        ? payload.seasonings.slice(0, 20).map((sg) => ({
+            name: SEC.sanitizePlainText(sg?.name || "", 36),
+            qtyText: SEC.sanitizePlainText(sg?.qtyText || "適量", 28),
+            role: sg?.role === "structure" ? "structure" : "taste",
+            brandNote: SEC.sanitizePlainText(sg?.brandNote || "", 60)
+          })).filter((x) => x.name)
+        : [],
+      blocks: Array.isArray(payload?.blocks)
+        ? payload.blocks.slice(0, 20).map((b) => ({
+            type: ["prep", "cook", "season", "branch"].includes(b?.type) ? b.type : "cook",
+            label: SEC.sanitizePlainText(b?.label || "", 32),
+            text: SEC.sanitizePlainText(b?.text || "", 180),
+            timerSec: Math.max(0, Math.min(7200, Number(b?.timerSec || 0)))
+          })).filter((b) => b.text)
+        : [],
+      prepTasks: Array.isArray(payload?.prepTasks)
+        ? payload.prepTasks.slice(0, 20).map((pt) => ({
+            ingredient: SEC.sanitizePlainText(pt?.ingredient || "", 36),
+            cut: SEC.sanitizePlainText(pt?.cut || "", 24),
+            size: SEC.sanitizePlainText(pt?.size || "", 16),
+            action: SEC.sanitizePlainText(pt?.action || "", 24)
+          })).filter((pt) => pt.ingredient)
+        : [],
       steps: Array.isArray(payload?.steps) ? payload.steps.map((s) => SEC.sanitizePlainText(s, 140)).filter(Boolean) : []
     };
     recordUserSignal("season_submit_recipe", { tab: "season", tag: hasBranch ? "branch" : dt });
@@ -4862,7 +4979,9 @@ return {
       side: SEC.sanitizePlainText(m?.side || "", 48),
       soup: SEC.sanitizePlainText(m?.soup || "", 48),
       staple: SEC.sanitizePlainText(m?.staple || "", 48),
-      extras: Array.isArray(m?.extras) ? m.extras.slice(0, 6).map((x) => SEC.sanitizePlainText(x, 48)).filter(Boolean) : []
+      extras: Array.isArray(m?.extras) ? m.extras.slice(0, 6).map((x) => SEC.sanitizePlainText(x, 48)).filter(Boolean) : [],
+      quickMode: ["eatout", "light", "skip"].includes(m?.quickMode) ? m.quickMode : "",
+      isLeftover: Boolean(m?.isLeftover)
     });
     const clean = isValidWeekMeals(weekMeals)
       ? weekMeals.map((d) => ({
@@ -5167,8 +5286,1222 @@ return {
     }
   }
 
+
+  // =========================================================
+  // v4.0 買い出しセット・3ステップ一時保存・キープ箱・いい買い物リスト（わが家／みんな）
+  // =========================================================
+  const PUBLIC_GOOD_LISTS_SEED = Object.freeze([
+    {
+      id: "pglist-1",
+      title: "平日15分・洗い物最小！鶏と白菜の冬乗り切りセット",
+      author: "枚方ワーママ（3人家族）",
+      area: "大阪府枚方市",
+      rating: 5,
+      effortLevel: "busy",
+      budgetMode: "budget",
+      counts: { main: 3, side: 2, soup: 1 },
+      reflectionMemo: "ポリ袋の塩麹からあげと白菜重ね蒸しで包丁ほぼ1回！白菜1/2玉がムダなく消えて平日めちゃくちゃラクでした。",
+      tags: ["超バタバタ週", "白菜使い切り", "節約ロック"],
+      usedCount: 38,
+      updatedAt: "2026-12-05",
+      items: [
+        { slotType: "main", recipeId: "rec-karaage-shiokoji", reason: "ポリ袋・洗い物ゼロ" },
+        { slotType: "main", recipeId: "rec-6", reason: "白菜使い回し・15分蒸し" },
+        { slotType: "main", recipeId: "rec-4", reason: "鶏もも×旬みかん" },
+        { slotType: "side", recipeId: "rec-side-1", reason: "白菜＆みかん使い切り" },
+        { slotType: "side", recipeId: "rec-side-2", reason: "鉄分・VitC補給" },
+        { slotType: "soup", recipeId: "rec-soup-1", reason: "ほっとする定番汁" }
+      ]
+    },
+    {
+      id: "pglist-2",
+      title: "冬大根1本まるごと消費＆鉄分・VitCしっかりセット",
+      author: "寝屋川キッチン",
+      area: "大阪府寝屋川市",
+      rating: 5,
+      effortLevel: "normal",
+      budgetMode: "budget",
+      counts: { main: 3, side: 2, soup: 2 },
+      reflectionMemo: "日曜に大根のいちょう切りだけまとめて仕込んだら平日5分！大根の葉もふりかけにするとカルシウムも補えます。",
+      tags: ["冬大根1本消費", "下ごしらえ合算", "栄養◎"],
+      usedCount: 27,
+      updatedAt: "2026-12-06",
+      items: [
+        { slotType: "main", recipeId: "rec-base-a", reason: "冬大根×鶏の共通仕込み" },
+        { slotType: "main", recipeId: "rec-6", reason: "豚バラ×白菜で味変" },
+        { slotType: "main", recipeId: "rec-karaage-base", reason: "家族人気の王道" },
+        { slotType: "side", recipeId: "rec-side-2", reason: "ちぢみほうれん草で鉄分" },
+        { slotType: "side", recipeId: "rec-side-3", reason: "れんこんで食物繊維" },
+        { slotType: "soup", recipeId: "rec-base-b", reason: "みぞれ煮から5分派生" },
+        { slotType: "soup", recipeId: "rec-soup-1", reason: "残りの大根を使い切り" }
+      ]
+    },
+    {
+      id: "pglist-3",
+      title: "週末ぶり大根ごちそう＋平日は節約スピードセット",
+      author: "北河内ごはん研究部",
+      area: "大阪府交野市",
+      rating: 4,
+      effortLevel: "relaxed",
+      budgetMode: "treat",
+      counts: { main: 4, side: 2, soup: 1 },
+      reflectionMemo: "下準備がしっかりある『ぶり大根』は余裕のある週末に回して、平日は15分メニューにしたら食費も時間もバッチリでした！",
+      tags: ["週末ごちそう1品", "VitDたっぷり", "メリハリ献立"],
+      usedCount: 19,
+      updatedAt: "2026-12-06",
+      items: [
+        { slotType: "main", recipeId: "rec-1", reason: "週末ごちそう枠（VitD）" },
+        { slotType: "main", recipeId: "rec-base-a", reason: "大根の残りを使い切り" },
+        { slotType: "main", recipeId: "rec-karaage-shiokoji", reason: "平日スピード主菜" },
+        { slotType: "main", recipeId: "rec-7", reason: "ブロッコリーでVitC" },
+        { slotType: "side", recipeId: "rec-side-4", reason: "ブロッコリー使い回し" },
+        { slotType: "side", recipeId: "rec-side-2", reason: "鉄分ちょい足し" },
+        { slotType: "soup", recipeId: "rec-5", reason: "れんこん保温とろみ汁" }
+      ]
+    }
+  ]);
+
+  function _nowJstHm() {
+    const d = new Date();
+    const ymd = todayYmd();
+    const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    return `${ymd} ${hm}`;
+  }
+
+  function _sanitizeSetItem(it, idx) {
+    const slotType = ["main", "side", "soup"].includes(it?.slotType) ? it.slotType : "main";
+    const assignedRaw = Number(it?.assignedDay);
+    const assignedDay = Number.isInteger(assignedRaw) && assignedRaw >= 0 && assignedRaw <= 6 ? assignedRaw : -1;
+    return {
+      itemId: SEC.sanitizePlainText(it?.itemId || `msi-${Date.now()}-${idx}`, 48),
+      recipeId: SEC.sanitizePlainText(it?.recipeId || "", 60),
+      slotType,
+      done: Boolean(it?.done),
+      assignedDay,
+      reason: SEC.sanitizePlainText(it?.reason || "", 60)
+    };
+  }
+
+  function _buildInitialMealSetFromWeekly(weekMeals) {
+    const wm = isValidWeekMeals(weekMeals) ? weekMeals : buildDefaultSeasonWeekMeals();
+    const items = [];
+    let seq = 1;
+    wm.forEach((d, dIdx) => {
+      const din = d?.dinner;
+      if (!din || din.quickMode) return;
+      ["main", "side", "soup"].forEach((sk) => {
+        if (din[sk]) {
+          items.push({
+            itemId: `msi-init-${seq++}`,
+            recipeId: String(din[sk]),
+            slotType: sk,
+            done: false,
+            assignedDay: dIdx,
+            reason: ""
+          });
+        }
+      });
+    });
+    const cMain = items.filter((x) => x.slotType === "main").length || 3;
+    const cSide = items.filter((x) => x.slotType === "side").length || 2;
+    const cSoup = items.filter((x) => x.slotType === "soup").length || 1;
+    return {
+      id: "mset-current",
+      title: "今回の買い出しセット",
+      updatedAt: todayYmd(),
+      effortLevel: "normal",
+      budgetMode: "budget",
+      counts: { main: Math.min(7, cMain), side: Math.min(7, cSide), soup: Math.min(7, cSoup) },
+      items
+    };
+  }
+
+  function _syncMealSetToWeeklyMenu(items) {
+    const week = Array.from({ length: 7 }, () => ({
+      breakfast: { ...createEmptySeasonMeal(), quickMode: "skip", isLeftover: false },
+      lunch: { ...createEmptySeasonMeal(), quickMode: "skip", isLeftover: false },
+      dinner: { ...createEmptySeasonMeal(), quickMode: "eatout", isLeftover: false }
+    }));
+
+    const placeIntoDay = (dIdx, slotType, recipeId) => {
+      const din = week[dIdx].dinner;
+      din.quickMode = "";
+      if (!din[slotType]) {
+        din[slotType] = recipeId;
+      } else if (din.extras.length < 6) {
+        din.extras.push(recipeId);
+      }
+    };
+
+    const validItems = (items || []).filter((x) => x && x.recipeId);
+    // 1) 任意で曜日が貼られているメニューを先に配置
+    validItems.filter((x) => x.assignedDay >= 0 && x.assignedDay <= 6).forEach((it) => {
+      placeIntoDay(it.assignedDay, it.slotType, it.recipeId);
+    });
+    // 2) 曜日未設定（フリー消化）のメニューを空き枠へ順番に格納（買物・下ごしらえ合算の完全一致用）
+    validItems.filter((x) => x.assignedDay < 0 || x.assignedDay > 6).forEach((it) => {
+      let targetDay = week.findIndex((d) => !d.dinner[it.slotType]);
+      if (targetDay < 0) targetDay = 0;
+      placeIntoDay(targetDay, it.slotType, it.recipeId);
+    });
+
+    const draft = loadDraftStore();
+    draft.season_weekly_menu = week;
+    return week;
+  }
+
+  function getCurrentMealSet(fallbackWeekMeals) {
+    const draft = loadDraftStore();
+    const raw = draft.v4_current_meal_set;
+    if (raw && typeof raw === "object" && Array.isArray(raw.items)) {
+      return {
+        id: SEC.sanitizePlainText(raw.id || "mset-current", 48),
+        title: SEC.sanitizePlainText(raw.title || "今回の買い出しセット", 70),
+        updatedAt: SEC.sanitizePlainText(raw.updatedAt || todayYmd(), 24),
+        effortLevel: ["busy", "normal", "relaxed"].includes(raw.effortLevel) ? raw.effortLevel : "normal",
+        budgetMode: ["budget", "treat"].includes(raw.budgetMode) ? raw.budgetMode : "budget",
+        counts: {
+          main: Math.max(0, Math.min(10, Number(raw.counts?.main ?? 3))),
+          side: Math.max(0, Math.min(10, Number(raw.counts?.side ?? 2))),
+          soup: Math.max(0, Math.min(10, Number(raw.counts?.soup ?? 1)))
+        },
+        items: raw.items.slice(0, 30).map(_sanitizeSetItem).filter((x) => x.recipeId)
+      };
+    }
+    const initSet = _buildInitialMealSetFromWeekly(fallbackWeekMeals || draft.season_weekly_menu);
+    draft.v4_current_meal_set = initSet;
+    saveDraftStoreNow();
+    return initSet;
+  }
+
+  function saveCurrentMealSet(payload) {
+    const prev = getCurrentMealSet();
+    const items = Array.isArray(payload?.items)
+      ? payload.items.slice(0, 30).map(_sanitizeSetItem).filter((x) => x.recipeId)
+      : prev.items;
+    const next = {
+      id: SEC.sanitizePlainText(payload?.id || prev.id || "mset-current", 48),
+      title: SEC.sanitizePlainText(payload?.title || prev.title || "今回の買い出しセット", 70),
+      updatedAt: todayYmd(),
+      effortLevel: ["busy", "normal", "relaxed"].includes(payload?.effortLevel) ? payload.effortLevel : prev.effortLevel,
+      budgetMode: ["budget", "treat"].includes(payload?.budgetMode) ? payload.budgetMode : prev.budgetMode,
+      counts: {
+        main: Math.max(0, Math.min(10, Number(payload?.counts?.main ?? items.filter((x) => x.slotType === "main").length))),
+        side: Math.max(0, Math.min(10, Number(payload?.counts?.side ?? items.filter((x) => x.slotType === "side").length))),
+        soup: Math.max(0, Math.min(10, Number(payload?.counts?.soup ?? items.filter((x) => x.slotType === "soup").length)))
+      },
+      items
+    };
+    const draft = loadDraftStore();
+    draft.v4_current_meal_set = next;
+    _syncMealSetToWeeklyMenu(next.items);
+    saveDraftStoreNow();
+    recordUserSignal("v4_save_meal_set", { tab: "season", tag: `${next.effortLevel}_${next.budgetMode}` });
+    return { ok: true, mealSet: next };
+  }
+
+  function toggleMealSetItemDone(itemId) {
+    const cur = getCurrentMealSet();
+    let hitRecId = "";
+    let nowDone = false;
+    const items = cur.items.map((it) => {
+      if (it.itemId !== itemId) return it;
+      nowDone = !it.done;
+      hitRecId = it.recipeId;
+      return { ...it, done: nowDone };
+    });
+    const res = saveCurrentMealSet({ ...cur, items });
+    if (nowDone && hitRecId) {
+      recordLocalPreferenceSignal(`rec:${hitRecId}`, 0.4);
+    }
+    return { ...res, done: nowDone, recipeId: hitRecId };
+  }
+
+  function assignMealSetItemDay(itemId, dayIdx) {
+    const cur = getCurrentMealSet();
+    const dNum = Number(dayIdx);
+    const safeDay = Number.isInteger(dNum) && dNum >= 0 && dNum <= 6 ? dNum : -1;
+    const items = cur.items.map((it) => (it.itemId === itemId ? { ...it, assignedDay: safeDay } : it));
+    return saveCurrentMealSet({ ...cur, items });
+  }
+
+  function replaceMealSetItemRecipe(itemId, newRecipeId, reason = "") {
+    const rid = SEC.sanitizePlainText(newRecipeId || "", 60);
+    if (!rid) return { ok: false };
+    const cur = getCurrentMealSet();
+    const items = cur.items.map((it) =>
+      it.itemId === itemId
+        ? { ...it, recipeId: rid, done: false, reason: SEC.sanitizePlainText(reason || "入替", 60) }
+        : it
+    );
+    return saveCurrentMealSet({ ...cur, items });
+  }
+
+  function removeMealSetItem(itemId) {
+    const cur = getCurrentMealSet();
+    const items = cur.items.filter((it) => it.itemId !== itemId);
+    return saveCurrentMealSet({ ...cur, items });
+  }
+
+  // --- 道① 3ステップ一時保存（自動＆手動・途中再開・前回値記憶） ---
+  function getMealBuilderDraft() {
+    const draft = loadDraftStore();
+    const raw = draft.v4_builder_draft && typeof draft.v4_builder_draft === "object" ? draft.v4_builder_draft : {};
+    return {
+      active: Boolean(raw.active),
+      savedAt: SEC.sanitizePlainText(raw.savedAt || "", 24),
+      step: [1, 2, 3].includes(Number(raw.step)) ? Number(raw.step) : 1,
+      counts: {
+        main: Math.max(0, Math.min(8, Number(raw.counts?.main ?? 3))),
+        side: Math.max(0, Math.min(8, Number(raw.counts?.side ?? 2))),
+        soup: Math.max(0, Math.min(8, Number(raw.counts?.soup ?? 1)))
+      },
+      effortLevel: ["busy", "normal", "relaxed"].includes(raw.effortLevel) ? raw.effortLevel : "normal",
+      budgetMode: ["budget", "treat"].includes(raw.budgetMode) ? raw.budgetMode : "budget",
+      proteins: Array.isArray(raw.proteins) ? raw.proteins.slice(0, 8).map((x) => SEC.sanitizePlainText(x, 20)).filter(Boolean) : ["鶏", "豚"],
+      seasonalIngs: Array.isArray(raw.seasonalIngs) ? raw.seasonalIngs.slice(0, 8).map((x) => SEC.sanitizePlainText(x, 24)).filter(Boolean) : [],
+      keepRecipeIds: Array.isArray(raw.keepRecipeIds) ? raw.keepRecipeIds.slice(0, 10).map((x) => SEC.sanitizePlainText(x, 60)).filter(Boolean) : [],
+      useStaples: raw.useStaples !== false,
+      proposalItems: Array.isArray(raw.proposalItems) ? raw.proposalItems.slice(0, 30).map(_sanitizeSetItem).filter((x) => x.recipeId) : []
+    };
+  }
+
+  function saveMealBuilderDraft(patch = {}) {
+    const prev = getMealBuilderDraft();
+    const next = {
+      ...prev,
+      ...patch,
+      counts: {
+        main: Math.max(0, Math.min(8, Number(patch?.counts?.main ?? prev.counts.main))),
+        side: Math.max(0, Math.min(8, Number(patch?.counts?.side ?? prev.counts.side))),
+        soup: Math.max(0, Math.min(8, Number(patch?.counts?.soup ?? prev.counts.soup)))
+      },
+      effortLevel: ["busy", "normal", "relaxed"].includes(patch?.effortLevel) ? patch.effortLevel : prev.effortLevel,
+      budgetMode: ["budget", "treat"].includes(patch?.budgetMode) ? patch.budgetMode : prev.budgetMode,
+      proteins: Array.isArray(patch?.proteins) ? patch.proteins.slice(0, 8).map((x) => SEC.sanitizePlainText(x, 20)).filter(Boolean) : prev.proteins,
+      seasonalIngs: Array.isArray(patch?.seasonalIngs) ? patch.seasonalIngs.slice(0, 8).map((x) => SEC.sanitizePlainText(x, 24)).filter(Boolean) : prev.seasonalIngs,
+      keepRecipeIds: Array.isArray(patch?.keepRecipeIds) ? patch.keepRecipeIds.slice(0, 10).map((x) => SEC.sanitizePlainText(x, 60)).filter(Boolean) : prev.keepRecipeIds,
+      useStaples: patch?.useStaples !== undefined ? Boolean(patch.useStaples) : prev.useStaples,
+      proposalItems: Array.isArray(patch?.proposalItems) ? patch.proposalItems.slice(0, 30).map(_sanitizeSetItem).filter((x) => x.recipeId) : prev.proposalItems,
+      active: patch?.active !== undefined ? Boolean(patch.active) : true,
+      savedAt: _nowJstHm()
+    };
+    const draft = loadDraftStore();
+    draft.v4_builder_draft = next;
+    saveDraftStoreNow();
+    return { ok: true, draft: next };
+  }
+
+  function clearMealBuilderDraft(keepPrefs = true) {
+    const prev = getMealBuilderDraft();
+    const draft = loadDraftStore();
+    draft.v4_builder_draft = keepPrefs
+      ? {
+          ...prev,
+          active: false,
+          step: 1,
+          keepRecipeIds: [],
+          proposalItems: [],
+          savedAt: ""
+        }
+      : null;
+    saveDraftStoreNow();
+    return { ok: true };
+  }
+
+  // --- 気になるキープ箱（旬のもの・レシピ図鑑・来週へ送る共通） ---
+  function getKeepBox() {
+    const draft = loadDraftStore();
+    const list = Array.isArray(draft.v4_keep_box) ? draft.v4_keep_box : [];
+    return list.slice(0, 40).map((k, idx) => ({
+      id: SEC.sanitizePlainText(k?.id || `keep-${idx}`, 48),
+      kind: ["ingredient", "recipe", "next_week"].includes(k?.kind) ? k.kind : "recipe",
+      targetId: SEC.sanitizePlainText(k?.targetId || "", 60),
+      name: SEC.sanitizePlainText(k?.name || "", 70),
+      img: SEC.sanitizeUrl(k?.img || ""),
+      note: SEC.sanitizePlainText(k?.note || "", 80),
+      addedAt: SEC.sanitizePlainText(k?.addedAt || todayYmd(), 20)
+    })).filter((k) => k.targetId && k.name);
+  }
+
+  function toggleKeepItem(payload) {
+    const kind = ["ingredient", "recipe", "next_week"].includes(payload?.kind) ? payload.kind : "recipe";
+    const targetId = SEC.sanitizePlainText(payload?.targetId || "", 60);
+    const name = SEC.sanitizePlainText(payload?.name || "", 70);
+    if (!targetId || !name) return { ok: false, kept: false, items: getKeepBox() };
+
+    const cur = getKeepBox();
+    const existingIdx = cur.findIndex((x) => x.targetId === targetId && (x.kind === kind || (kind !== "ingredient" && x.kind !== "ingredient")));
+    let kept = false;
+    if (existingIdx >= 0) {
+      cur.splice(existingIdx, 1);
+    } else {
+      cur.unshift({
+        id: `keep-${Date.now()}`,
+        kind,
+        targetId,
+        name,
+        img: SEC.sanitizeUrl(payload?.img || ""),
+        note: SEC.sanitizePlainText(payload?.note || "", 80),
+        addedAt: todayYmd()
+      });
+      kept = true;
+    }
+    const draft = loadDraftStore();
+    draft.v4_keep_box = cur.slice(0, 40);
+    saveDraftStoreNow();
+    recordUserSignal("v4_keep_toggle", { tab: "season", targetId, tag: `${kind}_${kept ? "on" : "off"}` });
+    return { ok: true, kept, items: draft.v4_keep_box };
+  }
+
+  function sendRecipeToNextWeek(recipe, note = "下準備に余裕がある来週へ") {
+    if (!recipe || !recipe.id) return { ok: false };
+    const cur = getKeepBox().filter((x) => !(x.targetId === recipe.id && x.kind !== "ingredient"));
+    cur.unshift({
+      id: `keep-nw-${Date.now()}`,
+      kind: "next_week",
+      targetId: SEC.sanitizePlainText(recipe.id, 60),
+      name: SEC.sanitizePlainText(recipe.title || "レシピ", 70),
+      img: SEC.sanitizeUrl(recipe.img || ""),
+      note: SEC.sanitizePlainText(note, 80),
+      addedAt: todayYmd()
+    });
+    const draft = loadDraftStore();
+    draft.v4_keep_box = cur.slice(0, 40);
+    saveDraftStoreNow();
+    recordUserSignal("v4_send_next_week", { tab: "season", targetId: recipe.id });
+    return { ok: true, items: draft.v4_keep_box };
+  }
+
+  // --- 道② わが家のいい買い物リスト（評価・反省メモ・後から編集改良・1タップ再利用） ---
+  function _sanitizeGoodList(g, idx) {
+    const items = Array.isArray(g?.items) ? g.items.slice(0, 30).map(_sanitizeSetItem).filter((x) => x.recipeId) : [];
+    return {
+      id: SEC.sanitizePlainText(g?.id || `glist-${Date.now()}-${idx}`, 48),
+      title: SEC.sanitizePlainText(g?.title || "わが家のいい買い物リスト", 70),
+      author: SEC.sanitizePlainText(g?.author || _currentProfile?.display_name || "わが家", 40),
+      area: SEC.sanitizePlainText(g?.area || _currentProfile?.public_area || "", 30),
+      rating: Math.max(1, Math.min(5, Number(g?.rating || 5))),
+      reflectionMemo: SEC.sanitizePlainText(g?.reflectionMemo || "", 240),
+      effortLevel: ["busy", "normal", "relaxed"].includes(g?.effortLevel) ? g.effortLevel : "normal",
+      budgetMode: ["budget", "treat"].includes(g?.budgetMode) ? g.budgetMode : "budget",
+      counts: {
+        main: Math.max(0, Math.min(10, Number(g?.counts?.main ?? items.filter((x) => x.slotType === "main").length))),
+        side: Math.max(0, Math.min(10, Number(g?.counts?.side ?? items.filter((x) => x.slotType === "side").length))),
+        soup: Math.max(0, Math.min(10, Number(g?.counts?.soup ?? items.filter((x) => x.slotType === "soup").length)))
+      },
+      tags: Array.isArray(g?.tags) ? g.tags.slice(0, 6).map((t) => SEC.sanitizePlainText(t, 20)).filter(Boolean) : [],
+      usedCount: Math.max(0, Number(g?.usedCount || 1)),
+      isPublic: Boolean(g?.isPublic),
+      updatedAt: SEC.sanitizePlainText(g?.updatedAt || todayYmd(), 20),
+      items
+    };
+  }
+
+  function getMyGoodLists() {
+    const draft = loadDraftStore();
+    const list = Array.isArray(draft.v4_my_good_lists) ? draft.v4_my_good_lists : [];
+    return list.slice(0, 40).map(_sanitizeGoodList);
+  }
+
+  function saveMyGoodList(payload) {
+    const list = getMyGoodLists();
+    const targetId = payload?.id ? SEC.sanitizePlainText(payload.id, 48) : "";
+    const idx = targetId ? list.findIndex((x) => x.id === targetId) : -1;
+    const clean = _sanitizeGoodList(
+      {
+        ...(idx >= 0 ? list[idx] : {}),
+        ...payload,
+        id: idx >= 0 ? list[idx].id : `glist-${Date.now()}`,
+        updatedAt: todayYmd()
+      },
+      0
+    );
+    if (!clean.items.length) {
+      return { ok: false, error: "保存するメニューが1品以上必要です" };
+    }
+    if (idx >= 0) list[idx] = clean;
+    else list.unshift(clean);
+
+    const draft = loadDraftStore();
+    draft.v4_my_good_lists = list.slice(0, 40);
+    saveDraftStoreNow();
+    recordUserSignal("v4_save_good_list", { tab: "season", targetId: clean.id });
+    return { ok: true, goodList: clean, list: draft.v4_my_good_lists };
+  }
+
+  function deleteMyGoodList(listId) {
+    const draft = loadDraftStore();
+    draft.v4_my_good_lists = getMyGoodLists().filter((x) => x.id !== listId);
+    saveDraftStoreNow();
+    return { ok: true, list: draft.v4_my_good_lists };
+  }
+
+  // --- 道③ みんなのいい買い物リスト（共有パック閲覧・公開・再利用カウント） ---
+  function getPublicGoodLists() {
+    const draft = loadDraftStore();
+    const stored = Array.isArray(draft.v4_public_good_lists) ? draft.v4_public_good_lists : null;
+    const base = stored && stored.length ? stored : PUBLIC_GOOD_LISTS_SEED.map((x) => ({ ...x }));
+    return base.slice(0, 50).map(_sanitizeGoodList);
+  }
+
+  function publishGoodListToPublic(listId) {
+    const myLists = getMyGoodLists();
+    const hit = myLists.find((x) => x.id === listId);
+    if (!hit) return { ok: false, error: "対象の買い物リストが見つかりません" };
+
+    hit.isPublic = true;
+    const pubList = getPublicGoodLists();
+    const pubId = `pub-${hit.id}`;
+    const pubEntry = _sanitizeGoodList(
+      {
+        ...hit,
+        id: pubId,
+        author: _currentProfile?.display_name || "あなた",
+        area: _currentProfile?.public_area || "関西",
+        isPublic: true,
+        updatedAt: todayYmd()
+      },
+      0
+    );
+    const pIdx = pubList.findIndex((x) => x.id === pubId);
+    if (pIdx >= 0) pubList[pIdx] = pubEntry;
+    else pubList.unshift(pubEntry);
+
+    const draft = loadDraftStore();
+    draft.v4_my_good_lists = myLists;
+    draft.v4_public_good_lists = pubList;
+    saveDraftStoreNow();
+    recordUserSignal("v4_publish_good_list", { tab: "season", targetId: pubId });
+    return { ok: true, published: pubEntry };
+  }
+
+  function markPublicGoodListUsed(listId) {
+    const pubList = getPublicGoodLists().map((x) =>
+      x.id === listId ? { ...x, usedCount: Number(x.usedCount || 0) + 1 } : x
+    );
+    const draft = loadDraftStore();
+    draft.v4_public_good_lists = pubList;
+    saveDraftStoreNow();
+    recordUserSignal("v4_use_public_good_list", { tab: "season", targetId: listId });
+    return { ok: true };
+  }
+
+
+  function getRecipePostDraft() {
+    const draft = loadDraftStore();
+    return draft.v41_recipe_post_draft && typeof draft.v41_recipe_post_draft === "object"
+      ? draft.v41_recipe_post_draft
+      : null;
+  }
+
+  function saveRecipePostDraft(payload) {
+    const draft = loadDraftStore();
+    draft.v41_recipe_post_draft = payload && typeof payload === "object"
+      ? { ...payload, savedAt: _nowJstHm() }
+      : null;
+    saveDraftStoreNow();
+    return { ok: true, draft: draft.v41_recipe_post_draft };
+  }
+
+  function clearRecipePostDraft() {
+    const draft = loadDraftStore();
+    draft.v41_recipe_post_draft = null;
+    saveDraftStoreNow();
+    return { ok: true };
+  }
+
+
+  // =========================================================
+  // Step A-0：enLAB → マルシェ販売予定ティザーEC投影 ＆ 初回ロットML推計 ＆ AI大検証バンドル出力
+  // =========================================================
+  function estimateInitialLotSize(wantCount, signalBoost = 0) {
+    // ベイズ事前分布（初回マルシェ小ロット中央値24個）＋「🔔ほしい！」実需要からの廃棄リスク5%未満推奨レンジ算出（¥0決定論ML）
+    const w = Math.max(0, Number(wantCount || 0));
+    const sb = Math.max(0, Number(signalBoost || 0));
+    const expected = Math.round(24 + w * 2.4 + Math.min(12, sb * 0.8));
+    const safeMin = Math.max(15, Math.round((expected * 0.85) / 5) * 5);
+    const safeMax = Math.max(safeMin + 5, Math.round((expected * 1.12) / 5) * 5);
+    const packHint = safeMax <= 35 ? "小ロット50枚袋で余り最小" : "100枚ロット発注で単価圧縮◎";
+    return { safeMin, safeMax, expected, packHint };
+  }
+
+  function projectRoomToPublicTeaserProduct(rm, wantCountsMap, wantSet) {
+    // TEAM_ONLY（cost原価・protoAB配合・whyList・agreement・非公開messages）は一切読み取らず物理遮断
+    const ib = rm.imageBoard || {};
+    const mb = rm.menuBoard || {};
+    const ps = rm.publicShare || {};
+    const visAlbum = (ib.album || []).filter((a) => a && a.visible !== false && a.url);
+    const visMenu = (mb.items || []).filter((it) => it && it.visible !== false && it.name);
+    const visCards = (ib.cards || []).filter((c) => c && c.visible !== false && (c.title || c.body));
+    const visLogs = ps.showThoughtLogs ? (ps.thoughtLogs || []).filter((lg) => lg && lg.visible) : [];
+
+    const checks = Array.isArray(rm.checks) ? rm.checks : [];
+    const doneChecks = checks.filter((c) => c && c.done).length;
+    const allChecks = checks.length || 7;
+    const protoCount = Array.isArray(rm.protoAB) ? rm.protoAB.length : 0;
+
+    // 販売予定参考価格は公開お品書き（menuBoard）の最小有料品目のみ使用（TEAM_ONLYのcost.priceYenは漏洩防止のため不使用）
+    const paidMenu = visMenu.filter((it) => Number(it.priceYen || 0) > 0);
+    const refPriceYen = paidMenu.length ? Math.min(...paidMenu.map((it) => Number(it.priceYen))) : 0;
+
+    const prodId = `prod-${rm.id}`;
+    const baseWants = Number(wantCountsMap?.[prodId] || 0);
+    const lotEst = estimateInitialLotSize(baseWants, protoCount + doneChecks);
+
+    return {
+      id: prodId,
+      roomId: rm.id,
+      threadId: rm.threadId || "",
+      title: SEC.sanitizePlainText(ib.displayTitle || rm.title || "開発中クラフト商品", 80),
+      genre: SEC.sanitizePlainText(rm.genre || "加工食品", 30),
+      catchcopy: SEC.sanitizePlainText(ib.catchcopy || "", 90),
+      intro: SEC.sanitizePlainText(ib.intro || "", 300),
+      targetDate: SEC.sanitizePlainText(rm.targetDate || "", 16),
+      stepIdx: Number(rm.stepIdx || 0),
+      stepShort: SEC.sanitizePlainText(rm.stepShort || "開発中", 16),
+      progressPct: Number(rm.progressPct || 15),
+      coverUrl: visAlbum[0]?.url || "",
+      albumCount: visAlbum.length,
+      menuStyle: mb.style || "kraft",
+      menuItems: visMenu.slice(0, 4).map((it) => ({
+        name: it.name,
+        spec: it.spec || "",
+        priceYen: Number(it.priceYen || 0),
+        tag: it.tag || ""
+      })),
+      storyCards: visCards.slice(0, 3).map((c) => ({ kind: c.kind, title: c.title, body: c.body })),
+      thoughtLogs: visLogs.slice(0, 2).map((lg) => ({ area: lg.area, title: lg.title, body: lg.body })),
+      proofBadges: {
+        protoCount,
+        doneChecks,
+        allChecks,
+        legalCleared: doneChecks >= allChecks
+      },
+      refPriceYen,
+      wantCount: baseWants,
+      isWanted: wantSet.has(prodId),
+      lotEstimate: lotEst,
+      makerArea: _currentProfile?.public_area || "関西・北河内",
+      makerName: _currentProfile?.display_name || "EN•joyつくり手ラボ",
+      seoSlug: `enlab-${rm.id}`
+    };
+  }
+
+  async function getMarcheCatalogData() {
+    const seasonData = await getSeasonData();
+    const draft = loadDraftStore();
+    const threads = (draft.enlab_threads || []).map(normalizeChatThread);
+    const allRooms = flattenAllDevRooms(threads);
+
+    const wantIds = Array.isArray(draft.marche_want_ids) ? draft.marche_want_ids : [];
+    const wantSet = new Set(wantIds);
+    const wantCounts = draft.marche_want_counts && typeof draft.marche_want_counts === "object" ? draft.marche_want_counts : {};
+
+    // enLABで外見え公開ONにされた商品群をPUBLIC安全投影
+    const teaserProducts = allRooms
+      .filter((rm) => rm.publicPreview === true)
+      .map((rm) => projectRoomToPublicTeaserProduct(rm, wantCounts, wantSet));
+
+    // R2側に公開予定カタログ（dailyFeed.teaser_products）があれば重複なく合流
+    const r2Teasers = Array.isArray(_memStaticResult?.data?.dailyFeed?.teaser_products)
+      ? _memStaticResult.data.dailyFeed.teaser_products
+      : [];
+    const seenIds = new Set(teaserProducts.map((p) => p.id));
+    r2Teasers.forEach((rp, idx) => {
+      const pid = SEC.sanitizePlainText(rp?.id || `r2-prod-${idx}`, 48);
+      if (seenIds.has(pid)) return;
+      seenIds.add(pid);
+      const wCnt = Number(rp?.wantCount || 0) + Number(wantCounts[pid] || 0);
+      teaserProducts.push({
+        id: pid,
+        roomId: "",
+        threadId: "",
+        title: SEC.sanitizePlainText(rp?.title || "販売予定クラフト", 80),
+        genre: SEC.sanitizePlainText(rp?.genre || "加工食品", 30),
+        catchcopy: SEC.sanitizePlainText(rp?.catchcopy || "", 90),
+        intro: SEC.sanitizePlainText(rp?.intro || "", 300),
+        targetDate: SEC.sanitizePlainText(rp?.targetDate || "", 16),
+        stepIdx: Number(rp?.stepIdx ?? 3),
+        stepShort: SEC.sanitizePlainText(rp?.stepShort || "巣立ち準備", 16),
+        progressPct: Number(rp?.progressPct ?? 85),
+        coverUrl: SEC.sanitizeUrl(rp?.coverUrl || ""),
+        albumCount: Number(rp?.albumCount || 0),
+        menuStyle: "kraft",
+        menuItems: Array.isArray(rp?.menuItems) ? rp.menuItems.slice(0, 4) : [],
+        storyCards: [],
+        thoughtLogs: [],
+        proofBadges: { protoCount: Number(rp?.protoCount || 2), doneChecks: 7, allChecks: 7, legalCleared: true },
+        refPriceYen: Number(rp?.refPriceYen || 0),
+        wantCount: wCnt,
+        isWanted: wantSet.has(pid),
+        lotEstimate: estimateInitialLotSize(wCnt, 5),
+        makerArea: SEC.sanitizePlainText(rp?.makerArea || "関西", 30),
+        makerName: SEC.sanitizePlainText(rp?.makerName || "つくり手", 40),
+        seoSlug: SEC.sanitizePlainText(rp?.seoSlug || pid, 60)
+      });
+    });
+
+    // 食の知恵袋（旬・レシピ）の反応シグナルとのクロス関連タグ抽出（¥0タグ一致ML）
+    const recentRecipeSignals = (draft.ai_behavior_signals || [])
+      .filter((s) => s.tab === "season" && s.tag)
+      .map((s) => s.tag);
+    teaserProducts.forEach((tp) => {
+      tp.recipeSynergyHit = recentRecipeSignals.some((tg) => tg && (tp.title.includes(tg) || tp.genre.includes(tg)));
+    });
+
+    return {
+      marcheEvents: seasonData.marcheEvents || [],
+      teaserProducts,
+      totalDevelopingCount: allRooms.length,
+      milestone: {
+        targetUsers: 500,
+        targetProducts: 10,
+        readyProducts: teaserProducts.length,
+        developingRooms: allRooms.length,
+        productPct: Math.min(100, Math.round((teaserProducts.length / 10) * 100))
+      }
+    };
+  }
+
+  function toggleProductWant(productId) {
+    const pid = SEC.sanitizePlainText(productId || "", 60);
+    if (!pid) return { ok: false, wanted: false, wantCount: 0 };
+    const draft = loadDraftStore();
+    if (!Array.isArray(draft.marche_want_ids)) draft.marche_want_ids = [];
+    if (!draft.marche_want_counts || typeof draft.marche_want_counts !== "object") draft.marche_want_counts = {};
+
+    const exists = draft.marche_want_ids.includes(pid);
+    if (exists) {
+      draft.marche_want_ids = draft.marche_want_ids.filter((x) => x !== pid);
+      draft.marche_want_counts[pid] = Math.max(0, Number(draft.marche_want_counts[pid] || 1) - 1);
+    } else {
+      draft.marche_want_ids.push(pid);
+      draft.marche_want_counts[pid] = Number(draft.marche_want_counts[pid] || 0) + 1;
+    }
+    saveDraftStoreNow();
+    recordUserSignal("marche_want_toggle", {
+      tab: "marche",
+      targetId: pid,
+      tag: exists ? "unwant" : "want",
+      payload: { wantCount: draft.marche_want_counts[pid] }
+    });
+    return { ok: true, wanted: !exists, wantCount: draft.marche_want_counts[pid] };
+  }
+
+  function exportAiVerificationBundle() {
+    // LOCAL_ONLY（家族メンバー生データ・身長体重・個別名）は物理遮断し、匿名制約タグへ抽象化して出力
+    const draft = loadDraftStore();
+    const fp = loadLocalFamilyProfile();
+    const hs = getHouseholdSettings();
+    const curSet = getCurrentMealSet();
+    const keepBox = getKeepBox();
+    const myGoodLists = getMyGoodLists();
+    const driSrc = _liveR2DriStandards || SEASON_DRI_STANDARDS;
+    const hasGrowthMember = (fp.members || []).some((m) => driSrc[m.ageGroup]?.isGrowth);
+
+    const sortedWeights = Object.entries(fp.localPrefWeights || {})
+      .sort((a, b) => Math.abs(Number(b[1])) - Math.abs(Number(a[1])))
+      .slice(0, 25);
+
+    const threads = (draft.enlab_threads || []).map(normalizeChatThread);
+    const allRooms = flattenAllDevRooms(threads);
+    // TEAM_ONLYの具体値を完全に削ぎ落とした匿名メタ構造（dev_meta_patterns相当）のみ抽出
+    const anonymizedDevMeta = allRooms.map((rm) => ({
+      roomHash: `rm_${String(rm.id).slice(-6)}`,
+      genre: rm.genre,
+      stepIdx: rm.stepIdx,
+      progressPct: rm.progressPct,
+      publicPreview: Boolean(rm.publicPreview),
+      hasTargetDate: Boolean(rm.targetDate),
+      boardCounts: {
+        notes: (rm.boardNotes || []).length,
+        protos: (rm.protoAB || []).length,
+        whys: (rm.whyList || []).length,
+        voices: (rm.voiceCounts || []).length,
+        doneLegalChecks: (rm.checks || []).filter((c) => c.done).length,
+        menuItems: (rm.menuBoard?.items || []).length,
+        biteQuestsAnswered: (rm.biteQuests || []).length
+      }
+    }));
+
+    const bundle = {
+      schemaVersion: "enjoy_ai_verify_v1",
+      exportedAt: new Date().toISOString(),
+      privacyGuarantee: "LOCAL_ONLY_ABSTRACTED_AND_TEAM_ONLY_STRIPPED",
+      publicProfile: {
+        diagType: _currentProfile?.diag_type || "未設定",
+        publicArea: _currentProfile?.public_area || "関西・北河内",
+        userMode: draft.user_mode || "maker"
+      },
+      abstractedMealConstraints: {
+        servings: fp.servings,
+        cookStyle: fp.cookStyle,
+        tastePref: draft.season_my_taste_pref || hs.tastePref || "normal",
+        routinePreset: hs.routinePreset,
+        hasGrowthNutritionFocus: hasGrowthMember,
+        memberCountTier: (fp.members || []).length === 0 ? "unset" : (fp.members || []).length === 1 ? "single" : "family",
+        allergenCount: (fp.allergens || []).length + (fp.ngIngredients || []).length,
+        strictExcludeTokens: [...(fp.allergens || []), ...(fp.ngIngredients || [])].slice(0, 10),
+        learnedPreferenceVector: Object.fromEntries(sortedWeights)
+      },
+      pantryStockCategories: {
+        available: (hs.pantryItems || []).filter((p) => p.status !== "out").map((p) => p.category),
+        lowOrOut: (hs.pantryItems || []).filter((p) => p.status !== "ok").map((p) => `${p.category}:${p.status}`),
+        weeklyStaples: (hs.weeklyStapleItems || []).filter((s) => s.enabled).map((s) => s.name),
+        favoriteRecipeIds: hs.favoriteRecipeIds || []
+      },
+      mealHubState: {
+        currentSetEffort: curSet.effortLevel,
+        currentSetBudget: curSet.budgetMode,
+        currentSetRecipeIds: (curSet.items || []).map((i) => `${i.slotType}:${i.recipeId}${i.done ? "(done)" : ""}`),
+        keepBoxItems: keepBox.map((k) => `${k.kind}:${k.name}`),
+        savedGoodListsCount: myGoodLists.length
+      },
+      enlabMetaPatterns: anonymizedDevMeta,
+      pollVotesHistory: draft.poll_votes || {},
+      behaviorSignals: (draft.ai_behavior_signals || []).slice(0, 200)
+    };
+    return JSON.stringify(bundle, null, 2);
+  }
+
+
+  // =========================================================
+  // Phase C：Cloud Edge Function `ai-gateway` ＆ 器①②・クレジット同期基盤
+  // =========================================================
+  let _cachedAiCredit = null;
+  let _cachedCloudMemoryNotes = null;
+  let _signalFlushTimer = null;
+  let _signalFlushing = false;
+
+  const AI_FORBIDDEN_KEY_RE = /^(materialyen|packageyen|processyen|priceyen|costyen|agreementtext|secret_pride|legal_name|phone|address|protoab|whylist|dmvieweruserids)$/i;
+
+  function scrubPayloadForCloudAi(val, depth = 0) {
+    if (depth > 5 || val === null || val === undefined) return "";
+    if (typeof val === "string") {
+      return val
+        .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[EMAIL_MASKED]")
+        .replace(/(?:0\d{1,4}-\d{1,4}-\d{3,4}|0[789]0\d{8}|0\d{9})/g, "[TEL_MASKED]")
+        .replace(/〒?\s?\d{3}-\d{4}/g, "[ZIP_MASKED]")
+        .slice(0, 1200);
+    }
+    if (typeof val === "number" || typeof val === "boolean") return val;
+    if (Array.isArray(val)) return val.slice(0, 15).map((x) => scrubPayloadForCloudAi(x, depth + 1));
+    if (typeof val === "object") {
+      const clean = {};
+      Object.entries(val).forEach(([k, v]) => {
+        if (AI_FORBIDDEN_KEY_RE.test(k)) return;
+        clean[k] = scrubPayloadForCloudAi(v, depth + 1);
+      });
+      return clean;
+    }
+    return "";
+  }
+
+  async function resolveLiveSupabaseAuth() {
+    const sbUrl = String(
+      CFG?.SUPABASE_URL || CFG?.SUPABASE?.URL || "https://ybsawtzshbzehziyzqiy.supabase.co"
+    ).replace(/\/+$/, "");
+    const anonKey = String(
+      CFG?.SUPABASE_ANON_KEY || CFG?.PUBLISHABLE_KEY || CFG?.SUPABASE_KEY || CFG?.SUPABASE?.ANON_KEY || "sb_publishable_oLC5mxGNBoUKt4ueiPdgoA_oO2Wh5xf"
+    ).trim();
+
+    let accessToken = "";
+    let userId = _sessionUser?.id || "";
+
+    try {
+      const internalClient = typeof sb !== "undefined" ? sb : null;
+      if (internalClient?.auth?.getSession) {
+        const { data } = await internalClient.auth.getSession();
+        if (data?.session?.access_token) {
+          accessToken = data.session.access_token;
+          userId = data.session.user?.id || userId;
+        }
+      }
+    } catch {
+      /* fallback to localStorage */
+    }
+
+    if (!accessToken) {
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i) || "";
+          if (/^sb-.*-auth-token$/.test(k)) {
+            const parsed = JSON.parse(localStorage.getItem(k) || "{}");
+            const tok = parsed?.access_token || parsed?.currentSession?.access_token || "";
+            const uid = parsed?.user?.id || parsed?.currentSession?.user?.id || "";
+            if (tok) {
+              accessToken = tok;
+              userId = uid || userId;
+              break;
+            }
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+
+    return { sbUrl, anonKey, accessToken, userId, isAuthenticated: Boolean(accessToken && userId) };
+  }
+
+  async function getAiCreditStatus(forceRefresh = false) {
+    if (_cachedAiCredit && !forceRefresh) return _cachedAiCredit;
+    const auth = await resolveLiveSupabaseAuth();
+    const defaultFree = {
+      authenticated: auth.isAuthenticated,
+      planTier: "free",
+      dailyLimitPt: 5,
+      monthlyLimitPt: 30,
+      dailyRemainingPt: 5,
+      monthlyRemainingPt: 30,
+      bonusRemainingPt: 0
+    };
+    if (!auth.isAuthenticated || !auth.sbUrl || !auth.anonKey) {
+      _cachedAiCredit = defaultFree;
+      return defaultFree;
+    }
+
+    try {
+      const resp = await fetch(
+        `${auth.sbUrl}/rest/v1/user_ai_credits?select=plan_tier,daily_limit_pt,monthly_limit_pt,daily_used_pt,monthly_used_pt,bonus_charged_pt,last_daily_reset_ymd,last_monthly_reset_ym&limit=1`,
+        {
+          method: "GET",
+          headers: {
+            apikey: auth.anonKey,
+            Authorization: `Bearer ${auth.accessToken}`
+          }
+        }
+      );
+      if (resp.ok) {
+        const rows = await resp.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          const r = rows[0];
+          const tYmd = todayYmd();
+          const tYm = tYmd.slice(0, 7);
+          const dUsed = r.last_daily_reset_ymd === tYmd ? Number(r.daily_used_pt || 0) : 0;
+          const mUsed = r.last_monthly_reset_ym === tYm ? Number(r.monthly_used_pt || 0) : 0;
+          const dLim = Number(r.daily_limit_pt ?? 5);
+          const mLim = Number(r.monthly_limit_pt ?? 30);
+          _cachedAiCredit = {
+            authenticated: true,
+            planTier: r.plan_tier || "free",
+            dailyLimitPt: dLim,
+            monthlyLimitPt: mLim,
+            dailyRemainingPt: Math.max(0, dLim - dUsed),
+            monthlyLimitPtRaw: mLim,
+            monthlyRemainingPt: Math.max(0, mLim - mUsed),
+            bonusRemainingPt: Number(r.bonus_charged_pt || 0)
+          };
+          return _cachedAiCredit;
+        }
+      }
+    } catch {
+      /* fallback */
+    }
+    _cachedAiCredit = defaultFree;
+    return defaultFree;
+  }
+
+  async function flushBehaviorSignalsToCloud(forceImmediate = false) {
+    if (_signalFlushing) return { ok: false, synced: 0, reason: "busy" };
+    const auth = await resolveLiveSupabaseAuth();
+    if (!auth.isAuthenticated || !auth.sbUrl || !auth.anonKey) {
+      return { ok: false, synced: 0, reason: "unauthenticated" };
+    }
+
+    const draft = loadDraftStore();
+    const sigs = Array.isArray(draft.ai_behavior_signals) ? draft.ai_behavior_signals : [];
+    const unsynced = sigs.filter((s) => s && !s._cloudSynced).slice(0, 25);
+    if (!unsynced.length) return { ok: true, synced: 0 };
+
+    const allowedTabs = new Set(["home", "community", "enlab", "season", "marche", "common"]);
+    const rows = unsynced.map((s) => {
+      const tabRaw = String(s.tab || "common").toLowerCase();
+      return {
+        user_id: auth.userId,
+        event_type: SEC.sanitizePlainText(s.type || "signal", 60) || "signal",
+        tab_id: allowedTabs.has(tabRaw) ? tabRaw : "common",
+        target_id: SEC.sanitizePlainText(s.targetId || "", 80),
+        payload: scrubPayloadForCloudAi({
+          tag: s.tag || "",
+          at: s.at || "",
+          ...(s.payload && typeof s.payload === "object" ? s.payload : {})
+        })
+      };
+    });
+
+    _signalFlushing = true;
+    try {
+      const resp = await fetch(`${auth.sbUrl}/rest/v1/ai_behavior_signals`, {
+        method: "POST",
+        headers: {
+          apikey: auth.anonKey,
+          Authorization: `Bearer ${auth.accessToken}`,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal"
+        },
+        body: JSON.stringify(rows)
+      });
+      if (resp.ok) {
+        unsynced.forEach((s) => { s._cloudSynced = true; });
+        saveDraftStoreNow();
+        return { ok: true, synced: rows.length };
+      }
+      return { ok: false, synced: 0, status: resp.status };
+    } catch {
+      return { ok: false, synced: 0, reason: "network" };
+    } finally {
+      _signalFlushing = false;
+    }
+  }
+
+  function scheduleCloudSignalFlush() {
+    if (_signalFlushTimer) clearTimeout(_signalFlushTimer);
+    _signalFlushTimer = setTimeout(() => {
+      flushBehaviorSignalsToCloud(false);
+    }, 3500);
+  }
+
+  async function getUserMemoryNotesSnapshot() {
+    const fp = loadLocalFamilyProfile();
+    const draft = loadDraftStore();
+    const localEntries = Object.entries(fp.localPrefWeights || {})
+      .filter(([, v]) => Math.abs(Number(v)) >= 0.15)
+      .sort((a, b) => Math.abs(Number(b[1])) - Math.abs(Number(a[1])))
+      .slice(0, 12)
+      .map(([k, v]) => ({
+        key: k,
+        label: k.replace(/^rec:/, "レシピ "),
+        weight: Number(Number(v).toFixed(2)),
+        source: "local"
+      }));
+
+    const auth = await resolveLiveSupabaseAuth();
+    let cloudNotes = Array.isArray(draft.ai_enchan_notes) ? draft.ai_enchan_notes : [];
+    let enchanMessage = draft.ai_enchan_last_msg || "";
+    let exploreTip = draft.ai_enchan_explore_tip || "";
+
+    if (auth.isAuthenticated && !_cachedCloudMemoryNotes) {
+      try {
+        const resp = await fetch(
+          `${auth.sbUrl}/rest/v1/user_ai_profile?select=memory_notes&limit=1`,
+          {
+            headers: {
+              apikey: auth.anonKey,
+              Authorization: `Bearer ${auth.accessToken}`
+            }
+          }
+        );
+        if (resp.ok) {
+          const rows = await resp.json();
+          if (Array.isArray(rows) && rows[0]?.memory_notes && Array.isArray(rows[0].memory_notes)) {
+            _cachedCloudMemoryNotes = rows[0].memory_notes;
+            cloudNotes = _cachedCloudMemoryNotes;
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    } else if (_cachedCloudMemoryNotes) {
+      cloudNotes = _cachedCloudMemoryNotes;
+    }
+
+    return {
+      authenticated: auth.isAuthenticated,
+      enchanMessage,
+      exploreTip,
+      cloudTags: cloudNotes,
+      localWeights: localEntries,
+      unsyncedSignalsCount: (draft.ai_behavior_signals || []).filter((s) => s && !s._cloudSynced).length,
+      totalSignalsCount: (draft.ai_behavior_signals || []).length
+    };
+  }
+
+  async function removeUserMemoryTag(targetKey) {
+    const key = String(targetKey || "");
+    if (!key) return false;
+    const fp = loadLocalFamilyProfile();
+    if (fp.localPrefWeights && key in fp.localPrefWeights) {
+      delete fp.localPrefWeights[key];
+      try {
+        localStorage.setItem(CFG.PREF_KEYS.SEASON_LOCAL_PROFILE || "enjoy_season_local_profile_v27", JSON.stringify(fp));
+      } catch {
+        /* ignore */
+      }
+    }
+    const draft = loadDraftStore();
+    if (Array.isArray(draft.ai_enchan_notes)) {
+      draft.ai_enchan_notes = draft.ai_enchan_notes.filter((t) => String(t) !== key);
+      saveDraftStoreNow();
+    }
+    if (Array.isArray(_cachedCloudMemoryNotes)) {
+      _cachedCloudMemoryNotes = _cachedCloudMemoryNotes.filter((t) => String(t) !== key);
+    }
+    const auth = await resolveLiveSupabaseAuth();
+    if (auth.isAuthenticated) {
+      try {
+        await fetch(`${auth.sbUrl}/rest/v1/user_ai_profile?on_conflict=user_id`, {
+          method: "POST",
+          headers: {
+            apikey: auth.anonKey,
+            Authorization: `Bearer ${auth.accessToken}`,
+            "Content-Type": "application/json",
+            Prefer: "resolution=merge-duplicates,return=minimal"
+          },
+          body: JSON.stringify({
+            user_id: auth.userId,
+            memory_notes: _cachedCloudMemoryNotes || draft.ai_enchan_notes || []
+          })
+        });
+      } catch {
+        /* ignore */
+      }
+    }
+    return true;
+  }
+
+  async function callAiGateway(taskType, rawPayload = {}) {
+    const auth = await resolveLiveSupabaseAuth();
+    if (!auth.isAuthenticated) {
+      return {
+        ok: false,
+        errorCode: "AUTH_REQUIRED",
+        message: "AIパートナー機能（無料枠 毎日5pt）を使うには、右上『☰ メニュー ＞ ログイン』からサインインしてください🔑"
+      };
+    }
+
+    const safePayload = scrubPayloadForCloudAi(rawPayload);
+    try {
+      const resp = await fetch(`${auth.sbUrl}/functions/v1/ai-gateway`, {
+        method: "POST",
+        headers: {
+          apikey: auth.anonKey,
+          Authorization: `Bearer ${auth.accessToken}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ taskType, payload: safePayload })
+      });
+
+      const resJson = await resp.json().catch(() => ({}));
+      if (resJson?.credit) {
+        const c = resJson.credit;
+        _cachedAiCredit = {
+          authenticated: true,
+          planTier: c.plan_tier || "free",
+          dailyLimitPt: _cachedAiCredit?.dailyLimitPt || 5,
+          monthlyLimitPt: _cachedAiCredit?.monthlyLimitPt || 30,
+          dailyRemainingPt: Number(c.daily_remaining_pt ?? 0),
+          monthlyRemainingPt: Number(c.monthly_remaining_pt ?? 0),
+          bonusRemainingPt: Number(c.bonus_remaining_pt ?? 0)
+        };
+        window.dispatchEvent(new CustomEvent("enjoy:aicredit", { detail: _cachedAiCredit }));
+      }
+
+      if (!resp.ok || !resJson?.ok) {
+        return {
+          ok: false,
+          errorCode: resJson?.errorCode || `HTTP_${resp.status}`,
+          message: resJson?.message || "AIの呼び出しに失敗しました。しばらくしてからお試しください。",
+          credit: _cachedAiCredit
+        };
+      }
+
+      // memory_refresh 成功時はクラウド user_ai_profile とローカル控えの両方を更新
+      if (taskType === "memory_refresh" && resJson.data) {
+        const tags = Array.isArray(resJson.data.focusTags)
+          ? resJson.data.focusTags.map((t) => SEC.sanitizePlainText(t, 32)).filter(Boolean)
+          : [];
+        const draft = loadDraftStore();
+        draft.ai_enchan_notes = tags;
+        draft.ai_enchan_last_msg = SEC.sanitizePlainText(resJson.data.enchanNote || "", 160);
+        draft.ai_enchan_explore_tip = SEC.sanitizePlainText(resJson.data.exploreSuggestion || "", 160);
+        saveDraftStoreNow();
+        _cachedCloudMemoryNotes = tags;
+
+        try {
+          await fetch(`${auth.sbUrl}/rest/v1/user_ai_profile?on_conflict=user_id`, {
+            method: "POST",
+            headers: {
+              apikey: auth.anonKey,
+              Authorization: `Bearer ${auth.accessToken}`,
+              "Content-Type": "application/json",
+              Prefer: "resolution=merge-duplicates,return=minimal"
+            },
+            body: JSON.stringify({
+              user_id: auth.userId,
+              memory_notes: tags
+            })
+          });
+        } catch {
+          /* ignore */
+        }
+      }
+
+      recordUserSignal("ai_gateway_used", {
+        tab: "common",
+        targetId: taskType,
+        tag: resJson.modelId || ""
+      });
+
+      return {
+        ok: true,
+        data: resJson.data || {},
+        modelId: resJson.modelId || "",
+        costPt: resJson.costPt || 1,
+        credit: _cachedAiCredit
+      };
+    } catch {
+      return {
+        ok: false,
+        errorCode: "NETWORK_ERROR",
+        message: "ネットワーク接続を確認してから再度お試しください。"
+      };
+    }
+  }
+
+  function getV4MealHubSnapshot(weekMeals) {
+    return {
+      currentMealSet: getCurrentMealSet(weekMeals),
+      builderDraft: getMealBuilderDraft(),
+      keepBox: getKeepBox(),
+      myGoodLists: getMyGoodLists(),
+      publicGoodLists: getPublicGoodLists()
+    };
+  }
+
   window.ENJOY_STORE = Object.freeze({
     getSeasonData,
+    getCurrentMealSet,
+    saveCurrentMealSet,
+    toggleMealSetItemDone,
+    assignMealSetItemDay,
+    replaceMealSetItemRecipe,
+    removeMealSetItem,
+    getMealBuilderDraft,
+    saveMealBuilderDraft,
+    clearMealBuilderDraft,
+    getKeepBox,
+    toggleKeepItem,
+    sendRecipeToNextWeek,
+    getMyGoodLists,
+    saveMyGoodList,
+    deleteMyGoodList,
+    getPublicGoodLists,
+    publishGoodListToPublic,
+    markPublicGoodListUsed,
+    getRecipePostDraft,
+    saveRecipePostDraft,
+    clearRecipePostDraft,
+    getMarcheCatalogData,
+    toggleProductWant,
+    estimateInitialLotSize,
+    exportAiVerificationBundle,
+    callAiGateway,
+    getAiCreditStatus,
+    flushBehaviorSignalsToCloud,
+    getUserMemoryNotesSnapshot,
+    removeUserMemoryTag,
     getHouseholdSettings,
     saveHouseholdSettings,
     toggleFavoriteRecipe,

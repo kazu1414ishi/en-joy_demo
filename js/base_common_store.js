@@ -810,6 +810,7 @@ function buildWeeklyWaveFromActivities(activities) {
         favPhotos: Array.isArray(draft.fav_photos) ? draft.fav_photos.slice(0, 5) : [],
         mealDeckLicense: getMealDeckLicense(),
         enlabRdLicense: getEnlabRdLicense(),
+        craftStatus: getCraftStatusSnapshot(),
         enchan: enchanState
       },
       myActivities,
@@ -831,6 +832,7 @@ function buildWeeklyWaveFromActivities(activities) {
         aff50Configured: Boolean(draft.affiliate_50?.rakutenId || draft.affiliate_50?.amazonTag),
         mealDeckLicense: getMealDeckLicense(),
         enlabRdLicense: getEnlabRdLicense(),
+        craftStatus: getCraftStatusSnapshot(),
         labProgress
       },
       drafts
@@ -1075,11 +1077,11 @@ function saveDraft(payload) {
       }
     } else if (action === "toggle_sleep") {
       en.sleeping = !en.sleeping;
-      en.moodText = en.sleeping ? "すやすや... いい夢みてるよ" : "おはよう！今日もいっしょに進めよ♪";
+      en.moodText = en.sleeping ? "すやすや... いい夢みてるよ" : "おはよう！今日もいっしょに進めよ";
     } else if (action === "set_accessory") {
       const valid = ["none", "leaf", "tomato", "flower"];
       en.accessory = valid.includes(payload) ? payload : "none";
-      en.moodText = "小物がお似合いでうれしいな♪";
+      en.moodText = "小物がお似合いでうれしいな";
     }
 
     saveDraftStoreNow();
@@ -3434,6 +3436,118 @@ function saveDraft(payload) {
   ];
 
   const SEASON_RECIPES_SEED = [
+      {
+        id: "rec-hamburg-classic",
+        parentDishId: "dish-hamburg",
+        parentTitle: "ハンバーグ",
+        title: "手ごねハンバーグ",
+        dishType: "main",
+        cat: "meat",
+        timeMin: 20,
+        keepDays: 3,
+        kcal: 465,
+        img: "",
+        tags: ["定番", "洋食", "冷凍可"],
+        nutritionReal: { kcal: 465, p: 24.5, f: 28.0, c: 22.0, saltG: 1.8, vitD_ug: 0.6, vitC_mg: 8, iron_mg: 2.1, fiber_g: 1.6, calc_mg: 42 },
+        ingredients: [
+          { name: "合いびき肉", amount: "250g" },
+          { name: "玉ねぎ", amount: "1/2個" },
+          { name: "卵", amount: "1個" },
+          { name: "パン粉", amount: "大さじ4" },
+          { name: "牛乳", amount: "大さじ2" },
+          { name: "ケチャップ", amount: "大さじ2" },
+          { name: "中濃ソース", amount: "大さじ2" }
+        ],
+        prepTasks: [{ ing: "玉ねぎ", cut: "みじん切り", qty: 0.5, unit: "個" }],
+        steps: [
+          "玉ねぎ1/2個をみじん切りにする。",
+          "ボウルに合いびき肉・玉ねぎ・卵・パン粉・牛乳を入れて粘りが出るまでこね、2等分に成形する。",
+          "フライパンで片面3分焼き、裏返して蓋をし弱めの中火で5分蒸し焼きにする。",
+          "ケチャップとソースを煮絡めて完成。"
+        ]
+      },
+      {
+        id: "rec-nikujaga-onion",
+        parentDishId: "dish-nikujaga",
+        parentTitle: "肉じゃが",
+        title: "基本の肉じゃが",
+        dishType: "main",
+        cat: "meat",
+        timeMin: 20,
+        keepDays: 3,
+        kcal: 360,
+        img: "",
+        tags: ["和食", "定番", "作り置き"],
+        nutritionReal: { kcal: 360, p: 15.2, f: 14.5, c: 39.0, saltG: 2.0, vitD_ug: 0.2, vitC_mg: 28, iron_mg: 1.4, fiber_g: 3.4, calc_mg: 32 },
+        ingredients: [
+          { name: "豚こま切れ肉", amount: "160g" },
+          { name: "玉ねぎ", amount: "1/2個" },
+          { name: "じゃがいも", amount: "2個" },
+          { name: "にんじん", amount: "1/2本" },
+          { name: "しょうゆ", amount: "大さじ2" },
+          { name: "みりん", amount: "大さじ2" },
+          { name: "砂糖", amount: "大さじ1" }
+        ],
+        prepTasks: [
+          { ing: "玉ねぎ", cut: "くし切り", qty: 0.5, unit: "個" },
+          { ing: "じゃがいも", cut: "一口大", qty: 2, unit: "個" }
+        ],
+        steps: [
+          "玉ねぎはくし切り、じゃがいも・にんじんは一口大に切る。",
+          "鍋で豚肉と野菜を軽く炒め、水150mlと調味料を加えて落とし蓋をし12分煮る。"
+        ]
+      },
+      {
+        id: "rec-onion-consomme",
+        parentDishId: "dish-onion-soup",
+        parentTitle: "オニオンスープ",
+        title: "とろとろ玉ねぎスープ",
+        dishType: "soup",
+        cat: "veg",
+        timeMin: 10,
+        keepDays: 2,
+        kcal: 85,
+        img: "",
+        tags: ["10分", "汁物", "使い切り"],
+        nutritionReal: { kcal: 85, p: 3.8, f: 3.2, c: 10.4, saltG: 1.3, vitD_ug: 0.1, vitC_mg: 9, iron_mg: 0.3, fiber_g: 1.8, calc_mg: 18 },
+        ingredients: [
+          { name: "玉ねぎ", amount: "1/2個" },
+          { name: "ベーコン", amount: "1枚" },
+          { name: "コンソメ", amount: "小さじ1.5" },
+          { name: "オリーブオイル", amount: "小さじ1" }
+        ],
+        prepTasks: [{ ing: "玉ねぎ", cut: "薄切り", qty: 0.5, unit: "個" }],
+        steps: [
+          "玉ねぎ1/2個を薄切りにする。",
+          "鍋にオイルを熱し玉ねぎと細切りベーコンを3分じっくり炒め、水400mlとコンソメを加えて4分煮る。"
+        ]
+      },
+      {
+        id: "rec-pork-ginger-onion",
+        parentDishId: "dish-shogayaki",
+        parentTitle: "豚の生姜焼き",
+        title: "玉ねぎたっぷり豚生姜焼き",
+        dishType: "main",
+        cat: "meat",
+        timeMin: 12,
+        keepDays: 2,
+        kcal: 410,
+        img: "",
+        tags: ["15分", "和食", "弁当可"],
+        nutritionReal: { kcal: 410, p: 22.8, f: 25.0, c: 18.5, saltG: 1.9, vitD_ug: 0.4, vitC_mg: 10, iron_mg: 1.2, fiber_g: 1.6, calc_mg: 22 },
+        ingredients: [
+          { name: "豚ロース薄切り", amount: "200g" },
+          { name: "玉ねぎ", amount: "1/2個" },
+          { name: "しょうゆ", amount: "大さじ1.5" },
+          { name: "みりん", amount: "大さじ1.5" },
+          { name: "おろし生姜", amount: "小さじ1.5" }
+        ],
+        prepTasks: [{ ing: "玉ねぎ", cut: "薄切り", qty: 0.5, unit: "個" }],
+        steps: [
+          "玉ねぎ1/2個を薄切りにする。",
+          "フライパンで豚肉と玉ねぎを炒め、合わせた生姜だれを絡めて強火で照りを出す。"
+        ]
+      },
     { id: "rec-base-a", title: "大根と鶏のトロトロみぞれ煮", dishType: "main", dishLabel: "主菜", style: "jp", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 3,
       shunIds: ["daikon"], img: "https://picsum.photos/seed/en-rec1/480/320", author: "EN•joy公式", isOfficial: true,
       kcal: 340, p: 28, f: 14, c: 22, saltG: 1.8, vitD: 15, vitC: 28, iron: 20, fiber: 22, calc: 15,
@@ -6681,6 +6795,126 @@ function saveDraft(payload) {
     return draft.onboarding_done;
   }
 
+  // =========================================================
+  // v5.0 CRAFT STATUS (A:名刺メタル進化 × B:8幾何学紋章 × C:RATE＆伸びる2層6軸レーダー)
+  // =========================================================
+  function getCraftStatusSnapshot() {
+    try {
+    if (ENV.isDemoMode()) {
+      const dmHome = window.ENJOY_DEMO_DB?.getHomeData ? window.ENJOY_DEMO_DB.getHomeData() : null;
+      const ml = window.ENJOY_DEMO_DB?.getMealDeckLicense ? window.ENJOY_DEMO_DB.getMealDeckLicense() : {};
+      const rl = window.ENJOY_DEMO_DB?.getEnlabRdLicense ? window.ENJOY_DEMO_DB.getEnlabRdLicense() : {};
+      const en = window.ENJOY_DEMO_DB?.getEnlabData ? window.ENJOY_DEMO_DB.getEnlabData() : { allRooms: [] };
+      const rooms = Array.isArray(en?.allRooms) ? en.allRooms : [];
+      const stamps = Number(dmHome?.event?.stamp?.totalCount || 5);
+
+      const axes = [
+        { key: "season", label: "旬活", prev: 34, val: Math.min(100, 56 + stamps * 4) },
+        { key: "chain",  label: "完食", prev: 28, val: Math.min(100, 52 + Number(ml.totalRescuedItems || 8) * 4) },
+        { key: "speed",  label: "時短", prev: 30, val: Math.min(100, 48 + Math.round(Number(ml.totalSavedMin || 24) * 1.3)) },
+        { key: "idea",   label: "発想", prev: 26, val: Math.min(100, 54 + rooms.length * 10) },
+        { key: "profit", label: "採算", prev: 24, val: Math.min(100, 50 + Math.round(Number(rl.bestScore || 58) * 0.6)) },
+        { key: "trust",  label: "品質", prev: 25, val: Math.min(100, 46 + Math.round(Number(rl.bestScore || 58) * 0.65)) }
+      ];
+      return _finalizeCraftStatus(axes, Number(ml.totalDecksBuilt || 4), Number(rl.masteredRooms || 1));
+    }
+
+    const draft = loadDraftStore();
+    const ml = getMealDeckLicense();
+    const rl = getEnlabRdLicense();
+    const hs = getHouseholdSettings();
+    const curSet = draft.v4_current_meal_set || { items: [] };
+    const setCnt = Array.isArray(curSet.items) ? curSet.items.length : 0;
+    const favCnt = Array.isArray(hs?.favoriteRecipeIds) ? hs.favoriteRecipeIds.length : 0;
+    const pantryCnt = Array.isArray(hs?.pantrySeasonings) ? hs.pantrySeasonings.filter((x) => x.stock !== "out").length : 0;
+    const keepCnt = Array.isArray(draft.v4_keep_box) ? draft.v4_keep_box.length : 0;
+    const stampsCnt = Array.isArray(draft.daily_stamps) ? draft.daily_stamps.length : 0;
+
+    const threads = (draft.enlab_threads || []).map(normalizeChatThread);
+    const allRooms = flattenAllDevRooms(threads);
+    let conceptCnt = 0;
+    let pricedCnt = 0;
+    let black3Cnt = 0;
+    let protoCnt = 0;
+    let legalDone = 0;
+    allRooms.forEach((rm) => {
+      const sq = rm.stealthQc || {};
+      if ((sq.conceptCore?.whenWho && sq.conceptCore?.pain) || sq.shiftAngle || (rm.boardNotes || []).length) conceptCnt += 1;
+      const c = rm.cost || {};
+      const tot = Number(c.materialYen || 0) + Number(c.packageYen || 0) + Number(c.processYen || 0);
+      const sell = Number(c.priceYen || 0);
+      if (sell > 0 && sell > tot) pricedCnt += 1;
+      if (sell > 0 && Math.round(sell * 0.65) > tot) black3Cnt += 1;
+      protoCnt += Array.isArray(rm.protoAB) ? rm.protoAB.length : 0;
+      legalDone += Object.values(rm.legalChecks || {}).filter(Boolean).length;
+    });
+
+    const basePrev = [24, 22, 22, 20, 20, 20];
+    const axes = [
+      { key: "season", label: "旬活", prev: basePrev[0], val: Math.min(100, 26 + stampsCnt * 7 + keepCnt * 6 + favCnt * 5) },
+      { key: "chain",  label: "完食", prev: basePrev[1], val: Math.min(100, 24 + setCnt * 6 + ml.totalRescuedItems * 5) },
+      { key: "speed",  label: "時短", prev: basePrev[2], val: Math.min(100, 24 + Math.min(40, pantryCnt * 4) + Math.round(ml.totalSavedMin * 1.2)) },
+      { key: "idea",   label: "発想", prev: basePrev[3], val: Math.min(100, 22 + allRooms.length * 14 + conceptCnt * 16) },
+      { key: "profit", label: "採算", prev: basePrev[4], val: Math.min(100, 20 + pricedCnt * 22 + black3Cnt * 26) },
+      { key: "trust",  label: "品質", prev: basePrev[5], val: Math.min(100, 20 + legalDone * 7 + protoCnt * 14) }
+    ];
+    return _finalizeCraftStatus(axes, ml.totalDecksBuilt, rl.masteredRooms);
+    } catch (_e) {
+      return _finalizeCraftStatus([
+        { key: 'season', label: '旬活', prev: 25, val: 40 },
+        { key: 'chain', label: '完食', prev: 25, val: 40 },
+        { key: 'speed', label: '時短', prev: 25, val: 40 },
+        { key: 'idea', label: '発想', prev: 25, val: 40 },
+        { key: 'profit', label: '採算', prev: 25, val: 40 },
+        { key: 'trust', label: '品質', prev: 25, val: 40 }
+      ], 0, 0);
+    }
+  }
+
+  function _finalizeCraftStatus(axes, decksBuilt, masteredRooms) {
+    const sumVal = axes.reduce((s, a) => s + a.val, 0);
+    const sumPrev = axes.reduce((s, a) => s + a.prev, 0);
+    const rate = 820 + Math.round(sumVal * 1.45) + decksBuilt * 14 + masteredRooms * 35;
+    const prevRate = 820 + Math.round(sumPrev * 1.45);
+    const delta = Math.max(0, rate - prevRate);
+
+    let tierKey = "standard";
+    let tierCode = "RANK I";
+    let tierName = "STANDARD";
+    let nextPct = Math.min(99, Math.round(((rate - 820) / (1100 - 820)) * 100));
+    if (rate >= 1480) {
+      tierKey = "master"; tierCode = "RANK IV"; tierName = "MASTER"; nextPct = 100;
+    } else if (rate >= 1260) {
+      tierKey = "titanium"; tierCode = "RANK III"; tierName = "TITANIUM";
+      nextPct = Math.min(99, Math.round(((rate - 1260) / (1480 - 1260)) * 100));
+    } else if (rate >= 1100) {
+      tierKey = "bronze"; tierCode = "RANK II"; tierName = "BRONZE";
+      nextPct = Math.min(99, Math.round(((rate - 1100) / (1260 - 1100)) * 100));
+    }
+
+    const byKey = Object.fromEntries(axes.map((a) => [a.key, a.val]));
+    const crests = [
+      { id: "c_chain",  icon: "refresh", label: "完食連", lit: byKey.chain >= 42,  tab: "season", nav: { tab: "season", mainSubTab: "recipe", recipeSubMode: "weekly" } },
+      { id: "c_speed",  icon: "knife",   label: "時短術", lit: byKey.speed >= 45,  tab: "season", nav: { tab: "season", mainSubTab: "recipe", recipeSubMode: "weekly", v4CurrentPane: "prep" } },
+      { id: "c_season", icon: "leaf",    label: "旬制覇", lit: byKey.season >= 45, tab: "season", nav: { tab: "season", mainSubTab: "seasonal" } },
+      { id: "c_pantry", icon: "star",    label: "定番棚", lit: byKey.speed >= 36,  tab: "season", nav: { tab: "season", mainSubTab: "recipe", recipeSubMode: "list" } },
+      { id: "c_idea",   icon: "compass", label: "発想芯", lit: byKey.idea >= 40,   tab: "enlab",  nav: { tab: "enlab", subTab: "rooms", enterStudio: true } },
+      { id: "c_3cm",    icon: "box",     label: "3cm採算", lit: byKey.profit >= 42, tab: "enlab",  nav: { tab: "enlab", subTab: "rooms", enterStudio: true } },
+      { id: "c_proto",  icon: "lab",     label: "試作証", lit: byKey.trust >= 38,  tab: "enlab",  nav: { tab: "enlab", subTab: "rooms", enterStudio: true } },
+      { id: "c_shield", icon: "shield",  label: "品質盾", lit: byKey.trust >= 58,  tab: "enlab",  nav: { tab: "enlab", subTab: "rooms", enterStudio: true } }
+    ];
+
+    const sparkWave = [
+      prevRate,
+      Math.round(prevRate + delta * 0.25),
+      Math.round(prevRate + delta * 0.48),
+      Math.round(prevRate + delta * 0.72),
+      rate
+    ];
+
+    return { rate, delta, tierKey, tierCode, tierName, nextPct, axes, crests, sparkWave };
+  }
+
   function getMealDeckLicense() {
     if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.getMealDeckLicense) {
       return window.ENJOY_DEMO_DB.getMealDeckLicense();
@@ -6879,6 +7113,7 @@ function saveDraft(payload) {
   }
 
   window.ENJOY_STORE = Object.freeze({
+    getCraftStatusSnapshot,
     voteCommunityPoll,
     getAffiliateCatalog,
     recordAffiliateClick,
@@ -7012,4 +7247,166 @@ function saveDraft(payload) {
     resetLocalCachesOnly,
     secureLogout
   });
+})();
+
+/* === [v5.4-DEMO-ASYNC-LIVE-BRIDGE] === */
+(function () {
+  "use strict";
+  if (!window.ENJOY_ENV?.isDemoMode || !window.ENJOY_ENV.isDemoMode()) return;
+  if (!window.ENJOY_STORE || window.__v54DemoAsyncReady) return;
+  window.__v54DemoAsyncReady = true;
+
+  const orig = window.ENJOY_STORE;
+  let _sCache = null;
+  let _eCache = null;
+  let _mCache = null;
+
+  async function ensureSeasonAsync() {
+    if (!_sCache) {
+      const resolved = await orig.getSeasonData();
+      _sCache = JSON.parse(JSON.stringify(resolved || {}));
+      if (_sCache?.v4MealHub?.currentMealSet?.items?.length > 3) {
+        _sCache.v4MealHub.currentMealSet.items = _sCache.v4MealHub.currentMealSet.items.slice(0, 2);
+      }
+    }
+    return _sCache;
+  }
+
+  async function ensureEnlabAsync() {
+    if (!_eCache) {
+      const resolved = await orig.getEnlabData();
+      _eCache = JSON.parse(JSON.stringify(resolved || { threads: [], allRooms: [] }));
+    }
+    const rooms = [];
+    (_eCache.threads || []).forEach((th) => {
+      (th.devRooms || []).forEach((rm) => {
+        if (!rm.threadId) rm.threadId = th.id;
+        rooms.push(rm);
+      });
+    });
+    if (rooms.length) _eCache.allRooms = rooms;
+    return _eCache;
+  }
+
+  const overrides = {
+    async getSeasonData() {
+      return await ensureSeasonAsync();
+    },
+    saveCurrentMealSet(nextSet) {
+      if (_sCache) {
+        if (!_sCache.v4MealHub) _sCache.v4MealHub = {};
+        _sCache.v4MealHub.currentMealSet = JSON.parse(JSON.stringify(nextSet || { title: "今週のカゴ", items: [] }));
+      }
+      return orig.saveCurrentMealSet ? orig.saveCurrentMealSet(nextSet) : nextSet;
+    },
+    toggleMealSetItemDone(itemId) {
+      const items = _sCache?.v4MealHub?.currentMealSet?.items;
+      if (Array.isArray(items)) {
+        const hit = items.find((x) => x.itemId === itemId);
+        if (hit) hit.done = !hit.done;
+      }
+      return orig.toggleMealSetItemDone ? orig.toggleMealSetItemDone(itemId) : true;
+    },
+    saveFamilyProfile(fp) {
+      if (_sCache && fp) _sCache.familyProfile = { ...(_sCache.familyProfile || {}), ...fp };
+      return orig.saveFamilyProfile ? orig.saveFamilyProfile(fp) : fp;
+    },
+    saveHouseholdSettings(hs) {
+      if (_sCache && hs) _sCache.householdSettings = { ...(_sCache.householdSettings || {}), ...hs };
+      return orig.saveHouseholdSettings ? orig.saveHouseholdSettings(hs) : hs;
+    },
+    async getEnlabData() {
+      return await ensureEnlabAsync();
+    },
+    createSoloDevRoom(arg1, arg2) {
+      const title = (typeof arg1 === "object" ? arg1?.title : arg1) || "新規試作プロジェクト";
+      const genre = (typeof arg1 === "object" ? arg1?.genre : arg2) || "加工食品";
+      if (_eCache) {
+        if (!Array.isArray(_eCache.threads) || !_eCache.threads.length) {
+          _eCache.threads = [{ id: "th-demo-solo", title: "マイ開発ノート", isSolo: true, members: ["自分"], messages: [], devRooms: [] }];
+        }
+        const th = _eCache.threads[0];
+        if (!Array.isArray(th.devRooms)) th.devRooms = [];
+        const newRm = {
+          id: "rm-demo-" + Date.now(),
+          threadId: th.id,
+          title,
+          genre,
+          stepShort: "01 企画",
+          targetDate: "2027-01-31",
+          publicPreview: false,
+          boardNotes: [],
+          cost: { materialYen: 140, packageYen: 45, processYen: 55, priceYen: 580 },
+          marketPos: { target: "", reason: "", competitors: "" },
+          protoAB: [],
+          whyList: [],
+          legalChecks: {},
+          todos: [],
+          polls: [],
+          imageBoard: { displayTitle: title, catchcopy: "", intro: "", cards: [] },
+          menuBoard: { items: [] },
+          stealthQc: { conceptCore: {}, drawers4: {}, pitfallShields: [] }
+        };
+        th.devRooms.unshift(newRm);
+        _eCache.allRooms = [newRm, ...(_eCache.allRooms || [])];
+        return { ok: true, threadId: th.id, roomId: newRm.id, thread: th, room: newRm };
+      }
+      return orig.createSoloDevRoom ? orig.createSoloDevRoom(arg1, arg2) : null;
+    },
+    updateDevRoom(threadId, roomId, patch) {
+      if (_eCache && patch) {
+        let target = null;
+        (_eCache.threads || []).forEach((th) => {
+          (th.devRooms || []).forEach((rm) => { if (rm.id === roomId) target = rm; });
+        });
+        if (!target && Array.isArray(_eCache.allRooms)) {
+          target = _eCache.allRooms.find((r) => r.id === roomId);
+        }
+        if (target) {
+          if (patch.stealthQc) {
+            target.stealthQc = {
+              ...(target.stealthQc || {}),
+              ...patch.stealthQc,
+              conceptCore: { ...(target.stealthQc?.conceptCore || {}), ...(patch.stealthQc.conceptCore || {}) },
+              drawers4: { ...(target.stealthQc?.drawers4 || {}), ...(patch.stealthQc.drawers4 || {}) }
+            };
+          }
+          if (patch.cost) target.cost = { ...(target.cost || {}), ...patch.cost };
+          if (patch.marketPos) target.marketPos = { ...(target.marketPos || {}), ...patch.marketPos };
+          if (patch.imageBoard) target.imageBoard = { ...(target.imageBoard || {}), ...patch.imageBoard };
+          if (patch.legalChecks) target.legalChecks = { ...(target.legalChecks || {}), ...patch.legalChecks };
+          if (typeof patch.publicPreview === "boolean") target.publicPreview = patch.publicPreview;
+          if (patch.targetDate !== undefined) target.targetDate = patch.targetDate;
+          if (patch.addNote) target.boardNotes = [...(target.boardNotes || []), { id: "n-" + Date.now(), ...patch.addNote }];
+          if (patch.addTodo?.text) target.todos = [...(target.todos || []), { id: "td-" + Date.now(), text: patch.addTodo.text, done: false }];
+          if (patch.addDecisionMemo) target.decisionMemos = [patch.addDecisionMemo, ...(target.decisionMemos || [])];
+        }
+      }
+      return orig.updateDevRoom ? orig.updateDevRoom(threadId, roomId, patch) : true;
+    },
+    async getMarcheCatalogData() {
+      if (!_mCache) {
+        const raw = orig.getMarcheCatalogData ? await orig.getMarcheCatalogData() : { marcheEvents: [], teaserProducts: [], primeSpotlight: [] };
+        _mCache = JSON.parse(JSON.stringify(raw || {}));
+      }
+      return _mCache;
+    },
+    toggleProductWant(prodId) {
+      if (_mCache) {
+        const flip = (arr) => (arr || []).forEach((p) => {
+          if (p.id === prodId) {
+            p.isWanted = !p.isWanted;
+            p.wantCount = Math.max(0, Number(p.wantCount || 0) + (p.isWanted ? 1 : -1));
+          }
+        });
+        flip(_mCache.teaserProducts);
+        flip(_mCache.primeSpotlight);
+        const hit = (_mCache.teaserProducts || []).find((p) => p.id === prodId);
+        if (hit) return { wanted: hit.isWanted, count: hit.wantCount };
+      }
+      return orig.toggleProductWant ? orig.toggleProductWant(prodId) : { wanted: true };
+    }
+  };
+
+  window.ENJOY_STORE = Object.freeze({ ...orig, ...overrides });
 })();

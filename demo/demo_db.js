@@ -274,7 +274,7 @@
               {
                 id: "rm-2",
                 author: "ねやがわ農園 佐藤",
-                body: "ありがとうございます！届き次第、低温乾燥テスト入ります🔥",
+                body: "ありがとうございます！届き次第、低温乾燥テスト入ります",
                 time: "昨日 17:05",
                 isMine: true
               },
@@ -526,7 +526,7 @@
           {
             id: "dm-31",
             author: "枚方フルーツラボ（さちこ）",
-            body: "応援ありがとうございます！今度の週末マルシェ、ブースがお隣になりそうですね。ぜひ情報交換しましょう♪",
+            body: "応援ありがとうございます！今度の週末マルシェ、ブースがお隣になりそうですね。ぜひ情報交換しましょう",
             time: "昨日",
             isMine: false
           }
@@ -1308,6 +1308,118 @@
   ];
 
   const SEASON_RECIPES_SEED = [
+      {
+        id: "rec-hamburg-classic",
+        parentDishId: "dish-hamburg",
+        parentTitle: "ハンバーグ",
+        title: "手ごねハンバーグ",
+        dishType: "main",
+        cat: "meat",
+        timeMin: 20,
+        keepDays: 3,
+        kcal: 465,
+        img: "",
+        tags: ["定番", "洋食", "冷凍可"],
+        nutritionReal: { kcal: 465, p: 24.5, f: 28.0, c: 22.0, saltG: 1.8, vitD_ug: 0.6, vitC_mg: 8, iron_mg: 2.1, fiber_g: 1.6, calc_mg: 42 },
+        ingredients: [
+          { name: "合いびき肉", amount: "250g" },
+          { name: "玉ねぎ", amount: "1/2個" },
+          { name: "卵", amount: "1個" },
+          { name: "パン粉", amount: "大さじ4" },
+          { name: "牛乳", amount: "大さじ2" },
+          { name: "ケチャップ", amount: "大さじ2" },
+          { name: "中濃ソース", amount: "大さじ2" }
+        ],
+        prepTasks: [{ ing: "玉ねぎ", cut: "みじん切り", qty: 0.5, unit: "個" }],
+        steps: [
+          "玉ねぎ1/2個をみじん切りにする。",
+          "ボウルに合いびき肉・玉ねぎ・卵・パン粉・牛乳を入れて粘りが出るまでこね、2等分に成形する。",
+          "フライパンで片面3分焼き、裏返して蓋をし弱めの中火で5分蒸し焼きにする。",
+          "ケチャップとソースを煮絡めて完成。"
+        ]
+      },
+      {
+        id: "rec-nikujaga-onion",
+        parentDishId: "dish-nikujaga",
+        parentTitle: "肉じゃが",
+        title: "基本の肉じゃが",
+        dishType: "main",
+        cat: "meat",
+        timeMin: 20,
+        keepDays: 3,
+        kcal: 360,
+        img: "",
+        tags: ["和食", "定番", "作り置き"],
+        nutritionReal: { kcal: 360, p: 15.2, f: 14.5, c: 39.0, saltG: 2.0, vitD_ug: 0.2, vitC_mg: 28, iron_mg: 1.4, fiber_g: 3.4, calc_mg: 32 },
+        ingredients: [
+          { name: "豚こま切れ肉", amount: "160g" },
+          { name: "玉ねぎ", amount: "1/2個" },
+          { name: "じゃがいも", amount: "2個" },
+          { name: "にんじん", amount: "1/2本" },
+          { name: "しょうゆ", amount: "大さじ2" },
+          { name: "みりん", amount: "大さじ2" },
+          { name: "砂糖", amount: "大さじ1" }
+        ],
+        prepTasks: [
+          { ing: "玉ねぎ", cut: "くし切り", qty: 0.5, unit: "個" },
+          { ing: "じゃがいも", cut: "一口大", qty: 2, unit: "個" }
+        ],
+        steps: [
+          "玉ねぎはくし切り、じゃがいも・にんじんは一口大に切る。",
+          "鍋で豚肉と野菜を軽く炒め、水150mlと調味料を加えて落とし蓋をし12分煮る。"
+        ]
+      },
+      {
+        id: "rec-onion-consomme",
+        parentDishId: "dish-onion-soup",
+        parentTitle: "オニオンスープ",
+        title: "とろとろ玉ねぎスープ",
+        dishType: "soup",
+        cat: "veg",
+        timeMin: 10,
+        keepDays: 2,
+        kcal: 85,
+        img: "",
+        tags: ["10分", "汁物", "使い切り"],
+        nutritionReal: { kcal: 85, p: 3.8, f: 3.2, c: 10.4, saltG: 1.3, vitD_ug: 0.1, vitC_mg: 9, iron_mg: 0.3, fiber_g: 1.8, calc_mg: 18 },
+        ingredients: [
+          { name: "玉ねぎ", amount: "1/2個" },
+          { name: "ベーコン", amount: "1枚" },
+          { name: "コンソメ", amount: "小さじ1.5" },
+          { name: "オリーブオイル", amount: "小さじ1" }
+        ],
+        prepTasks: [{ ing: "玉ねぎ", cut: "薄切り", qty: 0.5, unit: "個" }],
+        steps: [
+          "玉ねぎ1/2個を薄切りにする。",
+          "鍋にオイルを熱し玉ねぎと細切りベーコンを3分じっくり炒め、水400mlとコンソメを加えて4分煮る。"
+        ]
+      },
+      {
+        id: "rec-pork-ginger-onion",
+        parentDishId: "dish-shogayaki",
+        parentTitle: "豚の生姜焼き",
+        title: "玉ねぎたっぷり豚生姜焼き",
+        dishType: "main",
+        cat: "meat",
+        timeMin: 12,
+        keepDays: 2,
+        kcal: 410,
+        img: "",
+        tags: ["15分", "和食", "弁当可"],
+        nutritionReal: { kcal: 410, p: 22.8, f: 25.0, c: 18.5, saltG: 1.9, vitD_ug: 0.4, vitC_mg: 10, iron_mg: 1.2, fiber_g: 1.6, calc_mg: 22 },
+        ingredients: [
+          { name: "豚ロース薄切り", amount: "200g" },
+          { name: "玉ねぎ", amount: "1/2個" },
+          { name: "しょうゆ", amount: "大さじ1.5" },
+          { name: "みりん", amount: "大さじ1.5" },
+          { name: "おろし生姜", amount: "小さじ1.5" }
+        ],
+        prepTasks: [{ ing: "玉ねぎ", cut: "薄切り", qty: 0.5, unit: "個" }],
+        steps: [
+          "玉ねぎ1/2個を薄切りにする。",
+          "フライパンで豚肉と玉ねぎを炒め、合わせた生姜だれを絡めて強火で照りを出す。"
+        ]
+      },
     { id: "rec-base-a", title: "大根と鶏のトロトロみぞれ煮", dishType: "main", dishLabel: "主菜", style: "jp", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 3,
       shunIds: ["daikon"], img: "https://picsum.photos/seed/en-rec1/480/320", author: "EN•joy公式", isOfficial: true,
       kcal: 340, p: 28, f: 14, c: 22, saltG: 1.8, vitD: 15, vitC: 28, iron: 20, fiber: 22, calc: 15,
@@ -2414,11 +2526,11 @@
         }
       } else if (action === "toggle_sleep") {
         mem.enchan.sleeping = !mem.enchan.sleeping;
-        mem.enchan.moodText = mem.enchan.sleeping ? "すやすや居眠り中" : "おはよう！今日もいっしょに進めよ♪";
+        mem.enchan.moodText = mem.enchan.sleeping ? "すやすや居眠り中" : "おはよう！今日もいっしょに進めよ";
       } else if (action === "set_accessory") {
         const valid = ["none", "leaf", "tomato", "flower"];
         mem.enchan.accessory = valid.includes(payload) ? payload : "none";
-        mem.enchan.moodText = "小物がお似合いでうれしいな♪";
+        mem.enchan.moodText = "小物がお似合いでうれしいな";
       }
       return { ...buildEnchanSnapshot(), walkLimitReached };
     },
@@ -2907,7 +3019,7 @@
         publishRequests: [],
         biteQuests: [],
         voiceCounts: [],
-        calendarEvents: targetDate ? [{ id: "ev-goal-" + Date.now(), date: targetDate, title: "🎯 販売目標日（マルシェ出品）" }] : [],
+        calendarEvents: targetDate ? [{ id: "ev-goal-" + Date.now(), date: targetDate, title: "販売目標日（マルシェ出品）" }] : [],
         messages: [
           {
             id: "rm-" + Date.now(),

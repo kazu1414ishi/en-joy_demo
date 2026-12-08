@@ -33,20 +33,20 @@
 
   const TAB_QUOTES = Object.freeze({
     community: [
-      "あ、みつかっちゃった！すてきなご縁ないかな〜ってお散歩してたよ♪",
+      "あ、みつかっちゃった！すてきなご縁ないかな〜ってお散歩してたよ",
       "みんなのつぶやき、あったかくて好きだな〜。そろそろ巣に帰ろうっと！"
     ],
     enlab: [
-      "わっ！ラボの会議をのぞき見してたのバレちゃった♪",
+      "わっ！ラボの会議をのぞき見してたのバレちゃった",
       "ワクワクする企みの匂いがしたんだよ〜！巣で待ってるね！"
     ],
     season: [
-      "旬のおいしいもの調べてたら夢中になっちゃった♪",
+      "旬のおいしいもの調べてたら夢中になっちゃった",
       "おなかすいてきちゃったな〜。巣に帰ってひと休みするね！"
     ],
     marche: [
-      "マルシェの甘〜い匂いに釣られてきちゃった♪",
-      "巣立ちした商品、キラキラしてたよ！おうちに帰ろうっと♪"
+      "マルシェの甘〜い匂いに釣られてきちゃった",
+      "巣立ちした商品、キラキラしてたよ！おうちに帰ろうっと"
     ]
   });
 
@@ -402,7 +402,7 @@
       note.className = "hero-enchan-out-note";
       note.innerHTML = `
         <strong>おでかけ置き手紙：</strong>
-        <span>「${SEC.escapeHtml(TAB_LABELS[roamTab] || roamTab)}」を見に行ってるよ〜！（タップでさがす ➔）</span>
+        <span>「${SEC.escapeHtml(TAB_LABELS[roamTab] || roamTab)}」を見に行ってるよ〜！（タップでさがす）</span>
       `;
       note.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -455,7 +455,7 @@
       clearTimeout(cardArriveTimer);
       clearTimeout(cardTapMoodTimer);
       setMoodDir("happy", "right");
-      const lines = ["わーい♪ なでてくれた！", "ぽよん♪ いいご縁あるよ", "いっしょに進めよ〜♪", "えへへ、うれしいな♪"];
+      const lines = ["わーい なでてくれた！", "ぽよん いいご縁あるよ", "いっしょに進めよ〜", "えへへ、うれしいな"];
       sayInCard(lines[Math.floor(Math.random() * lines.length)], 2000);
       cardTapMoodTimer = setTimeout(() => {
         if (document.body.contains(actor)) setMoodDir("normal");
@@ -1027,7 +1027,7 @@
                   (k) => `
                   <button type="button" class="en-mode-seg-btn ${mode === k ? "active" : ""}" data-setecmode="${k}">
                     <span>${MODE_LABELS[k].name}</span>
-                    <small>${MODE_LABELS[k].sub}</small>
+                    
                   </button>
                 `
                 )
@@ -1058,7 +1058,7 @@
       if (nestMoodOverride === "angry") {
         nestPokeCount = 0;
         nestMoodOverride = "happy";
-        nestSpeechOverride = "えへへ… もう許しちゃう♪";
+        nestSpeechOverride = "えへへ… もう許しちゃう";
         STORE.updateEnchanAction("pet");
         nestMoodTimer = setTimeout(() => {
           nestMoodOverride = "";
@@ -1079,7 +1079,7 @@
         nestSpeechOverride = "ふぁあ… おはよ〜！もう起きるね";
         nestMoodTimer = setTimeout(() => {
           nestMoodOverride = "happy";
-          nestSpeechOverride = "なでてくれてありがとう♪";
+          nestSpeechOverride = "なでてくれてありがとう";
           STORE.updateEnchanAction("pet");
           renderNestModal(onHomeRefresh);
           if (typeof onHomeRefresh === "function") onHomeRefresh();
@@ -1091,7 +1091,7 @@
         }, 620);
       } else {
         nestMoodOverride = "happy";
-        const lines = ["わーい♪ なでなで気持ちいいな〜", "ぽよん♪ 今日もいいご縁あるよ！", "えへへ、うれしいな〜♪"];
+        const lines = ["わーい なでなで気持ちいいな〜", "ぽよん 今日もいいご縁あるよ！", "えへへ、うれしいな〜"];
         nestSpeechOverride = lines[Math.floor(Math.random() * lines.length)];
         STORE.updateEnchanAction("pet");
         nestMoodTimer = setTimeout(() => {
@@ -1241,20 +1241,17 @@
         </div>
         <div class="en-concierge-hero">
           <div style="width:92px;height:92px;">${buildLiveEnchanHtml({ mood: "happy", dir: "right", size: "92px" })}</div>
-          <h3 class="en-concierge-title">EN•joy へようこそ！<br/>案内はどうする？</h3>
+          <h3 class="en-concierge-title">EN•joy</h3>
         </div>
         <div class="en-concierge-choices">
           <button type="button" class="en-concierge-choice" id="enChoiceManualBtn">
-            <strong>📖 詳細説明を見る（逆引き説明書）</strong>
-            <small>やりたいことを検索してその画面へ直行できます</small>
+            <strong style="display:inline-flex;align-items:center;gap:7px;">${window.ENJOY_SVG ? window.ENJOY_SVG.icon("book", 16) : ""} 逆引き辞書</strong>
           </button>
           <button type="button" class="en-concierge-choice" id="enChoice30SecBtn">
-            <strong>⚡ 30秒でサクッと見る（3コマ案内）</strong>
-            <small>全体の流れを3枚のイラストで楽しく確認します</small>
+            <strong style="display:inline-flex;align-items:center;gap:7px;">${window.ENJOY_SVG ? window.ENJOY_SVG.icon("bolt", 16) : ""} 3コマ案内</strong>
           </button>
           <button type="button" class="en-concierge-choice is-primary" id="enChoiceExploreBtn">
-            <strong>🚀 自分で触ってみる！</strong>
-            <small>説明なしで今すぐスタート（後からメニューでいつでも見られます）</small>
+            <strong style="display:inline-flex;align-items:center;gap:7px;">${window.ENJOY_SVG ? window.ENJOY_SVG.icon("arrowRight", 16) : ""} すぐ始める</strong>
           </button>
         </div>
       </div>
@@ -1276,7 +1273,7 @@
     });
     modal.querySelector("#enChoiceExploreBtn")?.addEventListener("click", () => {
       markAndClose();
-      SHELL.showToast("困った時は右上「☰ メニュー ＞ 逆引き説明書」からいつでも呼んでね♪");
+      SHELL.showToast("困った時は右上「☰ メニュー ＞ 逆引き説明書」からいつでも呼んでね");
     });
 
     modal.classList.add("open");

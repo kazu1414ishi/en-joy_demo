@@ -1,7 +1,7 @@
 /* =========================================================
    EN•joy Community Main (js/base_community_main.js)
    ・1階層目：つぶやき ｜ ブログ ｜ 50:50（3タブ・再タップでぐるぐる切替）
-   ・極薄1行バー：左に件数/PR案内、右に 🔍（格納検索）＋ ＋投稿
+   ・極薄1行バー：左に件数/PR案内、右に （格納検索）＋ ＋投稿
    ・つぶやき：任意カテゴリ＋#ハッシュタグ検索・ブログ1行自動紐づけ
    ・ブログ：雑誌風カード＋見出し付きリーダーモーダル
    ・50:50：楽天・Amazonおすすめ愛用品＆資材紹介（PR表記・URL厳密検証）
@@ -157,7 +157,7 @@
         <span class="muted-text" style="font-weight:800;padding-left:2px;">${SEC.escapeHtml(hintText)}</span>
         <div class="comm-tool-right">
           <button type="button" class="comm-tool-icon-btn ${searchOpen || activeCnt > 0 ? "is-active" : ""}" id="commToggleSearch" aria-expanded="${searchOpen ? "true" : "false"}">
-            <span>🔍</span>
+            <span></span>
             ${activeCnt > 0 ? `<span class="comm-tool-cnt">${activeCnt}</span>` : ""}
           </button>
           <button type="button" class="comm-post-btn" id="commOpenPostBtn">${SEC.escapeHtml(postLabel)}</button>
@@ -252,10 +252,10 @@
     return `
       <section class="comm-poll-stage" aria-label="みんなの0秒アンケート">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-          <span class="comm-cat-badge">${SEC.escapeHtml(poll.badge || "🗳️ 0秒アンケート")}</span>
+          <span class="comm-cat-badge">${SEC.escapeHtml("2択投票")}</span>
           <div style="display:flex;align-items:center;gap:5px;">
-            <button type="button" class="v3-mini-act" data-cpoll-share="${SEC.escapeHtml(poll.id)}">🔗 投票URLをシェア</button>
-            ${list.length > 1 ? `<button type="button" class="v3-mini-act" id="commNextPollBtn">別の質問 (${list.length}) ↻</button>` : ""}
+            <button type="button" class="v3-mini-act" data-cpoll-share="${SEC.escapeHtml(poll.id)}">${window.ENJOY_SVG ? window.ENJOY_SVG.icon("external", 12) : ""} 共有</button>
+            ${list.length > 1 ? `<button type="button" class="v3-mini-act" id="commNextPollBtn">次へ (${list.length})</button>` : ""}
           </div>
         </div>
         <p class="comm-poll-q">${SEC.escapeHtml(poll.question)}</p>
@@ -285,10 +285,10 @@
                 }).join("")}
               </div>
               <div class="comm-poll-hook">
-                <span>🎉 1票入りました！（計${total}票・開発ラボの市場データへ反映）</span>
+                <span>計 ${total}票</span>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  ${poll.relatedIng ? `<button type="button" class="btn btn-soft btn-sm" style="min-height:28px;padding:2px 9px;font-size:11.5px;" data-cpoll-deck="${SEC.escapeHtml(poll.relatedIng)}">🃏 ${SEC.escapeHtml(poll.relatedIng)}の献立デッキ</button>` : ""}
-                  ${!isLogged && !STORE.isDemo?.() ? `<button type="button" class="btn btn-primary btn-sm" style="min-height:28px;padding:2px 10px;font-size:11.5px;" id="commPollLoginHookBtn">🔔 完成通知を受け取る(30秒登録)</button>` : ""}
+                  ${poll.relatedIng ? `<button type="button" class="btn btn-soft btn-sm" style="min-height:28px;padding:2px 9px;font-size:11.5px;" data-cpoll-deck="${SEC.escapeHtml(poll.relatedIng)}">${SEC.escapeHtml(poll.relatedIng)}をカゴへ</button>` : ""}
+                  ${!isLogged && !STORE.isDemo?.() ? `<button type="button" class="btn btn-primary btn-sm" style="min-height:28px;padding:2px 10px;font-size:11.5px;" id="commPollLoginHookBtn">通知登録</button>` : ""}
                 </div>
               </div>
             `
@@ -341,13 +341,13 @@
                     ? `
                   <button type="button" class="comm-linked-blog" data-open-blog="${SEC.escapeHtml(t.linkedBlogId)}">
                     <div class="comm-linked-blog-left">
-                      ${thumb ? `<img class="comm-linked-blog-thumb" src="${SEC.escapeHtml(thumb)}" alt="" loading="lazy" />` : `<div class="comm-linked-blog-thumb" style="display:grid;place-items:center;">📝</div>`}
+                      ${thumb ? `<img class="comm-linked-blog-thumb" src="${SEC.escapeHtml(thumb)}" alt="" loading="lazy" />` : `<div class="comm-linked-blog-thumb" style="display:grid;place-items:center;"></div>`}
                       <div style="min-width:0;">
-                        <div class="muted-text" style="font-size:10.5px;font-weight:800;">ブログ記事を読む</div>
+                        <div class="muted-text" style="font-size:10.5px;font-weight:800;">記事</div>
                         <div class="comm-linked-blog-title">${SEC.escapeHtml(t.linkedBlogTitle || "ブログを開く")}</div>
                       </div>
                     </div>
-                    <span style="color:var(--accent);font-weight:900;font-size:13px;">➔</span>
+                    <span style="color:var(--accent);font-weight:900;font-size:13px;"></span>
                   </button>
                 `
                     : ""
@@ -357,13 +357,13 @@
 
                 <div class="comm-tweet-actions">
                   <button type="button" class="comm-act-btn ${isLiked ? "is-on" : ""}" data-react-like="${SEC.escapeHtml(t.id)}">
-                    ${isLiked ? "♥" : "♡"} 応援 ${Number(t.likes || 0)}
+                    ${isLiked ? "いいね" : "いいね"} 応援 ${Number(t.likes || 0)}
                   </button>
                   <button type="button" class="comm-act-btn ${isSeeded ? "is-on" : ""}" data-react-seed="${SEC.escapeHtml(t.id)}">
-                    🌱 種にする ${Number(t.seeds || 0)}
+                    種にする ${Number(t.seeds || 0)}
                   </button>
                   <button type="button" class="comm-act-btn" data-open-comments="${SEC.escapeHtml(t.id)}">
-                    💬 ${cmCount}
+                    ${cmCount}
                   </button>
                 </div>
               </article>
@@ -730,9 +730,8 @@
             const pickAff = catItems[0];
             return `
               <div class="card" style="margin-top:8px;padding:12px;background:linear-gradient(145deg,#FFFDF9,#F4F8F5);border:1.5px solid #BFD3C6;display:grid;gap:8px;">
-                <strong style="font-size:13px;color:#1F3A2C;">🍳 読んで終わりにしない！EN•joy 実践アクション</strong>
-                <button type="button" class="btn btn-primary btn-sm" id="blogDualDeckBtn" data-blog-ing="${SEC.escapeHtml(hitIng)}">
-                  🃏 ${hitIng ? `「${SEC.escapeHtml(hitIng)}」を栄養ランクSで完食する献立デッキを組む` : "旬食材をムダなく完食する献立デッキを組む"} ➔
+                                <button type="button" class="btn btn-primary btn-sm" id="blogDualDeckBtn" data-blog-ing="${SEC.escapeHtml(hitIng)}">
+                  ${window.ENJOY_SVG ? window.ENJOY_SVG.icon("cart", 14) : ""} ${hitIng ? `${SEC.escapeHtml(hitIng)}をカゴで組む` : "献立カゴへ"}
                 </button>
                 ${pickAff ? `
                   <a href="${SEC.escapeHtml(pickAff.url)}" target="_blank" rel="noopener noreferrer sponsored" data-blog-aff="${SEC.escapeHtml(pickAff.id)}"
@@ -1076,8 +1075,8 @@
               書きたい出来事や食材・道具メモを1行入れると、温かく読みやすい下書きを作ります（50:50紹介を選ぶとステマ規制対応の【PR】表記を自動付与します）。
             </p>
             <select id="commAiKindSel" class="field-input">
-              <option value="tweet">💬 つぶやき（140〜180字目安）</option>
-              <option value="blog">📖 ブログ記事（タイトル＋本文）</option>
+              <option value="tweet">つぶやき（140〜180字目安）</option>
+              <option value="blog">ブログ記事（タイトル＋本文）</option>
               <option value="aff50">🛍️ 50:50 おすすめ道具・資材紹介（【PR】自動明記）</option>
             </select>
             <textarea id="commAiSeedText" class="field-textarea" rows="3" placeholder="例：北河内の直売所で曲がりきゅうりと完熟みかんをゲット！平袋でドライフルーツ試作中"></textarea>

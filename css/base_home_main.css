@@ -1026,3 +1026,214 @@
   justify-content: space-between;
   gap: 8px;
 }
+
+/* =========================================================
+   v5.0 ホーム大人仕様ゲーム要素：A(名刺メタル進化) × B(8紋章) × C(CRAFT RATE & 2層6軸進化レーダー)
+   ========================================================= */
+/* Plan A: 光沢3面名刺カードのヘアライン・メタル進化（文字コントラスト100%保護） */
+[data-craft-tier="bronze"] {
+  background: linear-gradient(135deg, #FFFDF9 0%, #F7EDE2 52%, #EFE0CF 100%) !important;
+  border: 2px solid #B87333 !important;
+  box-shadow: 0 10px 26px rgba(140, 78, 28, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.75) !important;
+}
+[data-craft-tier="titanium"] {
+  background: linear-gradient(135deg, #FFFFFF 0%, #EEF2F6 50%, #DCE3EC 100%) !important;
+  border: 2px solid #64748B !important;
+  box-shadow: 0 12px 28px rgba(30, 41, 59, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+[data-craft-tier="master"] {
+  background: linear-gradient(135deg, #FFFDF7 0%, #FBF3DB 50%, #F3E3B5 100%) !important;
+  border: 2px solid #C59B27 !important;
+  box-shadow: 0 14px 30px rgba(146, 108, 21, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+.hero-rank-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  background: #334155;
+  color: #F8FAFC;
+  border: 1px solid #475569;
+}
+.hero-rank-chip.is-bronze {
+  background: #7C2D12;
+  color: #FFEDD5;
+  border-color: #B87333;
+}
+.hero-rank-chip.is-titanium {
+  background: #1E293B;
+  color: #E2E8F0;
+  border-color: #64748B;
+}
+.hero-rank-chip.is-master {
+  background: #1E2B23;
+  color: #FDE68A;
+  border-color: #D4AF37;
+}
+
+/* Plan C + 2層6軸レーダーコンソール */
+.craft-console-card {
+  background: linear-gradient(160deg, #FFFFFF 0%, #F8F7F4 100%);
+  border: 1.5px solid #C9C1B4;
+  border-radius: 14px;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+  box-shadow: 0 4px 16px rgba(24, 24, 27, 0.06);
+}
+.craft-console-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #E4DECFE6;
+  padding-bottom: 10px;
+}
+.craft-rate-block {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.craft-kicker {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #52525B;
+}
+.craft-rate-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #18181B;
+  line-height: 1;
+}
+.craft-delta-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+}
+.craft-tier-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #1F2937;
+  color: #F9FAFB;
+  border: 1px solid #374151;
+}
+.craft-tier-badge.is-master {
+  background: #1E2B23;
+  color: #FDE68A;
+  border-color: #D4AF37;
+}
+
+.craft-radar-stage {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  gap: 10px;
+}
+@media (min-width: 460px) {
+  .craft-radar-stage {
+    grid-template-columns: 220px 1fr;
+  }
+}
+.craft-radar-svg {
+  width: 100%;
+  max-width: 224px;
+  height: auto;
+  margin: 0 auto;
+  display: block;
+}
+.craft-axis-bars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 10px;
+}
+.craft-axis-item {
+  display: grid;
+  gap: 3px;
+}
+.craft-axis-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #27272A;
+}
+.craft-axis-meta span:last-child {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: #2F4F3E;
+}
+.craft-axis-track {
+  height: 5px;
+  border-radius: 999px;
+  background: #E4E1DA;
+  overflow: hidden;
+}
+.craft-axis-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3D5245 0%, #C85A17 100%);
+}
+
+/* Plan B: 8つの幾何学SVG紋章（4列×2段・4文字以内・1タップ直行） */
+.craft-crest-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.craft-crest-btn {
+  padding: 8px 4px;
+  border-radius: 9px;
+  border: 1px solid #D4CFC5;
+  background: #F4F2ED;
+  color: #71717A;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.craft-crest-btn span {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.craft-crest-btn.is-lit {
+  background: #FFFFFF;
+  border: 1.5px solid #3D5245;
+  color: #1F2E25;
+  box-shadow: 0 2px 6px rgba(47, 79, 62, 0.1);
+}
+.craft-crest-btn.is-lit .en-svg {
+  color: #C85A17;
+}
+.craft-crest-btn:hover {
+  border-color: #C85A17;
+}
+.craft-crest-btn:active {
+  transform: scale(0.96);
+}

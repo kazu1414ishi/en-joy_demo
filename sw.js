@@ -1,5 +1,5 @@
 // sw.js — EN•joy Layer 2 Service Worker (enjoy-shell-v4-0-0)
-const SHELL_CACHE = "enjoy-shell-v4-9-0";
+const SHELL_CACHE = "enjoy-shell-v5-4-1";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

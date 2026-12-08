@@ -101,9 +101,9 @@
                   ${avatarSrc ? `<img src="${SEC.escapeHtml(avatarSrc)}" alt="アイコン" />` : initial}
                 </div>
                 <div style="min-width:0;">
-                  <div class="hero-diag">▲ ${SEC.escapeHtml(hero.diagType || "性格診断 未設定")}${hero.mealDeckLicense?.unlockedAll ? ` <span style="display:inline-block;margin-left:5px;padding:1px 7px;border-radius:999px;background:rgba(253,224,71,0.22);border:1px solid rgba(253,224,71,0.65);color:#FEF08A;font-size:10px;">👑 献立マスター</span>` : ""}${hero.enlabRdLicense?.unlockedAll ? ` <span style="display:inline-block;margin-left:5px;padding:1px 7px;border-radius:999px;background:rgba(167,243,208,0.22);border:1px solid rgba(167,243,208,0.75);color:#D1FAE5;font-size:10px;">🔬 R&amp;Dマスター</span>` : ""}</div>
+                  <div class="hero-diag">▲ ${SEC.escapeHtml(hero.diagType || "未設定")}${(() => { const cs = (typeof hero === "object" && hero && hero.craftStatus) || (STORE.getCraftStatusSnapshot ? STORE.getCraftStatusSnapshot() : null); return cs ? `<span class="hero-rank-chip is-${SEC.escapeHtml(cs.tierKey)}">◆ ${SEC.escapeHtml(cs.tierName)}</span>` : ""; })()}</div>
                   <div class="hero-name">${SEC.escapeHtml(hero.displayName)}（${SEC.escapeHtml(hero.roleLabel)}）</div>
-                  <div class="hero-area">📍 ${SEC.escapeHtml(hero.publicArea)}</div>
+                  <div class="hero-area">${SEC.escapeHtml(hero.publicArea)}</div>
                 </div>
               </div>
               <button type="button" class="hero-glass-btn" id="heroOpenMenuBtn">設定</button>
@@ -251,8 +251,8 @@
                     ${it.title ? `<h3 class="home-feed-title">${SEC.escapeHtml(it.title)}</h3>` : ""}
                     ${it.body ? `<p class="home-feed-body">${SEC.escapeHtml(it.body)}</p>` : ""}
                     <div class="home-feed-foot">
-                      <span class="muted-text">♡ ${Number(it.likes || 0)} 💬 ${Number(it.comments || 0)}</span>
-                      <button type="button" class="btn btn-soft btn-sm" data-home-go="${SEC.escapeHtml(it.targetTab || "community")}">開く ➔</button>
+                      <span class="muted-text">いいね ${Number(it.likes || 0)} 返信 ${Number(it.comments || 0)}</span>
+                      <button type="button" class="btn btn-soft btn-sm" data-home-go="${SEC.escapeHtml(it.targetTab || "community")}">開く</button>
                     </div>
                   </article>
                 `
@@ -262,7 +262,7 @@
               <div class="home-empty-card">
                 <p style="margin:0;font-weight:800;">まだ自分の動きがありません</p>
                 <p class="muted-text" style="margin:0;">つぶやき・レシピ投稿・enLABの記録がすべてここに時系列で集まります。</p>
-                <button type="button" class="btn btn-primary btn-sm" data-open-new-draft="1">下書きメモをつくってみる</button>
+                <button type="button" class="btn btn-primary btn-sm" data-open-new-draft="1">新規メモ</button>
               </div>
             `
         }
@@ -299,7 +299,7 @@
               <p class="home-feed-body">${SEC.escapeHtml(it.text || "")}</p>
               <div class="home-feed-foot">
                 <span class="muted-text">${it.unread ? "未読" : "確認済"}</span>
-                <button type="button" class="btn btn-soft btn-sm" data-other-open="${SEC.escapeHtml(it.id)}" data-other-tab="${SEC.escapeHtml(it.targetTab || "community")}">見にいく ➔</button>
+                <button type="button" class="btn btn-soft btn-sm" data-other-open="${SEC.escapeHtml(it.id)}" data-other-tab="${SEC.escapeHtml(it.targetTab || "community")}">見にいく</button>
               </div>
             </article>
           `
@@ -443,46 +443,119 @@
           </div>
         </article>
 
-        <!-- ①-B 習得ライセンス ＆ 難易度解放ステータス（次回から全解放連動） -->
+        <!-- ①-B CRAFT STATUS (Plan A×B×C + 伸びる2層6軸SVGレーダー) -->
         ${(() => {
-          const ml = d.mealDeckLicense || {};
-          const rl = d.enlabRdLicense || {};
-          const stepBadges = [
-            `🍳献立：${ml.unlockedAll ? "👑全解放" : ml.clearedNormal ? "🔥難解放" : ml.clearedEasy ? "🌿普解放" : "🌱易"} (${Number(ml.bestScore || 0)}pt)`,
-            `🔬開発：${rl.unlockedAll ? "👑R&D全解放" : rl.clearedNormal ? "🔥難解放" : rl.clearedEasy ? "🌿普解放" : "🌱易"} (${Number(rl.bestScore || 0)}pt)`
-          ];
+          const cs = (typeof d === "object" && d && d.craftStatus) || (STORE.getCraftStatusSnapshot ? STORE.getCraftStatusSnapshot() : null);
+          if (!cs) return "";
+          const S = (n, sz = 15) => window.ENJOY_SVG ? window.ENJOY_SVG.icon(n, sz) : "";
+          const cx = 115, cy = 100, R = 62;
+          const pt = (pct, idx, rad = R) => {
+            const a = (-90 + idx * 60) * Math.PI / 180;
+            const r = rad * (Math.max(8, Math.min(100, pct)) / 100);
+            return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
+          };
+          const ringPts = (lv) => [0, 1, 2, 3, 4, 5].map((i) => pt(lv, i)).join(" ");
+          const prevPoly = cs.axes.map((ax, i) => pt(ax.prev, i)).join(" ");
+          const curPoly = cs.axes.map((ax, i) => pt(ax.val, i)).join(" ");
+          const axisLines = [0, 1, 2, 3, 4, 5].map((i) => {
+            const [x, y] = pt(100, i).split(",");
+            return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#DDD6CA" stroke-width="1" />`;
+          }).join("");
+          const dotsAndLabels = cs.axes.map((ax, i) => {
+            const pair = pt(ax.val, i).split(",");
+            const a = (-90 + i * 60) * Math.PI / 180;
+            const lx = (cx + (R + 22) * Math.cos(a)).toFixed(1);
+            const ly = (cy + (R + 20) * Math.sin(a) + 3.5).toFixed(1);
+            const anchor = (i === 0 || i === 3) ? "middle" : (i < 3 ? "start" : "end");
+            return `
+              <circle cx="${pair[0]}" cy="${pair[1]}" r="3.4" fill="#C85A17" stroke="#FFFFFF" stroke-width="1.3" />
+              <text x="${lx}" y="${ly}" text-anchor="${anchor}" font-size="10.5" font-weight="900" fill="#27272A">${SEC.escapeHtml(ax.label)}</text>
+            `;
+          }).join("");
+
+          const sw = cs.sparkWave || [1000, 1050, 1100, 1150, 1200];
+          const minW = Math.min(...sw) - 10, maxW = Math.max(...sw) + 10;
+          const sparkPts = sw.map((v, idx) => {
+            const sx = (4 + idx * 15).toFixed(1);
+            const sy = (22 - ((v - minW) / Math.max(1, maxW - minW)) * 16).toFixed(1);
+            return `${sx},${sy}`;
+          }).join(" ");
+          const litCount = cs.crests.filter((c) => c.lit).length;
+
           return `
-            <article class="home-feed-card" style="border:1.5px solid #D2C3B0;background:linear-gradient(155deg,#FFFFFF 0%,#FFFBF5 100%);">
-              <div class="home-feed-head">
-                <strong style="font-size:13.5px;">🏆 習得ライセンス（達成で次回から全モード解放）</strong>
-                <span class="pill ${ml.unlockedAll ? "pill-wood" : ""}">${ml.unlockedAll ? "👑 全モード永久解放済" : `最高 ${Number(ml.bestScore || 0)}pt`}</span>
+            <article class="craft-console-card" data-home-craft-tier="${SEC.escapeHtml(cs.tierKey)}">
+              <div class="craft-console-head">
+                <div class="craft-rate-block">
+                  <div>
+                    <div class="craft-kicker">CRAFT RATE</div>
+                    <div style="display:flex;align-items:baseline;gap:7px;margin-top:2px;">
+                      <span class="craft-rate-num">${cs.rate.toLocaleString()}</span>
+                      <span class="craft-delta-pill">+${cs.delta}</span>
+                      <svg width="68" height="24" viewBox="0 0 68 24" aria-hidden="true">
+                        <polyline points="${sparkPts}" fill="none" stroke="#C85A17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div style="text-align:right;display:grid;gap:4px;">
+                  <span class="craft-tier-badge ${cs.tierKey === "master" ? "is-master" : ""}">${SEC.escapeHtml(cs.tierCode)} · ${SEC.escapeHtml(cs.tierName)}</span>
+                  <span class="craft-kicker">CREST ${litCount}/8 · NEXT ${cs.nextPct}%</span>
+                </div>
               </div>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                ${stepBadges.map((b) => `<span class="pill" style="font-size:11px;">${SEC.escapeHtml(b)}</span>`).join("")}
+
+              <div class="craft-radar-stage">
+                <svg class="craft-radar-svg" viewBox="0 0 230 200" role="img" aria-label="6軸成長レーダー">
+                  <polygon points="${ringPts(100)}" fill="#FAF9F6" stroke="#D6CFC2" stroke-width="1.1" />
+                  <polygon points="${ringPts(66)}" fill="none" stroke="#E5DFD3" stroke-width="1" />
+                  <polygon points="${ringPts(33)}" fill="none" stroke="#ECE7DD" stroke-width="1" />
+                  ${axisLines}
+                  <polygon points="${prevPoly}" fill="rgba(148, 163, 184, 0.12)" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3 3" />
+                  <polygon points="${curPoly}" fill="rgba(61, 82, 69, 0.22)" stroke="#2F4F3E" stroke-width="2.2" stroke-linejoin="round" />
+                  ${dotsAndLabels}
+                </svg>
+
+                <div class="craft-axis-bars">
+                  ${cs.axes.map((ax) => `
+                    <div class="craft-axis-item">
+                      <div class="craft-axis-meta">
+                        <span>${SEC.escapeHtml(ax.label)}</span>
+                        <span>${ax.val}</span>
+                      </div>
+                      <div class="craft-axis-track"><div class="craft-axis-fill" style="width:${ax.val}%;"></div></div>
+                    </div>
+                  `).join("")}
+                </div>
               </div>
-              <div class="home-feed-foot" style="padding-top:6px;">
-                <span class="muted-text" style="font-size:11.5px;">累計時短 −${Number(ml.totalSavedMin || 0)}分 ・ 食材救済 ${Number(ml.totalRescuedItems || 0)}品</span>
-                <div style="display:flex;gap:6px;"><button type="button" class="btn btn-soft btn-sm" id="homeGoEnlabRdBtn" style="min-height:32px;padding:4px 10px;">🔬 開発ラボ</button><button type="button" class="btn btn-primary btn-sm" id="homeGoMealDeckBtn" style="min-height:32px;padding:4px 11px;">🃏 献立デッキ</button></div>
+
+              <div class="craft-crest-grid">
+                ${cs.crests.map((cr) => `
+                  <button type="button" class="craft-crest-btn ${cr.lit ? "is-lit" : ""}" data-crest-go="${SEC.escapeHtml(cr.id)}">
+                    ${S(cr.icon, 16)}
+                    <span>${SEC.escapeHtml(cr.label)}</span>
+                  </button>
+                `).join("")}
               </div>
             </article>
           `;
         })()}
 
-        <!-- ①-C 一等地ブースト注目ラボ（本気度スコア×応援熱量で自動選出） -->
-        ${(data.primeSpotlight || []).length ? `
-          <article class="home-feed-card" style="border:2px solid #C85A17;background:linear-gradient(145deg,#FFFDF9,#FFF4EB);">
+        <!-- ①-C 一等地ブースト注目商品（SVG・簡潔表示） -->
+        ${((typeof d === "object" && d && Array.isArray(d.primeSpotlight) ? d.primeSpotlight : [])).length ? `
+          <article class="home-feed-card" style="border:1.5px solid #C85A17;background:#FFFDF9;">
             <div class="home-feed-head">
-              <strong style="font-size:13.5px;color:#7C2D12;">🏆 今週の一等地ブースト注目商品</strong>
-              <button type="button" class="btn btn-soft btn-sm" data-home-go="marche" style="min-height:26px;padding:2px 9px;font-size:11px;">マルシェへ ➔</button>
+              <strong style="font-size:13px;color:#7C2D12;display:inline-flex;align-items:center;gap:5px;">
+                ${window.ENJOY_SVG ? window.ENJOY_SVG.icon("award", 15) : ""} 注目ラボ
+              </strong>
+              <button type="button" class="btn btn-soft btn-sm" data-home-go="marche" style="min-height:26px;padding:2px 9px;font-size:11px;">一覧</button>
             </div>
-            ${(data.primeSpotlight || []).slice(0, 2).map((p) => `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:11px;background:#FFFFFF;border:1px solid #E5D2C0;">
+            ${((typeof d === "object" && d && Array.isArray(d.primeSpotlight) ? d.primeSpotlight : [])).slice(0, 2).map((p) => `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#FFFFFF;border:1px solid #E5D2C0;">
                 <div style="min-width:0;flex:1;">
-                  <span class="pill pill-wood" style="font-size:10px;">🔬 R&amp;D ${Number(p.rdScore || 78)}pt</span>
+                  <span class="pill pill-wood" style="font-size:10px;">R&amp;D ${Number(p.rdScore || 78)}</span>
                   <strong style="font-size:13px;display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${SEC.escapeHtml(p.title)}</strong>
                 </div>
-                <button type="button" class="btn ${p.isWanted ? "btn-soft" : "btn-primary"} btn-sm" style="min-height:30px;padding:4px 10px;font-size:11.5px;" data-home-want="${SEC.escapeHtml(p.id)}">
-                  🔔 ほしい (${p.wantCount})
+                <button type="button" class="btn ${p.isWanted ? "btn-soft" : "btn-primary"} btn-sm" style="min-height:30px;padding:4px 10px;font-size:11.5px;display:inline-flex;align-items:center;gap:4px;" data-home-want="${SEC.escapeHtml(p.id)}">
+                  ${window.ENJOY_SVG ? window.ENJOY_SVG.icon("bell", 13) : ""} ${p.wantCount}
                 </button>
               </div>
             `).join("")}
@@ -683,7 +756,7 @@
                       (p) => `
                       <div class="detail-stat-row">
                         <span style="font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${SEC.escapeHtml(p.title || p.body || "投稿")}</span>
-                        <span class="pill">♡ ${Number(p.likes || 0)}</span>
+                        <span class="pill">いいね ${Number(p.likes || 0)}</span>
                       </div>
                     `
                     )
@@ -987,9 +1060,11 @@
 
     const [data, mcCat] = await Promise.all([
       STORE.getHomeData(),
-      STORE.getMarcheCatalogData ? STORE.getMarcheCatalogData() : Promise.resolve(null)
+      STORE.getMarcheCatalogData ? STORE.getMarcheCatalogData().catch(() => null) : Promise.resolve(null)
     ]);
     data.primeSpotlight = mcCat?.primeSpotlight || [];
+    if (data?.hero) data.hero.craftStatus = data.craftStatus || (STORE.getCraftStatusSnapshot ? STORE.getCraftStatusSnapshot() : null);
+    if (data?.dashboard) { data.dashboard.craftStatus = data.craftStatus || (STORE.getCraftStatusSnapshot ? STORE.getCraftStatusSnapshot() : null); data.dashboard.primeSpotlight = data.primeSpotlight; }
     let paneHtml = "";
     if (activeSubTab === "my") paneHtml = buildPaneMy(data.myActivities);
     else if (activeSubTab === "other") paneHtml = buildPaneOther(data.otherActivities);
@@ -1088,21 +1163,82 @@
       SHELL.openStampRewardsModal();
     });
 
+    // [v5.0-CRAFT-EVENTS-START]
+    {
+      const _v50CraftSnap = data.craftStatus || (STORE.getCraftStatusSnapshot ? STORE.getCraftStatusSnapshot() : null);
+      if (_v50CraftSnap) {
+        const heroCardEl = container.querySelector(".hero-diag")?.closest(".hero-face, .hero-card, article, section");
+        if (heroCardEl) heroCardEl.setAttribute("data-craft-tier", _v50CraftSnap.tierKey);
+      }
+      container.querySelectorAll("[data-crest-go]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const cid = btn.getAttribute("data-crest-go");
+          const hit = (_v50CraftSnap?.crests || []).find((c) => c.id === cid);
+          if (!hit?.nav?.tab) return;
+          await SHELL.switchTab(hit.nav.tab);
+          setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("enjoy:navigate", { detail: hit.nav }));
+          }, 45);
+        });
+      });
+    }
+    // [v5.2-HOME-GO-AND-RADAR-GUARANTEE]
+    container.querySelectorAll("[data-home-go]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const targetTab = btn.getAttribute("data-home-go");
+        if (targetTab && SHELL.switchTab) await SHELL.switchTab(targetTab);
+      });
+    });
+    if (!container.querySelector(".craft-console-card") && STORE.getCraftStatusSnapshot) {
+      const cs = STORE.getCraftStatusSnapshot();
+      if (cs) {
+        const S = (n, sz = 15) => (window.ENJOY_SVG ? window.ENJOY_SVG.icon(n, sz) : "");
+        const cx = 115, cy = 100, R = 62;
+        const pt = (pct, idx) => {
+          const a = (-90 + idx * 60) * Math.PI / 180;
+          const r = R * (Math.max(8, Math.min(100, pct)) / 100);
+          return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
+        };
+        const ring = (lv) => [0,1,2,3,4,5].map((i) => pt(lv, i)).join(" ");
+        const prevP = cs.axes.map((ax, i) => pt(ax.prev, i)).join(" ");
+        const curP = cs.axes.map((ax, i) => pt(ax.val, i)).join(" ");
+        const host = container.querySelector(".home-wrap, .season-wrap") || container.firstElementChild || container;
+        const sec = document.createElement("article");
+        sec.className = "craft-console-card";
+        sec.style.marginTop = "10px";
+        sec.innerHTML = `
+          <div class="craft-console-head">
+            <div class="craft-rate-block"><div><div class="craft-kicker">CRAFT RATE</div><div style="display:flex;align-items:baseline;gap:7px;margin-top:2px;"><span class="craft-rate-num">${cs.rate.toLocaleString()}</span><span class="craft-delta-pill">+${cs.delta}</span></div></div></div>
+            <span class="craft-tier-badge">${SEC.escapeHtml(cs.tierCode)} · ${SEC.escapeHtml(cs.tierName)}</span>
+          </div>
+          <div class="craft-radar-stage">
+            <svg class="craft-radar-svg" viewBox="0 0 230 200" aria-label="6軸成長レーダー">
+              <polygon points="${ring(100)}" fill="#FAF9F6" stroke="#D6CFC2" stroke-width="1.1" />
+              <polygon points="${ring(66)}" fill="none" stroke="#E5DFD3" stroke-width="1" />
+              <polygon points="${prevP}" fill="rgba(148,163,184,0.12)" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3 3" />
+              <polygon points="${curP}" fill="rgba(61,82,69,0.22)" stroke="#2F4F3E" stroke-width="2.2" />
+            </svg>
+            <div class="craft-axis-bars">${cs.axes.map((ax) => `<div class="craft-axis-item"><div class="craft-axis-meta"><span>${SEC.escapeHtml(ax.label)}</span><span>${ax.val}</span></div><div class="craft-axis-track"><div class="craft-axis-fill" style="width:${ax.val}%;"></div></div></div>`).join("")}</div>
+          </div>
+          <div class="craft-crest-grid">${cs.crests.map((cr) => `<button type="button" class="craft-crest-btn ${cr.lit ? "is-lit" : ""}" data-crest-go="${SEC.escapeHtml(cr.id)}">${S(cr.icon, 16)}<span>${SEC.escapeHtml(cr.label)}</span></button>`).join("")}</div>
+        `;
+        host.appendChild(sec);
+        sec.querySelectorAll("[data-crest-go]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const hit = (cs.crests || []).find((c) => c.id === btn.getAttribute("data-crest-go"));
+            if (!hit?.nav?.tab) return;
+            await SHELL.switchTab(hit.nav.tab);
+            setTimeout(() => window.dispatchEvent(new CustomEvent("enjoy:navigate", { detail: hit.nav })), 50);
+          });
+        });
+      }
+    }
     container.querySelectorAll("[data-home-want]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const res = STORE.toggleProductWant?.(btn.getAttribute("data-home-want"));
-        SHELL.showToast(res?.wanted ? "🔔 発売通知に登録しました！" : "発売通知を解除しました");
+        SHELL.showToast(res?.wanted ? "通知登録しました" : "通知解除しました");
         await renderHome();
       });
-    });
-    container.querySelector("#homeGoEnlabRdBtn")?.addEventListener("click", () => {
-      SHELL.switchTab("enlab");
-    });
-    container.querySelector("#homeGoMealDeckBtn")?.addEventListener("click", async () => {
-      await SHELL.switchTab("season");
-      setTimeout(() => {
-        window.dispatchEvent(new CustomEvent("enjoy:navigate", { detail: { tab: "season", action: "startBuilder" } }));
-      }, 40);
     });
 
     // ダッシュボード：2列×3行マイデータ詳細ポップアップ

@@ -3,7 +3,7 @@
    ・固定5タブ切替（第4タブ「食の知恵袋」統一）＆テラコッタドット自動消灯
    ・全モーダル／ドロワー左上の統一「← 戻る」＋スマホ戻る（popstate）離脱防止
    ・タブ横断ワープ時の「← さっきの画面へ戻る」帰還ピル
-   ・右上メニュー最上部の「📖 0.1秒逆引き説明書（検索＆現地1タップ直行）」
+   ・右上メニュー最上部の「0.1秒逆引き説明書（検索＆現地1タップ直行）」
    ========================================================= */
 
 (function () {
@@ -177,7 +177,7 @@
     bar.hidden = false;
     bar.innerHTML = `
       <button type="button" class="nav-back-pill is-return" id="crossTabReturnGoBtn">
-        ← さっきの「${SEC.escapeHtml(crossTabOrigin.label)}」へ戻る
+        ← ${SEC.escapeHtml(crossTabOrigin.label)}
       </button>
       <button type="button" class="cross-tab-return-dismiss" id="crossTabReturnCloseBtn" aria-label="案内を閉じる">✕</button>
     `;
@@ -258,7 +258,7 @@
     }
 
     activeTab = nextTab;
-    document.body.classList.remove("is-immersive-work");
+    document.body.classList.remove("is-immersive-work", "is-enlab-studio");
 
     if (nextTab !== "home") {
       STORE.clearTabDot(nextTab);
@@ -416,7 +416,7 @@
   }
 
   // ---------------------------------------------------------
-  // 5-B. 📖 0.1秒逆引き説明書（キーワード検索＆1タップ現地ワープ）
+  // 5-B. 0.1秒逆引き説明書（キーワード検索＆1タップ現地ワープ）
   // ---------------------------------------------------------
   const MANUAL_ITEMS = Object.freeze([
     {
@@ -511,14 +511,14 @@
 
     const cats = [
       { id: "all", label: "すべて" },
-      { id: "season", label: "🍳 食の知恵袋" },
-      { id: "enlab", label: "🧪 enLAB" },
-      { id: "community", label: "💬 みんな" },
-      { id: "marche", label: "🎪 マルシェ" },
-      { id: "home", label: "⚙️ 設定・AI" }
+      { id: "season", label: "知恵袋" },
+      { id: "enlab", label: "enLAB" },
+      { id: "community", label: "みんな" },
+      { id: "marche", label: "マルシェ" },
+      { id: "home", label: "設定" }
     ];
 
-    openModal("📖 逆引き説明書（やりたいことから直行）", `<div id="quickManualRoot"></div>`, (bodyEl) => {
+    openModal("逆引き辞書", `<div id="quickManualRoot"></div>`, (bodyEl) => {
       const root = bodyEl.querySelector("#quickManualRoot");
       if (!root) return;
 
@@ -532,7 +532,7 @@
 
         root.innerHTML = `
           <div style="display:grid;gap:10px;">
-            <input id="qmSearchIn" class="field-input" type="search" value="${SEC.escapeHtml(query)}" placeholder="🔍 やりたいことで検索（例：献立、調味料、原価、非公開）" autocomplete="off" />
+            <input id="qmSearchIn" class="field-input" type="search" value="${SEC.escapeHtml(query)}" placeholder="機能名で検索" autocomplete="off" />
 
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               ${cats.map((c) => `
@@ -547,7 +547,7 @@
                 <div class="manual-card">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                     <span class="pill">${SEC.escapeHtml(it.badge)}</span>
-                    <button type="button" class="btn btn-primary btn-sm manual-go-btn" data-qm-go="${SEC.escapeHtml(it.id)}">ここを開く ➔</button>
+                    <button type="button" class="btn btn-primary btn-sm manual-go-btn" data-qm-go="${SEC.escapeHtml(it.id)}">開く</button>
                   </div>
                   <strong class="manual-card-title">${SEC.escapeHtml(it.title)}</strong>
                   <div class="manual-card-desc">${SEC.escapeHtml(it.summary)}</div>
@@ -561,8 +561,8 @@
             </div>
 
             <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px dashed var(--line);">
-              <button type="button" class="btn btn-soft btn-sm" style="flex:1;" id="qmOpen3SlideBtn">⚡ 30秒の3コマ案内を見る</button>
-              <button type="button" class="btn btn-soft btn-sm" style="flex:1;" id="qmOpenConciergeBtn">🐣 エンちゃん3択案内</button>
+              <button type="button" class="btn btn-soft btn-sm" style="flex:1;" id="qmOpen3SlideBtn">3コマ案内</button>
+              <button type="button" class="btn btn-soft btn-sm" style="flex:1;" id="qmOpenConciergeBtn">初回案内</button>
             </div>
           </div>
         `;
@@ -787,7 +787,7 @@
             <div class="card" style="padding:10px 12px;background:#fffbf5;border:1px solid #ead8c3;font-size:12.5px;display:grid;gap:4px;">
               <strong>🐣 エンちゃんの分析メモ：</strong>
               <div>${SEC.escapeHtml(s.enchanMessage)}</div>
-              ${s.exploreTip ? `<div style="color:#7c2d12;font-size:11.5px;font-weight:800;">🎯 20%新鮮お試し提案：${SEC.escapeHtml(s.exploreTip)}</div>` : ""}
+              ${s.exploreTip ? `<div style="color:#7c2d12;font-size:11.5px;font-weight:800;">20%新鮮お試し提案：${SEC.escapeHtml(s.exploreTip)}</div>` : ""}
             </div>
           ` : ""}
 
@@ -877,10 +877,11 @@
     const mapVisible = profile ? profile.map_visible !== false : true;
     const isAdmin = SEC.isAdminProfile(profile);
 
+    const S = (n) => (window.ENJOY_SVG ? window.ENJOY_SVG.icon(n, 16) : "");
     const enchanLabels = {
-      lively: "にぎやか（標準ON）",
-      nest_only: "ひかえめ（巣だけ）",
-      simple: "シンプル（OFF）"
+      lively: "標準",
+      nest_only: "巣のみ",
+      simple: "OFF"
     };
 
     drawer.innerHTML = `
@@ -891,138 +892,89 @@
       </div>
       <div class="drawer-body">
         <div>
-          <div class="menu-group-title">使い方・困ったとき</div>
+          <div class="menu-group-title">ガイド</div>
           <div class="menu-list">
             <button type="button" class="menu-row is-manual-hero" id="menuQuickManualBtn">
-              <div class="menu-row-text">
-                <strong>📖 0.1秒 逆引き説明書</strong>
-                <small>やりたいことを検索してその場へ1タップ直行</small>
-              </div>
+              <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("book")} 逆引き辞書</strong></div>
               <span class="pill pill-wood">検索</span>
             </button>
             <button type="button" class="menu-row" id="menuWelcomeConciergeBtn">
-              <div class="menu-row-text">
-                <strong>🐣 エンちゃんのはじめて案内</strong>
-                <small>30秒ガイド・3択コンシェルジュを開く</small>
-              </div>
-              <span>➔</span>
+              <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("spark")} はじめて案内</strong></div>
+              <span>${S("arrowRight")}</span>
             </button>
           </div>
         </div>
 
         <div>
-          <div class="menu-group-title">アカウント・自分専用</div>
+          <div class="menu-group-title">アカウント</div>
           <div class="menu-list">
             <button type="button" class="menu-row" id="menuLoginBtn">
-              <div class="menu-row-text">
-                <strong>${user ? SEC.escapeHtml(profile?.display_name || "ログイン中") : "クラウドログイン"}</strong>
-                <small>${user ? SEC.escapeHtml(user.email || "認証済み") : "メールリンク・Google で同期"}</small>
-              </div>
-              <span class="pill">${user ? "接続済" : "未ログイン"}</span>
+              <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("user")} ${user ? SEC.escapeHtml(profile?.display_name || "ログイン中") : "ログイン"}</strong></div>
+              <span class="pill">${user ? "接続済" : "未接続"}</span>
             </button>
-
             <button type="button" class="menu-row" id="menuAff50Btn">
-              <div class="menu-row-text">
-                <strong>応援・還元（50:50）設定</strong>
-                <small>アフィリエイトリンク登録・実績確認</small>
-              </div>
-              <span>➔</span>
+              <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("award")} 50:50還元</strong></div>
+              <span>${S("arrowRight")}</span>
             </button>
-
             <button type="button" class="menu-row" id="menuStampBtn">
-              <div class="menu-row-text">
-                <strong>スタンプ ＆ 獲得特典</strong>
-                <small>規定回数達成で届く特典の確認</small>
-              </div>
-              <span>➔</span>
+              <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("star")} スタンプ特典</strong></div>
+              <span>${S("arrowRight")}</span>
             </button>
           </div>
         </div>
 
         <div>
-          <div class="menu-group-title">表示・公開設定</div>
+          <div class="menu-group-title">表示設定</div>
           <div class="menu-list">
             <button type="button" class="menu-row" id="menuFontBtn">
-              <div class="menu-row-text">
-                <strong>文字サイズ</strong>
-                <small>読みやすい大きさに1タップ切替</small>
-              </div>
+              <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("type")} 文字サイズ</strong></div>
               <span class="pill">${prefs.font === "large" ? "大きめ" : "標準"}</span>
             </button>
-
             <button type="button" class="menu-row" id="menuEnchanBtn">
-              <div class="menu-row-text">
-                <strong>エンちゃん表示</strong>
-                <small>${SEC.escapeHtml(enchanLabels[prefs.enchan] || enchanLabels.lively)}</small>
-              </div>
-              <span class="pill">切替</span>
+              <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("spark")} エンちゃん</strong></div>
+              <span class="pill">${SEC.escapeHtml(enchanLabels[prefs.enchan] || "標準")}</span>
             </button>
-
             <button type="button" class="menu-row" id="menuMapVisBtn">
-              <div class="menu-row-text">
-                <strong>ご近所マップへの掲載</strong>
-                <small>OFFでも地域検索・リストには表示されます</small>
-              </div>
-              <span class="pill">${mapVisible ? "公開 ON" : "非掲載"}</span>
+              <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("mapPin")} マップ掲載</strong></div>
+              <span class="pill">${mapVisible ? "ON" : "OFF"}</span>
             </button>
-
             <button type="button" class="menu-row" id="menuUserModeBtn">
-              <div class="menu-row-text">
-                <strong>兼業・表示モード</strong>
-                <small>つくり手側 ／ 買い手・応援側</small>
-              </div>
+              <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("sliders")} 表示モード</strong></div>
               <span class="pill">${userMode === "buyer" ? "買い手" : "つくり手"}</span>
             </button>
           </div>
         </div>
 
-        ${
-          isAdmin
-            ? `
+        ${isAdmin ? `
           <div>
-            <div class="menu-group-title">管理人専用（is_admin 認証済）</div>
+            <div class="menu-group-title">管理</div>
             <div class="menu-list">
               <button type="button" class="menu-row" id="menuAdminBtn">
-                <div class="menu-row-text">
-                  <strong>管理人室・Trust &amp; Safety</strong>
-                  <small>公式旬写真採用・通報レビュー</small>
-                </div>
+                <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("shield")} 管理室</strong></div>
                 <span class="pill pill-wood">ADMIN</span>
               </button>
             </div>
           </div>
-        `
-            : ""
-        }
+        ` : ""}
 
         <div>
-          <div class="menu-group-title">データ管理 ＆ AI検証</div>
+          <div class="menu-group-title">データ・AI</div>
           <div class="menu-list">
             <button type="button" class="menu-row" id="menuAiPartnerHubBtn">
-              <div class="menu-row-text">
-                <strong>AIパートナー残高 ＆ 記憶ノート</strong>
-                <small>残りpt確認・エンちゃん傾向分析・クラウド同期</small>
-              </div>
-              <span>🤖</span>
+              <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("cpu")} AI残高・記憶</strong></div>
+              <span>${S("arrowRight")}</span>
             </button>
             <button type="button" class="menu-row" id="menuExportAiBundleBtn">
-              <div class="menu-row-text">
-                <strong>AI/ML大検証用マイデータ書き出し</strong>
-                <small>LOCAL_ONLY自動抽象化・TEAM_ONLY除外済JSON</small>
-              </div>
-              <span>📦</span>
+              <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("box")} 検証データ</strong></div>
+              <span class="pill">JSON</span>
             </button>
             <button type="button" class="menu-row" id="menuCacheResetBtn">
-              <div class="menu-row-text">
-                <strong>静的キャッシュの最新化</strong>
-                <small>ログイン・買い物リスト・開発室は保護して更新</small>
-              </div>
-              <span>↻</span>
+              <div class="menu-row-text"><strong style="display:inline-flex;align-items:center;gap:7px;">${S("refresh")} キャッシュ更新</strong></div>
+              <span>${S("arrowRight")}</span>
             </button>
           </div>
         </div>
-      </div>
-    `;
+      </div>    `;
 
     bd.hidden = false;
     drawer.hidden = false;
@@ -1364,4 +1316,21 @@
   });
 
   window.addEventListener("DOMContentLoaded", boot);
+
+
+  // [v5.2-DIRECT-NAV-BIND] 下部5ナビそれぞれに直接 click リスナーを保証
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".nav-item[data-tab], [data-nav-tab]").forEach((btn) => {
+      if (btn.dataset.v52NavBound) return;
+      btn.dataset.v52NavBound = "1";
+      btn.addEventListener("click", (ev) => {
+        const t = btn.getAttribute("data-tab") || btn.getAttribute("data-nav-tab");
+        if (t && window.ENJOY_SHELL?.switchTab) {
+          ev.preventDefault();
+          window.ENJOY_SHELL.switchTab(t);
+        }
+      });
+    });
+  });
+
 })();

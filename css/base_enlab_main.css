@@ -2176,90 +2176,328 @@
   scroll-snap-align: start;
 }
 
-/* === v4.8a enLAB トーク派生バー・3段階モード・ステルスQC 4引き出し === */
+/* =========================================================
+   v5.0 enLAB STUDIO MODE（入室した瞬間にキリッとする大人の設計室）
+   ========================================================= */
 .enlab-spawn-bar {
   flex-shrink: 0;
   padding: 8px 12px;
-  background: linear-gradient(135deg, #FFFDF9 0%, #FFF4EB 100%);
-  border-bottom: 1.5px solid #E5D2C0;
+  background: #F8FAFC;
+  border-bottom: 1px solid #CBD5E1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
 }
-.enlab-tier3-bar {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+
+body.is-enlab-studio {
+  background: #EEF1F5 !important;
 }
-.enlab-tier3-btn {
-  padding: 8px 5px;
-  border-radius: 12px;
-  border: 1.5px solid var(--line-strong, #B3A796);
+body.is-enlab-studio #view-enlab,
+body.is-enlab-studio [class*="ws-stage"],
+body.is-enlab-studio [class*="ws-body"] {
+  background: #EEF1F5 !important;
+  color: #0F172A;
+}
+body.is-enlab-studio [class*="ws-head"] {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid #CBD5E1 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+body.is-enlab-studio .nav-back-pill {
+  border-radius: 6px;
+  height: 32px;
+  border: 1px solid #94A3B8;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-size: 12px;
+}
+body.is-enlab-studio .enlab-ws-card,
+body.is-enlab-studio .card {
+  border-radius: 8px !important;
+  border: 1px solid #CBD5E1 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
   background: #FFFFFF;
-  color: var(--ink, #1C1915);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  cursor: pointer;
 }
-.enlab-tier3-btn strong { font-size: 12px; font-weight: 900; }
-.enlab-tier3-btn small { font-size: 10px; color: var(--ink-sub); font-weight: 800; }
-.enlab-tier3-btn.active {
-  border: 2px solid #C85A17;
-  background: #FFF4EB;
-  color: #7C2D12;
+
+/* 下5タブ（概要 / トーク / 発想 / アトリエ / 設定）シャープ上線ドック */
+body.is-enlab-studio [data-ws-tab],
+body.is-enlab-studio .v50-ws-tab-btn {
+  border-radius: 0 !important;
+  background: #FFFFFF !important;
+  color: #64748B !important;
+  border: 0 !important;
+  border-top: 2.5px solid transparent !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
 }
-.enlab-tier3-btn.is-locked {
-  background: #EFECE6;
-  border-style: dashed;
-  color: #78716C;
+body.is-enlab-studio [data-ws-tab].active,
+body.is-enlab-studio [data-ws-tab].is-active,
+body.is-enlab-studio .v50-ws-tab-btn.active {
+  background: #F8FAFC !important;
+  color: #0F172A !important;
+  border-top-color: #0F172A !important;
+  font-weight: 900 !important;
 }
-.enlab-sqc-grid {
+
+/* スタジオ共通コンポーネント */
+.v50-st-wrap {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
 }
-.enlab-sqc-btn {
+.v50-st-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.v50-st-kpi {
+  padding: 10px 8px;
+  border: 0;
+  border-right: 1px solid #E2E8F0;
+  background: transparent;
   text-align: left;
-  padding: 10px 11px;
-  border-radius: 14px;
-  border: 1.5px solid var(--line, #D2C9BC);
-  background: #FFFFFF;
   display: grid;
   gap: 3px;
   cursor: pointer;
 }
-.enlab-sqc-btn:hover {
-  border-color: #C85A17;
-  background: #FFF9F4;
+.v50-st-kpi:last-child {
+  border-right: 0;
 }
-.enlab-sqc-btn strong { font-size: 12.5px; font-weight: 900; color: var(--ink); }
-.enlab-sqc-btn small { font-size: 10.5px; color: var(--ink-sub); font-weight: 700; }
-.enlab-carry-q {
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: #F4F8F5;
-  border: 1.5px solid #BFD3C6;
-  border-left: 4px solid #3D5245;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #1F2E25;
+.v50-st-kpi small {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #64748B;
+  letter-spacing: 0.04em;
 }
-.enlab-drawer-acc {
-  border: 1.5px solid var(--line, #D2C9BC);
-  border-radius: 13px;
+.v50-st-kpi strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v50-st-kpi.is-pos strong {
+  color: #166534;
+}
+.v50-st-kpi.is-neg strong {
+  color: #991B1B;
+}
+
+/* 5フェーズ横ステッパー */
+.v50-st-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
   background: #FFFFFF;
-  padding: 9px 11px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 7px;
 }
-.enlab-drawer-acc summary {
-  font-size: 13px;
+.v50-st-step {
+  padding: 6px 3px;
+  border-radius: 5px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #64748B;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.v50-st-step small {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 900;
+}
+.v50-st-step.is-done {
+  background: #F0FDF4;
+  border-color: #86EFAC;
+  color: #14532D;
+}
+.v50-st-step.is-cur {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #F8FAFC;
+}
+
+/* 概要スペック表 */
+.v50-st-sheet {
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  divide-y: 1px solid #E2E8F0;
+  overflow: hidden;
+}
+.v50-st-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #E2E8F0;
+  font-size: 12.5px;
+}
+.v50-st-row:last-child {
+  border-bottom: 0;
+}
+.v50-st-key {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #475569;
+  min-width: 64px;
+  flex-shrink: 0;
+}
+.v50-st-val {
+  font-weight: 800;
+  color: #0F172A;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v50-st-act {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px solid #94A3B8;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-size: 11.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.v50-st-act.is-dark {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+
+/* 発想タブ（01〜05 マトリクス） */
+.v50-st-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.v50-st-seg {
+  display: inline-flex;
+  background: #E2E8F0;
+  padding: 2px;
+  border-radius: 6px;
+  gap: 2px;
+}
+.v50-st-segbtn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 11.5px;
   font-weight: 900;
   cursor: pointer;
-  list-style: none;
+}
+.v50-st-segbtn.active {
+  background: #FFFFFF;
+  color: #0F172A;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+}
+.v50-st-phase {
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+.v50-st-phead {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #F1F5F9;
+  padding-bottom: 6px;
+}
+.v50-st-pnum {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #0F172A;
+  color: #F8FAFC;
+}
+.v50-st-ptitle {
+  font-size: 13px;
+  font-weight: 900;
+  color: #0F172A;
+}
+.v50-st-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+@media (max-width: 400px) {
+  .v50-st-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.v50-st-tool {
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  cursor: pointer;
+}
+.v50-st-tool:hover {
+  border-color: #0F172A;
+  background: #FFFFFF;
+}
+.v50-st-tool.is-done {
+  border-color: #2D4A3E;
+  background: #F4F8F6;
+  color: #143326;
+}
+.v50-st-tool-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v50-st-mark {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #166534;
+  flex-shrink: 0;
 }

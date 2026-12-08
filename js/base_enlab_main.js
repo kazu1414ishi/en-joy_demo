@@ -3,7 +3,7 @@
    ・第1階層：上タブ2つ（トークルーム ｜ ご縁さがし）
      ├ トークルーム：トーク（初期）｜ 開発ルーム（3軸並び替え・熟度バッジ・最新2件即返信）｜ ともだち ＋ 1人で開発
      └ ご縁さがし：相性提案＋2列リスト ⇄ 国土地理院淡色マップ（距離円5/15/30km＋縮尺連動下部カード）
-   ・第2階層：LINE風トーク画面（2人以上）＋ 右上☰中央ポップアップ
+   ・第2階層：LINE風トーク画面（2人以上）＋ 右上中央ポップアップ
    ・第3階層：本格フル画面「開発ルーム」（新5タブ：ルーム / トーク / ロードマップ / アトリエ / 詳細）
      ├ ③ロードマップ：5エリア攻略ゲームマップ（必須マス＋寄り道QC/新QCマス・光る道・公開分岐）
      ├ ④アトリエ：魅せる展示工房（イメージ/メニュー3種/アルバム/公開ルート・編集スイッチ式・デフォルト非公開）
@@ -26,7 +26,7 @@
   let roomsViewMode = "threads";    // 'threads'(初期) | 'timeline'(開発ルーム) | 'friends'(ともだち)
   let roomsSortKey = "updated";     // 'updated' | 'targetDate' | 'progress'
   let activeThreadId = "";          // 第2階層：LINE風トーク画面のID
-  let centerPopOpen = false;        // 第2階層：右上☰の中央ポップアップ開閉
+  let centerPopOpen = false;        // 第2階層：右上の中央ポップアップ開閉
 
   // 第3階層：本格フル画面「開発ルーム」状態
   let activeWs = null;              // { threadId, roomId } | null
@@ -48,74 +48,70 @@
   let selectedMakerId = "";
   let _liveDevSeedsBank = null;
   let _liveRdLicense = null;
-  // ---------------------------------------------------------
-  // v4.8a ステルスQC定義（専門用語＆作図ゼロ：JTBD・SCAMPER・4引き出し・落とし穴シールド）
-  // ---------------------------------------------------------
+  // === [v5.0-STUDIO-ENGINE-START] ===
+  let _v50StudioDensity = "basic"; // "basic" | "detail"
+
+  function stSvg(name, size = 14) {
+    return window.ENJOY_SVG ? window.ENJOY_SVG.icon(name, size) : "";
+  }
+
   const STEALTH_SHIFT_CARDS = Object.freeze([
-    { id: "size_3cm", label: "📦 極小・3cm平袋化", desc: "瓶や箱をやめて厚さ3cm平袋にし、送料210円＆お試しワンコイン帯へズラす" },
-    { id: "taste_flip", label: "🍷 甘⇔塩おつまみ反転", desc: "甘い定番をあえて『ワイン・ビールに合う塩・スパイス系』へ反転させる" },
-    { id: "upcycle_hero", label: "🍊 端材・皮を主役に", desc: "普段捨てられる皮・ワタ・割れ玉の濃厚な香りや食感を一番の看板にする" },
-    { id: "time_30sec", label: "⏱️ 30秒時短ギフト化", desc: "お湯や炭酸を注ぐだけ・混ぜるだけで完成する『忙しい人のご褒美』にする" },
-    { id: "pair_2way", label: "🔀 味変2袋食べ比べ", desc: "プレーン＋ハーブ塩など小袋2種セットにして手土産単価1,000円帯を狙う" }
+    { id: "size_3cm", label: "3cm平袋化", desc: "瓶や箱を厚さ3cm平袋にし送料210円帯へ設計" },
+    { id: "taste_flip", label: "塩系反転", desc: "甘味定番を酒肴・スパイス塩系へ反転" },
+    { id: "upcycle_hero", label: "端材主役", desc: "皮・割れ玉・端材の香りと食感を看板化" },
+    { id: "time_30sec", label: "30秒完結", desc: "注ぐだけ・混ぜるだけの時短仕様" },
+    { id: "pair_2way", label: "2種食べ比べ", desc: "小袋2種セットで手土産単価1,000円帯へ" }
   ]);
 
   const STEALTH_4_DRAWERS = Object.freeze([
     {
       key: "pack3cm",
-      title: "📦 包材・送料の引き出し",
+      title: "包材・送料",
       items: [
-        "瓶や箱で送料が500〜900円かかり通販で送料負けする",
-        "小ロット発注で袋・ラベル単価が1個50円を超えている",
-        "中身が見えずマルシェで通りすがりに味が伝わりにくい"
-      ],
-      hint: "対策ヒント：窓付きクラフト平袋（厚さ3cm以内）＋1色耐水シールで原価と送料を同時圧縮！"
+        "瓶や箱で送料が500円以上かかる",
+        "小ロット袋・ラベル単価が50円超",
+        "中身が見えず店頭で味が伝わりにくい"
+      ]
     },
     {
       key: "materialLoss",
-      title: "🍊 素材・歩留まりの引き出し",
+      title: "素材・歩留",
       items: [
-        "乾燥や煮詰めで重量が減り、原料原価率が45%を超える",
-        "季節によって甘みや水分のブレが大きい",
-        "端材や搾りかすが余って廃棄ロスになっている"
-      ],
-      hint: "対策ヒント：糖度・乾燥時間の基準メモ化＋端材を2品目（パウダーや塩）へ循環！"
+        "乾燥・煮詰めで原価率が45%を超える",
+        "季節ごとの糖度・水分ブレが大きい",
+        "端材・搾りかすが廃棄ロスになる"
+      ]
     },
     {
       key: "processEffort",
-      title: "⏱️ 手間・製造時間の引き出し",
+      title: "工程・許可",
       items: [
-        "下処理と袋詰めに時間がかかり1回20個しか作れない",
-        "自宅キッチンに菓子製造・加工の営業許可がない",
-        "賞味期限を延ばす乾燥剤・脱酸素剤の選定が未確定"
-      ],
-      hint: "対策ヒント：地域の許可付きシェアキッチンやOEM乾燥工房と組んでロット効率UP！"
+        "手作業が多く1回20個未満しか作れない",
+        "製造・加工の営業許可施設が未確保",
+        "乾燥剤・脱酸素剤の選定が未確定"
+      ]
     },
     {
       key: "partnerEquip",
-      title: "🤝 相棒・販路の引き出し（ご縁直結）",
+      title: "相棒・販路",
       items: [
-        "パッケージやPOPを魅力的に整えるデザイナーと組みたい",
-        "小ロット30kg〜加工できる乾燥・瓶詰工房を探したい",
-        "週末マルシェで一緒に試食テストできる店舗・仲間がほしい"
-      ],
-      hint: "対策ヒント：チェックした項目をそのまま『ご縁さがし』や『みんな』の募集タネに出せます！"
+        "パッケージ・POPデザイナーと組みたい",
+        "小ロット加工工房・OEMを探したい",
+        "週末マルシェの試食販売拠点を持ちたい"
+      ]
     }
   ]);
 
   const STEALTH_PITFALL_SHIELDS = Object.freeze([
-    { id: "pf_allergen", label: "醤油・味噌・コンソメ等の『加工調味料に含まれる小麦・乳・大豆』まで裏面確認した" },
-    { id: "pf_walnut", label: "義務化された『くるみ』等のナッツ類・同一ライン製造の注意喚起を確認した" },
-    { id: "pf_3cm_crush", label: "ポスト投函（厚さ3cm）で配送中に割れないか・夏場に溶けないか確認した" },
-    { id: "pf_moisture", label: "焼き菓子・乾燥品に合う防湿袋（ガスバリア）と乾燥剤/脱酸素剤を選定した" },
-    { id: "pf_expiry08", label: "保存テスト日数に安全係数（×0.7〜0.8）を掛けて賞味期限を設定した" }
+    { id: "pf_allergen", label: "加工調味料（醤油・味噌等）由来の小麦・大豆・乳を確認済" },
+    { id: "pf_walnut", label: "くるみ等の特定原材料・同一ライン注意喚起を確認済" },
+    { id: "pf_3cm_crush", label: "厚さ3cm投函での割れ・夏場融解耐性を確認済" },
+    { id: "pf_moisture", label: "ガスバリア防湿袋と乾燥剤／脱酸素剤を適合選定済" },
+    { id: "pf_expiry08", label: "保存試験日数×安全係数(0.7〜0.8)で賞味期限を設定済" }
   ]);
 
-  function isRdTierUnlocked(tierId, lic) {
-    if (tierId === "easy") return true;
-    if (lic?.unlockedAll) return true;
-    if (tierId === "normal") return Boolean(lic?.clearedEasy || lic?.unlockedTier === "normal" || lic?.unlockedTier === "hard");
-    if (tierId === "hard") return Boolean(lic?.clearedNormal || lic?.unlockedTier === "hard");
-    return false;
+  function isRdTierUnlocked() {
+    return true;
   }
 
   function computeEffortWeightedRd(room, rawStats) {
@@ -127,7 +123,6 @@
     const pollVotes = (room.polls || []).reduce((s, p) => s + (p.options || []).reduce((ss, o) => ss + Number(o.votes || 0), 0), 0);
     const totalVoices = Number(rawStats.voiceTotal || 0) + pollVotes;
 
-    // 🌱 やさしい（基礎設計：最大20点）
     let easyPt = 0;
     const hasCore = Boolean((cc.whenWho && cc.pain) || (room.boardNotes || []).length >= 1);
     const hasOwnWords = String(ib.intro || "").trim().length >= 18 || String(ib.catchcopy || "").trim().length >= 10;
@@ -136,61 +131,42 @@
     if (hasOwnWords) easyPt += 7;
     if (hasFirstOut) easyPt += 7;
 
-    // 🌿 ふつう（実践・検証：最大35点 ／ 累計55点）
     let normalPt = 0;
     const hasShift = Boolean(sq.shiftAngle || (room.marketPos?.target && room.marketPos?.reason));
     const drawerChecks = ["pack3cm", "materialLoss", "processEffort", "partnerEquip"].reduce((s, k) => s + (Array.isArray(dr[k]) ? dr[k].length : 0), 0);
-    const hasDrawers = drawerChecks >= 2 || (room.whyList || []).length >= 1;
-    const hasProto = rawStats.protoCount >= 1;
-    const has10Votes = totalVoices >= 10;
     if (hasShift) normalPt += 8;
-    if (hasDrawers) normalPt += 9;
-    if (hasProto) normalPt += 9;
+    if (drawerChecks >= 2 || (room.whyList || []).length >= 1) normalPt += 9;
+    if (rawStats.protoCount >= 1) normalPt += 9;
     else if ((room.todos || []).some((t) => t.done)) normalPt += 3;
-    if (has10Votes) normalPt += 9;
+    if (totalVoices >= 10) normalPt += 9;
     else if (totalVoices >= 3) normalPt += 4;
 
-    // 🔥 むずかしい（本格R&D：最大45点 ／ 累計100点）
     let hardPt = 0;
     const ecNet = Math.round(rawStats.sellPrice * 0.9 - rawStats.totalCost);
     const wsNet = Math.round(rawStats.sellPrice * 0.65 - rawStats.totalCost);
     const all3ChannelBlack = rawStats.sellPrice > 0 && rawStats.profit > 0 && ecNet > 0 && wsNet > 0;
-    const singleBlack = rawStats.sellPrice > 0 && rawStats.profit > 0;
     if (all3ChannelBlack) hardPt += 15;
-    else if (singleBlack) hardPt += 8;
+    else if (rawStats.sellPrice > 0 && rawStats.profit > 0) hardPt += 8;
 
     const legalFull = rawStats.doneChecks >= rawStats.allChecks && shields.length >= 3;
     if (legalFull) hardPt += 15;
     else if (rawStats.doneChecks >= Math.ceil(rawStats.allChecks * 0.7) || shields.length >= 2) hardPt += 8;
 
-    const launchReady = rawStats.visibleMenu >= 2 && (room.publicPreview || room.agreement?.agreed);
-    if (launchReady) hardPt += 15;
+    if (rawStats.visibleMenu >= 2 && (room.publicPreview || room.agreement?.agreed)) hardPt += 15;
     else if (rawStats.visibleMenu >= 1 || room.agreement?.agreed) hardPt += 7;
-
-    const total = Math.min(100, easyPt + normalPt + hardPt);
-
-    // スマホを閉じた後も脳が回り続ける「持ち帰り1行クエスチョン」
-    let carryQuestion = "マルシェで通りすがりの人が3秒で足を止める『他との違い』を12文字で言うなら何て伝える？";
-    if (!hasCore) {
-      carryQuestion = "この商品を一番喜んで食べてくれるのは『どんな日の、誰の、どんな瞬間』だろう？";
-    } else if (!all3ChannelBlack) {
-      carryQuestion = `原価¥${rawStats.totalCost}で通販（3cm送料）やお店卸（掛率65%）に出しても利益が残る『サイズと価格の黄金比』はどこにある？`;
-    } else if (!has10Votes) {
-      carryQuestion = "ラベル案や味の方向性、みんなの2択アンケートで『どっちが食べたい？』と聞くならどんな2択にする？";
-    } else if (!legalFull) {
-      carryQuestion = "使っている調味料の裏面に隠れたアレルゲンや、真夏の配送リスクは100%潰せているかな？";
-    }
 
     return {
       easyPt,
       normalPt,
       hardPt,
-      total,
+      total: Math.min(100, easyPt + normalPt + hardPt),
       totalVoices,
       all3ChannelBlack,
       drawerChecks,
       shieldCount: shields.length,
-      carryQuestion
+      hasCore,
+      hasShift,
+      legalFull
     };
   }
 
@@ -202,22 +178,22 @@
 
     if (modeKey === "concept") {
       openSafeModal(
-        "💡 コンセプトの芯メーカー（3スロット整理）",
+        "コンセプト設計",
         `
           <div style="display:grid;gap:10px;">
             <div>
-              <label style="font-size:12px;font-weight:800;display:block;margin-bottom:3px;">① いつ・誰のどんな瞬間に？</label>
-              <input id="sqcWhenWho" class="field-input" maxlength="60" value="${SEC.escapeHtml(cc.whenWho || "")}" placeholder="例：金曜の夜、仕事帰りにワインを飲む30〜50代が" />
+              <label style="font-size:11.5px;font-weight:900;display:block;margin-bottom:3px;">対象・場面</label>
+              <input id="sqcWhenWho" class="field-input" maxlength="60" value="${SEC.escapeHtml(cc.whenWho || "")}" placeholder="例：金曜夜に家飲みする30〜50代" />
             </div>
             <div>
-              <label style="font-size:12px;font-weight:800;display:block;margin-bottom:3px;">② いま感じているプチ不満・モヤモヤは？</label>
-              <input id="sqcPain" class="field-input" maxlength="60" value="${SEC.escapeHtml(cc.pain || "")}" placeholder="例：市販おつまみは添加物や油が多くて罪悪感がある" />
+              <label style="font-size:11.5px;font-weight:900;display:block;margin-bottom:3px;">現状の不満</label>
+              <input id="sqcPain" class="field-input" maxlength="60" value="${SEC.escapeHtml(cc.pain || "")}" placeholder="例：市販品は油と添加物が多い" />
             </div>
             <div>
-              <label style="font-size:12px;font-weight:800;display:block;margin-bottom:3px;">③ この商品でどう変える？（素材の武器）</label>
-              <input id="sqcShift" class="field-input" maxlength="70" value="${SEC.escapeHtml(cc.shift || "")}" placeholder="例：北河内の完熟トマトと天日塩だけの濃厚セミドライで解決" />
+              <label style="font-size:11.5px;font-weight:900;display:block;margin-bottom:3px;">解決・強み</label>
+              <input id="sqcShift" class="field-input" maxlength="70" value="${SEC.escapeHtml(cc.shift || "")}" placeholder="例：完熟トマトと天日塩のみの濃厚乾燥" />
             </div>
-            <button type="button" class="btn btn-primary btn-full" id="sqcSaveConceptBtn">✨ 1行コンセプトに結晶化して保存</button>
+            <button type="button" class="btn btn-primary btn-full" id="sqcSaveConceptBtn">保存</button>
           </div>
         `,
         (b) => {
@@ -226,22 +202,14 @@
             const pain = (b.querySelector("#sqcPain")?.value || "").trim();
             const shift = (b.querySelector("#sqcShift")?.value || "").trim();
             const oneLine = [whenWho, pain ? `「${pain}」を` : "", shift].filter(Boolean).join(" ");
-            const patch = {
-              stealthQc: { conceptCore: { whenWho, pain, shift } }
-            };
+            const patch = { stealthQc: { conceptCore: { whenWho, pain, shift } } };
             if (oneLine) {
-              patch.marketPos = {
-                ...(room.marketPos || {}),
-                target: whenWho || room.marketPos?.target || "",
-                reason: shift || room.marketPos?.reason || ""
-              };
-              if (!room.imageBoard?.intro) {
-                patch.imageBoard = { intro: oneLine.slice(0, 240) };
-              }
+              patch.marketPos = { ...(room.marketPos || {}), target: whenWho || room.marketPos?.target || "", reason: shift || room.marketPos?.reason || "" };
+              if (!room.imageBoard?.intro) patch.imageBoard = { intro: oneLine.slice(0, 240) };
             }
             STORE.updateDevRoom(thread.id, room.id, patch);
             SHELL.closeModal();
-            SHELL.showToast("💡 コンセプトの芯を保存しました！（市場設定＆紹介下書きへ自動連動）");
+            SHELL.showToast("保存しました");
             await renderEnlab();
           });
         }
@@ -252,20 +220,20 @@
     if (modeKey === "shift") {
       let picked = sq.shiftAngle || "";
       openSafeModal(
-        "⚡ 勝てる「ズラし」設計（相場と被らない武器選び）",
+        "独自軸・差別化",
         `
           <div style="display:grid;gap:8px;">
             ${STEALTH_SHIFT_CARDS.map((c) => `
-              <button type="button" class="enlab-sqc-btn" style="${picked === c.label ? "border:2px solid #C85A17;background:#FFF4EB;" : ""}" data-sqc-shift="${SEC.escapeHtml(c.label)}">
-                <strong>${SEC.escapeHtml(c.label)} ${picked === c.label ? "✓" : ""}</strong>
-                <small>${SEC.escapeHtml(c.desc)}</small>
+              <button type="button" class="v50-st-tool ${picked === c.label ? "is-done" : ""}" style="height:auto;padding:9px 11px;text-align:left;" data-sqc-shift="${SEC.escapeHtml(c.label)}">
+                <div style="display:grid;gap:2px;">
+                  <strong>${SEC.escapeHtml(c.label)}</strong>
+                  <small style="font-size:11px;color:#475569;">${SEC.escapeHtml(c.desc)}</small>
+                </div>
+                <span class="v50-st-mark">${picked === c.label ? "✓" : ""}</span>
               </button>
             `).join("")}
-            <div>
-              <label style="font-size:12px;font-weight:800;display:block;margin-bottom:3px;">自分の商品での具体ズラしメモ</label>
-              <input id="sqcShiftMemo" class="field-input" maxlength="80" value="${SEC.escapeHtml(picked)}" placeholder="上のカードを押すか、独自のズラしを入力" />
-            </div>
-            <button type="button" class="btn btn-primary btn-full" id="sqcSaveShiftBtn">⚡ この独自ポジションで確定する</button>
+            <input id="sqcShiftMemo" class="field-input" maxlength="80" value="${SEC.escapeHtml(picked)}" placeholder="独自軸メモ" />
+            <button type="button" class="btn btn-primary btn-full" id="sqcSaveShiftBtn">確定</button>
           </div>
         `,
         (b) => {
@@ -274,21 +242,15 @@
             btn.addEventListener("click", () => {
               picked = btn.getAttribute("data-sqc-shift") || "";
               if (inp) inp.value = picked;
-              b.querySelectorAll("[data-sqc-shift]").forEach((el) => {
-                el.style.border = el === btn ? "2px solid #C85A17" : "";
-                el.style.background = el === btn ? "#FFF4EB" : "";
-              });
+              b.querySelectorAll("[data-sqc-shift]").forEach((el) => el.classList.toggle("is-done", el === btn));
             });
           });
           b.querySelector("#sqcSaveShiftBtn")?.addEventListener("click", async () => {
             const val = (inp?.value || picked || "").trim();
-            if (!val) return SHELL.showToast("ズラしカードを選ぶか入力してください");
-            STORE.updateDevRoom(thread.id, room.id, {
-              stealthQc: { shiftAngle: val },
-              addDecisionMemo: `【独自ズラし戦略】${val}`
-            });
+            if (!val) return SHELL.showToast("選択または入力してください");
+            STORE.updateDevRoom(thread.id, room.id, { stealthQc: { shiftAngle: val }, addDecisionMemo: `【独自軸】${val}` });
             SHELL.closeModal();
-            SHELL.showToast("⚡ 勝てるズラし軸を確定しました！（本気度スコアUP）");
+            SHELL.showToast("確定しました");
             await renderEnlab();
           });
         }
@@ -298,36 +260,30 @@
 
     if (modeKey === "drawers") {
       openSafeModal(
-        "🔍 詰まり解消・4つの引き出し（タップ要因分解）",
+        "要因点検（4区分）",
         `
-          <div style="display:grid;gap:9px;">
-            ${STEALTH_4_DRAWERS.map((d, idx) => {
+          <div style="display:grid;gap:8px;">
+            ${STEALTH_4_DRAWERS.map((d) => {
               const curSet = new Set(Array.isArray(dr[d.key]) ? dr[d.key] : []);
               return `
-                <details class="enlab-drawer-acc" ${idx === 0 || curSet.size > 0 ? "open" : ""}>
-                  <summary>
-                    <span>${SEC.escapeHtml(d.title)}</span>
-                    <span class="pill">${curSet.size}件チェック</span>
-                  </summary>
-                  <div style="display:grid;gap:6px;margin-top:8px;">
-                    ${d.items.map((it) => `
-                      <label style="display:flex;align-items:flex-start;gap:7px;font-size:12px;font-weight:700;cursor:pointer;">
-                        <input type="checkbox" data-drw-key="${d.key}" value="${SEC.escapeHtml(it)}" ${curSet.has(it) ? "checked" : ""} style="margin-top:2px;" />
-                        <span>${SEC.escapeHtml(it)}</span>
-                      </label>
-                    `).join("")}
-                    <div class="muted-text" style="font-size:11px;background:#FAF8F4;padding:6px 8px;border-radius:8px;">💡 ${SEC.escapeHtml(d.hint)}</div>
+                <div class="card" style="padding:10px 11px;display:grid;gap:6px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <strong style="font-size:12.5px;">${SEC.escapeHtml(d.title)}</strong>
+                    <span class="v50-st-mark">${curSet.size}</span>
                   </div>
-                </details>
+                  ${d.items.map((it) => `
+                    <label style="display:flex;align-items:flex-start;gap:7px;font-size:12px;font-weight:700;cursor:pointer;">
+                      <input type="checkbox" data-drw-key="${d.key}" value="${SEC.escapeHtml(it)}" ${curSet.has(it) ? "checked" : ""} style="margin-top:2px;" />
+                      <span>${SEC.escapeHtml(it)}</span>
+                    </label>
+                  `).join("")}
+                </div>
               `;
             }).join("")}
-            <div>
-              <label style="font-size:12px;font-weight:800;display:block;margin-bottom:3px;">次の一手・改善アクションメモ</label>
-              <input id="sqcDrwMemo" class="field-input" maxlength="120" value="${SEC.escapeHtml(dr.memo || "")}" placeholder="例：3cm平袋サンプルを取り寄せ、乾燥工房さんへ相談する" />
-            </div>
+            <input id="sqcDrwMemo" class="field-input" maxlength="120" value="${SEC.escapeHtml(dr.memo || "")}" placeholder="対策タスク" />
             <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:8px;">
-              <button type="button" class="btn btn-primary" id="sqcSaveDrawersBtn">🔍 要因と対策を保存</button>
-              <button type="button" class="btn btn-soft" id="sqcFindPartnerBtn">🤝 相棒をさがす</button>
+              <button type="button" class="btn btn-primary" id="sqcSaveDrawersBtn">保存</button>
+              <button type="button" class="btn btn-soft" id="sqcFindPartnerBtn">相棒検索</button>
             </div>
           </div>
         `,
@@ -335,10 +291,7 @@
           const collect = () => {
             const next = { pack3cm: [], materialLoss: [], processEffort: [], partnerEquip: [], memo: (b.querySelector("#sqcDrwMemo")?.value || "").trim() };
             b.querySelectorAll("[data-drw-key]").forEach((chk) => {
-              if (chk.checked) {
-                const k = chk.getAttribute("data-drw-key");
-                if (next[k]) next[k].push(chk.value);
-              }
+              if (chk.checked && next[chk.getAttribute("data-drw-key")]) next[chk.getAttribute("data-drw-key")].push(chk.value);
             });
             return next;
           };
@@ -348,16 +301,14 @@
             if (nextDr.memo) patch.addTodo = { text: nextDr.memo };
             STORE.updateDevRoom(thread.id, room.id, patch);
             SHELL.closeModal();
-            SHELL.showToast("🔍 4つの引き出し分析を保存しました！（やることリストへ連動）");
+            SHELL.showToast("保存しました");
             await renderEnlab();
           });
           b.querySelector("#sqcFindPartnerBtn")?.addEventListener("click", async () => {
-            const nextDr = collect();
-            STORE.updateDevRoom(thread.id, room.id, { stealthQc: { drawers4: nextDr } });
+            STORE.updateDevRoom(thread.id, room.id, { stealthQc: { drawers4: collect() } });
             SHELL.closeModal();
             activeWs = null;
             mainSubTab = "search";
-            SHELL.showToast("🤝 不足ピースを補える相棒を『ご縁さがし』から探せます！");
             await renderEnlab();
           });
         }
@@ -365,29 +316,27 @@
       return;
     }
 
-    // modeKey === "karte" (落とし穴シールド ＆ R&D 1枚カルテ結晶化)
+    // modeKey === "karte"
     const growth = evaluateRoomGrowth(room);
     const ef = growth.effort;
-    const conceptLine = [cc.whenWho, cc.pain ? `「${cc.pain}」を` : "", cc.shift].filter(Boolean).join(" ") || room.marketPos?.reason || "未入力（💡コンセプトの芯から設定）";
-    const drCount = ef.drawerChecks;
+    const conceptLine = [cc.whenWho, cc.pain ? `「${cc.pain}」を` : "", cc.shift].filter(Boolean).join(" ") || room.marketPos?.reason || "未設定";
 
     openSafeModal(
-      "🛡️ 落とし穴シールド ＆ 📄 R&D商品企画カルテ",
+      "品質防衛・企画書",
       `
-        <div style="display:grid;gap:11px;">
-          <div class="card" style="padding:11px 12px;background:#FFFDF9;border:1.5px solid #D2C3B0;display:grid;gap:6px;">
+        <div style="display:grid;gap:10px;">
+          <div class="card" style="padding:11px 12px;display:grid;gap:5px;font-size:12px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:14px;">📄 ${SEC.escapeHtml(room.title)}</strong>
-              <span class="enlab-rank-badge">本気度 ${ef.total}/100pt</span>
+              <strong style="font-size:13.5px;">${SEC.escapeHtml(room.title)}</strong>
+              <span class="pill">R&amp;D ${ef.total}%</span>
             </div>
-            <div style="font-size:12px;"><strong>💡 コンセプトの芯：</strong>${SEC.escapeHtml(conceptLine)}</div>
-            <div style="font-size:12px;"><strong>⚡ 独自ズラし軸：</strong>${SEC.escapeHtml(sq.shiftAngle || "未設定")}</div>
-            <div style="font-size:12px;"><strong>💰 採算・3販路判定：</strong>原価 ¥${growth.stats.totalCost} ／ 売価 ¥${growth.stats.sellPrice}（${ef.all3ChannelBlack ? "✅ 手売り・通販・卸すべて黒字" : "⚠️ 卸65%または通販送料を含めた黒字化を確認"}）</div>
-            <div style="font-size:12px;"><strong>🔍 課題引き出し分解：</strong>${drCount}項目特定済 ／ 試作A/B ${growth.stats.protoCount}回 ／ 反響 ${ef.totalVoices}票</div>
+            <div><strong>企画芯：</strong>${SEC.escapeHtml(conceptLine)}</div>
+            <div><strong>独自軸：</strong>${SEC.escapeHtml(sq.shiftAngle || "未設定")}</div>
+            <div><strong>採算性：</strong>原価 ¥${growth.stats.totalCost} / 売価 ¥${growth.stats.sellPrice}（${ef.all3ChannelBlack ? "3販路黒字" : "要確認"}）</div>
+            <div><strong>検証数：</strong>試作 ${growth.stats.protoCount} · 反響 ${ef.totalVoices}票</div>
           </div>
-
-          <div class="card" style="padding:11px 12px;display:grid;gap:7px;">
-            <strong style="font-size:13px;">🛡️ もしもの落とし穴シールド（先回り品質防衛）</strong>
+          <div class="card" style="padding:11px 12px;display:grid;gap:6px;">
+            <strong style="font-size:12.5px;">品質防衛チェック</strong>
             ${STEALTH_PITFALL_SHIELDS.map((pf) => `
               <label style="display:flex;align-items:flex-start;gap:7px;font-size:12px;font-weight:700;cursor:pointer;">
                 <input type="checkbox" data-pf-id="${pf.id}" ${shields.has(pf.id) ? "checked" : ""} style="margin-top:2px;" />
@@ -395,8 +344,7 @@
               </label>
             `).join("")}
           </div>
-
-          <button type="button" class="btn btn-primary btn-full" id="sqcSaveShieldBtn">🛡️ 防衛チェックを保存してカルテを更新</button>
+          <button type="button" class="btn btn-primary btn-full" id="sqcSaveShieldBtn">保存</button>
         </div>
       `,
       (b) => {
@@ -407,12 +355,420 @@
           });
           STORE.updateDevRoom(thread.id, room.id, { stealthQc: { pitfallShields: pickedIds } });
           SHELL.closeModal();
-          SHELL.showToast(`🛡️ 落とし穴シールド（${pickedIds.length}/5）を更新しました！`);
+          SHELL.showToast("更新しました");
           await renderEnlab();
         });
       }
     );
   }
+
+  function resolveStudioBoardKeys() {
+    return {
+      notes:  "notes",
+      market: "market",
+      seed:   "seeds",
+      cost:   "cost",
+      pos:    "posmap",
+      tree:   "tree",
+      proto:  "proto",
+      why:    "why",
+      legal:  "legal"
+    };
+  }
+
+  function polishStudioDomNodes(rootEl) {
+    if (!rootEl) return;
+    const SHORT_MAP = [
+      ["この商品から2代目企画をつくる", "2代目作成"],
+      ["選択項目で合意する", "合意確定"],
+      ["工程・配合ノウハウ（匿名化）", "工程匿名"],
+      ["試作A→Bの改善パターン", "試作履歴"],
+      ["原価・価格レンジの傾向", "原価傾向"],
+      ["外見えプレビュー", "外見え"],
+      ["目標日から逆算", "逆算日程"],
+      ["編集・非表示", "編集"],
+      ["やること・分岐", "タスク"],
+      ["ロードマップ", "発想"],
+      ["攻略マップ", "工程"]
+    ];
+
+    rootEl.querySelectorAll("button").forEach((btn) => {
+      const raw = (btn.textContent || "").trim();
+      if (raw === "✕" || raw === "×") {
+        btn.setAttribute("aria-label", "閉じる");
+        btn.innerHTML = stSvg("close", 15);
+      }
+    });
+
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    let cur;
+    while ((cur = walker.nextNode())) nodes.push(cur);
+    nodes.forEach((tn) => {
+      let v = tn.nodeValue || "";
+      let changed = false;
+      const cleaned = v.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}✕➔♪⬜☑️]/gu, "");
+      if (cleaned !== v) { v = cleaned; changed = true; }
+      for (const [longStr, shortStr] of SHORT_MAP) {
+        if (v.includes(longStr)) {
+          v = v.split(longStr).join(shortStr);
+          changed = true;
+        }
+      }
+      if (changed) {
+        tn.nodeValue = v.replace(/^\s+/, (m) => (m.includes("\n") ? m : " "));
+      }
+    });
+  }
+
+  function applyV50StudioWorkspace(container, thread, room, growth) {
+    if (!container || !thread || !room || !growth) return;
+
+    const TAB_META = [
+      { id: "room",    icon: "compass", label: "概要" },
+      { id: "talk",    icon: "chat",    label: "トーク" },
+      { id: "roadmap", icon: "sliders", label: "発想" },
+      { id: "atelier", icon: "box",     label: "アトリエ" },
+      { id: "detail",  icon: "gear",    label: "設定" }
+    ];
+
+    // 1) 全5タブ共通: 下ドックを『概要 / トーク / 発想 / アトリエ / 設定』＋線画SVGへ統一
+    container.querySelectorAll("[data-ws-tab]").forEach((btn) => {
+      const tid = btn.getAttribute("data-ws-tab");
+      const m = TAB_META.find((x) => x.id === tid);
+      if (m) {
+        btn.innerHTML = `<span style="display:flex;flex-direction:column;align-items:center;gap:3px;">${stSvg(m.icon, 16)}<span>${m.label}</span></span>`;
+      }
+    });
+
+    // 2) 全5タブ共通: 上部ヘッダーの短語＆SVG化
+    const leftBtn = container.querySelector("#wsHeadLeftBtn");
+    if (leftBtn) {
+      leftBtn.innerHTML = `${stSvg("arrowLeft", 13)} ${wsTab === "room" ? "一覧" : "概要"}`;
+    }
+    const headEl = leftBtn?.parentElement;
+    if (headEl && headEl.children.length >= 2) {
+      const titleNode = headEl.children[1];
+      if (titleNode && wsTab !== "room") {
+        const tm = TAB_META.find((x) => x.id === wsTab);
+        if (tm) titleNode.textContent = `${room.title} · ${tm.label}`;
+      }
+      Array.from(headEl.querySelectorAll("button")).forEach((hb) => {
+        if (hb === leftBtn) return;
+        const ht = (hb.textContent || "").trim();
+        if (ht === "✕" || ht === "×") {
+          hb.setAttribute("aria-label", "一覧へ戻る");
+          hb.innerHTML = stSvg("close", 15);
+        } else if (/公開|外見え/.test(ht)) {
+          hb.innerHTML = `${stSvg("shield", 13)} ${room.publicPreview ? "公開中" : "非公開"}`;
+        }
+      });
+    }
+
+    const inner = container.querySelector(".enlab-ws-inner");
+    if (!inner) {
+      polishStudioDomNodes(container);
+      return;
+    }
+
+    const bKeys = resolveStudioBoardKeys();
+    const st = growth.stats;
+    const ef = growth.effort;
+
+    const phases = [
+      { num: "01", name: "企画", done: ef.hasCore },
+      { num: "02", name: "採算", done: st.sellPrice > 0 && st.profit > 0 },
+      { num: "03", name: "試作", done: st.protoCount >= 1 },
+      { num: "04", name: "法規", done: st.doneChecks >= st.allChecks && st.allChecks > 0 },
+      { num: "05", name: "公開", done: Boolean(room.publicPreview || room.agreement?.agreed) }
+    ];
+    const firstUndoneIdx = phases.findIndex((p) => !p.done);
+    const curPhaseIdx = firstUndoneIdx >= 0 ? firstUndoneIdx : 4;
+
+    // 3) Tab 1: 『概要』
+    if (wsTab === "room") {
+      const origCalBtn = inner.querySelector("#wsCalBarBtn, [data-open-cal]");
+      const existingAiBar = container.querySelector("#enlabCloudAiBar");
+
+      const marginPct = st.sellPrice > 0 ? Math.round((st.profit / st.sellPrice) * 100) : 0;
+      const nextAct = !ef.hasCore
+        ? { label: "コンセプト", kind: "sqc", key: "concept" }
+        : !(st.sellPrice > 0 && st.profit > 0)
+          ? { label: "原価試算", kind: "board", key: bKeys.cost }
+          : st.protoCount < 1
+            ? { label: "A/B比較", kind: "board", key: bKeys.proto }
+            : st.doneChecks < st.allChecks
+              ? { label: "表示7項目", kind: "board", key: bKeys.legal }
+              : { label: "企画カルテ", kind: "sqc", key: "karte" };
+
+      const decisions = Array.isArray(room.decisionMemos) && room.decisionMemos.length
+        ? room.decisionMemos.slice(0, 2).map((d) => typeof d === "string" ? d : (d?.text || ""))
+        : (room.boardNotes || []).slice(0, 2).map((n) => n?.text || "");
+
+      inner.innerHTML = `
+        <div class="v50-st-wrap">
+          <section class="v50-st-kpis" aria-label="採算・進捗指標">
+            <button type="button" class="v50-st-kpi" data-st-open-board="${SEC.escapeHtml(bKeys.cost)}">
+              <small>売価</small>
+              <strong>${st.sellPrice > 0 ? `¥${st.sellPrice.toLocaleString()}` : "未設定"}</strong>
+            </button>
+            <button type="button" class="v50-st-kpi" data-st-open-board="${SEC.escapeHtml(bKeys.cost)}">
+              <small>原価</small>
+              <strong>¥${st.totalCost.toLocaleString()}</strong>
+            </button>
+            <button type="button" class="v50-st-kpi ${st.sellPrice > 0 ? (st.profit > 0 ? "is-pos" : "is-neg") : ""}" data-st-open-board="${SEC.escapeHtml(bKeys.cost)}">
+              <small>粗利</small>
+              <strong>${st.sellPrice > 0 ? `¥${st.profit.toLocaleString()}(${marginPct}%)` : "—"}</strong>
+            </button>
+            <button type="button" class="v50-st-kpi" data-st-goto-tab="roadmap">
+              <small>R&amp;D</small>
+              <strong>${growth.score}%</strong>
+            </button>
+          </section>
+
+          <section class="v50-st-stepper" aria-label="開発工程">
+            ${phases.map((p, idx) => `
+              <button type="button" class="v50-st-step ${p.done ? "is-done" : idx === curPhaseIdx ? "is-cur" : ""}" data-st-goto-tab="roadmap">
+                <small>${p.num}</small>
+                <span>${p.name}</span>
+              </button>
+            `).join("")}
+          </section>
+
+          <section class="v50-st-sheet">
+            <div class="v50-st-row">
+              <span class="v50-st-key">次の一手</span>
+              <span class="v50-st-val">${SEC.escapeHtml(nextAct.label)}</span>
+              <button type="button" class="v50-st-act is-dark" data-st-next-kind="${nextAct.kind}" data-st-next-key="${SEC.escapeHtml(nextAct.key)}">
+                開く ${stSvg("arrowRight", 12)}
+              </button>
+            </div>
+            <div class="v50-st-row">
+              <span class="v50-st-key">目標日</span>
+              <span class="v50-st-val">${SEC.escapeHtml(room.targetDate || "未設定")}</span>
+              <button type="button" class="v50-st-act" id="v52CalTriggerBtn">${stSvg("clock", 12)} 予定</button>
+            </div>
+            <div class="v50-st-row">
+              <span class="v50-st-key">試作・票</span>
+              <span class="v50-st-val">A/B ${st.protoCount}件 · 投票 ${ef.totalVoices}票</span>
+              <button type="button" class="v50-st-act" data-st-goto-tab="roadmap">発想</button>
+            </div>
+            <div class="v50-st-row">
+              <span class="v50-st-key">決定メモ</span>
+              <span class="v50-st-val">${decisions.filter(Boolean).length ? SEC.escapeHtml(decisions.filter(Boolean).join(" / ")) : "未記録"}</span>
+              <button type="button" class="v50-st-act" data-st-open-sqc="karte">企画書</button>
+            </div>
+          </section>
+
+          <div id="v52StudioAiSlot"></div>
+        </div>
+      `;
+
+      if (existingAiBar) {
+        inner.querySelector("#v52StudioAiSlot")?.appendChild(existingAiBar);
+      }
+
+      inner.querySelector("#v52CalTriggerBtn")?.addEventListener("click", () => {
+        if (origCalBtn) { origCalBtn.disabled = false; origCalBtn.click(); }
+        else if (typeof openAddCalEventModal === "function") openAddCalEventModal(thread, room);
+        else { wsTab = "detail"; renderEnlab(); }
+      });
+      inner.querySelectorAll("[data-st-open-board]").forEach((b) => {
+        b.addEventListener("click", () => openBoardDetailModal(thread.id, room.id, b.getAttribute("data-st-open-board")));
+      });
+      inner.querySelectorAll("[data-st-open-sqc]").forEach((b) => {
+        b.addEventListener("click", () => openStealthQcModal(thread, room, b.getAttribute("data-st-open-sqc")));
+      });
+      inner.querySelectorAll("[data-st-goto-tab]").forEach((b) => {
+        b.addEventListener("click", () => { wsTab = b.getAttribute("data-st-goto-tab") || "roadmap"; renderEnlab(); });
+      });
+      inner.querySelector("[data-st-next-kind]")?.addEventListener("click", (e) => {
+        const kind = e.currentTarget.getAttribute("data-st-next-kind");
+        const key = e.currentTarget.getAttribute("data-st-next-key");
+        if (kind === "sqc") openStealthQcModal(thread, room, key);
+        else openBoardDetailModal(thread.id, room.id, key);
+      });
+      polishStudioDomNodes(container);
+      return;
+    }
+
+    // 4) Tab 3: 『発想』
+    if (wsTab === "roadmap") {
+      const subSwitchBtns = Array.from(inner.querySelectorAll("button")).filter((b) => {
+        const t = (b.textContent || "").trim();
+        return /(攻略|マップ|ロードマップ|やること|タスク|分岐|多数決|投票)/.test(t) && !/チーム多数決/.test(t);
+      });
+
+      subSwitchBtns.forEach((b) => {
+        const t = b.textContent || "";
+        if (/マップ|攻略|ロードマップ/.test(t)) b.textContent = "工程";
+        else if (/やること|タスク/.test(t)) b.textContent = `タスク(${(room.todos || []).filter((x) => !x.done).length})`;
+        else if (/多数決|分岐|投票/.test(t)) b.textContent = `投票(${(room.polls || []).length})`;
+      });
+
+      const isMapSubView = Boolean(
+        inner.textContent?.includes("AREA 1") ||
+        inner.textContent?.includes("ひらめき付箋") ||
+        inner.textContent?.includes("タネの森")
+      );
+      if (!isMapSubView) {
+        polishStudioDomNodes(container);
+        return;
+      }
+
+      const liveOrigBtns = {};
+      inner.querySelectorAll("button, [role='button']").forEach((el) => {
+        const txt = (el.textContent || "").trim();
+        if (/突破して次へ|攻略|やること|タスク\(/.test(txt)) return;
+        if (/付箋/.test(txt)) liveOrigBtns.notes = el;
+        else if (/市場|ターゲット/.test(txt)) liveOrigBtns.market = el;
+        else if (/シード/.test(txt)) liveOrigBtns.seed = el;
+        else if (/原価/.test(txt)) liveOrigBtns.cost = el;
+        else if (/勝ち筋/.test(txt)) liveOrigBtns.pos = el;
+        else if (/逆算/.test(txt)) liveOrigBtns.tree = el;
+        else if (/試作|A\/B/i.test(txt)) liveOrigBtns.proto = el;
+        else if (/なぜ|モヤモヤ/.test(txt)) liveOrigBtns.why = el;
+        else if (/表示|法規/.test(txt)) liveOrigBtns.legal = el;
+      });
+
+      const isDetail = _v50StudioDensity === "detail";
+      const phaseBlocks = [
+        {
+          num: "01", title: "企画・構想",
+          tools: [
+            { icon: "compass",  label: "コンセプト", done: Boolean(room.stealthQc?.conceptCore?.whenWho), sqc: "concept", basic: true },
+            { icon: "fileText", label: "付箋メモ",   done: (room.boardNotes || []).length > 0, mark: (room.boardNotes || []).length || "", slot: "notes", fb: bKeys.notes, basic: true },
+            { icon: "users",    label: "ターゲット", done: Boolean(room.marketPos?.target), slot: "market", fb: bKeys.market, basic: true },
+            { icon: "bolt",     label: "独自ズラし", done: Boolean(room.stealthQc?.shiftAngle), sqc: "shift", basic: false },
+            { icon: "spark",    label: "王道シード", done: false, slot: "seed", fb: bKeys.seed, basic: false }
+          ]
+        },
+        {
+          num: "02", title: "原価・採算",
+          tools: [
+            { icon: "sliders", label: "原価試算", done: st.sellPrice > 0, mark: st.sellPrice > 0 ? `¥${st.sellPrice}` : "", slot: "cost", fb: bKeys.cost, basic: true },
+            { icon: "chart",   label: "価格比較", done: Boolean(room.marketPos?.competitors), slot: "pos", fb: bKeys.pos, basic: false },
+            { icon: "clock",   label: "逆算日程", done: Boolean(room.targetDate), slot: "tree", fb: bKeys.tree, basic: false }
+          ]
+        },
+        {
+          num: "03", title: "試作・検証",
+          tools: [
+            { icon: "lab",     label: "A/B比較",  done: st.protoCount > 0, mark: st.protoCount || "", slot: "proto", fb: bKeys.proto, basic: true },
+            { icon: "search",  label: "要因点検", done: ef.drawerChecks > 0, mark: ef.drawerChecks || "", sqc: "drawers", basic: true },
+            { icon: "refresh", label: "深掘分析", done: (room.whyList || []).length > 0, slot: "why", fb: bKeys.why, basic: false }
+          ]
+        },
+        {
+          num: "04", title: "表示・法規",
+          tools: [
+            { icon: "check",  label: "表示7項目", done: st.doneChecks >= st.allChecks && st.allChecks > 0, mark: `${st.doneChecks}/${st.allChecks}`, slot: "legal", fb: bKeys.legal, basic: true },
+            { icon: "shield", label: "品質防衛",  done: ef.shieldCount >= 3, mark: ef.shieldCount ? `${ef.shieldCount}/5` : "", sqc: "karte", basic: false }
+          ]
+        },
+        {
+          num: "05", title: "公開・合意",
+          tools: [
+            { icon: "box",      label: "アトリエ",  done: st.visibleMenu > 0, gotoTab: "atelier", basic: true },
+            { icon: "fileText", label: "企画カルテ", done: ef.total >= 50, sqc: "karte", basic: true },
+            { icon: "gear",     label: "公開・合意", done: Boolean(room.publicPreview || room.agreement?.agreed), gotoTab: "detail", basic: true }
+          ]
+        }
+      ];
+
+      inner.innerHTML = `
+        <div class="v50-st-wrap">
+          <div class="v50-st-bar">
+            <div id="v50SubSegMount"></div>
+            <div class="v50-st-seg" role="tablist" aria-label="表示密度">
+              <button type="button" class="v50-st-segbtn ${!isDetail ? "active" : ""}" data-st-density="basic">基本</button>
+              <button type="button" class="v50-st-segbtn ${isDetail ? "active" : ""}" data-st-density="detail">詳細</button>
+            </div>
+          </div>
+
+          ${phaseBlocks.map((pb) => {
+            const visibleTools = pb.tools.filter((t) => isDetail || t.basic);
+            return `
+              <section class="v50-st-phase">
+                <div class="v50-st-phead">
+                  <div style="display:flex;align-items:center;gap:7px;">
+                    <span class="v50-st-pnum">${pb.num}</span>
+                    <strong class="v50-st-ptitle">${pb.title}</strong>
+                  </div>
+                </div>
+                <div class="v50-st-tools">
+                  ${visibleTools.map((t) => {
+                    const attr = t.sqc
+                      ? `data-st-sqc="${t.sqc}"`
+                      : t.gotoTab
+                        ? `data-st-tab="${t.gotoTab}"`
+                        : `data-st-slot="${t.slot}" data-st-fb="${SEC.escapeHtml(t.fb || t.slot)}"`;
+                    const markTxt = t.mark ? String(t.mark) : (t.done ? "✓" : "");
+                    return `
+                      <button type="button" class="v50-st-tool ${t.done ? "is-done" : ""}" ${attr}>
+                        <span class="v50-st-tool-lbl">${stSvg(t.icon, 14)} <span>${t.label}</span></span>
+                        <span class="v50-st-mark">${SEC.escapeHtml(markTxt)}</span>
+                      </button>
+                    `;
+                  }).join("")}
+                </div>
+              </section>
+            `;
+          }).join("")}
+        </div>
+      `;
+
+      const mountEl = inner.querySelector("#v50SubSegMount");
+      if (mountEl && subSwitchBtns.length >= 2) {
+        const seg = document.createElement("div");
+        seg.className = "v50-st-seg";
+        subSwitchBtns.slice(0, 3).forEach((btn) => {
+          btn.className = `v50-st-segbtn ${btn.classList.contains("active") || /工程/.test(btn.textContent || "") ? "active" : ""}`;
+          seg.appendChild(btn);
+        });
+        mountEl.replaceWith(seg);
+      }
+
+      inner.querySelectorAll("[data-st-density]").forEach((b) => {
+        b.addEventListener("click", () => {
+          _v50StudioDensity = b.getAttribute("data-st-density") === "detail" ? "detail" : "basic";
+          renderEnlab();
+        });
+      });
+      inner.querySelectorAll("[data-st-sqc]").forEach((b) => {
+        b.addEventListener("click", () => openStealthQcModal(thread, room, b.getAttribute("data-st-sqc")));
+      });
+      inner.querySelectorAll("[data-st-tab]").forEach((b) => {
+        b.addEventListener("click", () => {
+          wsTab = b.getAttribute("data-st-tab") || "atelier";
+          renderEnlab();
+        });
+      });
+      inner.querySelectorAll("[data-st-slot]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const slot = b.getAttribute("data-st-slot") || "";
+          const fbKey = b.getAttribute("data-st-fb") || slot;
+          const origEl = liveOrigBtns[slot];
+          if (origEl) {
+            origEl.disabled = false;
+            origEl.removeAttribute("disabled");
+            origEl.click();
+          }
+          setTimeout(() => {
+            const anyOpen = Array.from(document.querySelectorAll("[id*='modal' i], .modal-backdrop, .modal-overlay, .modal, [role='dialog']"))
+              .some((m) => !m.hidden && !m.closest("[hidden]") && getComputedStyle(m).display !== "none" && m.getBoundingClientRect().height > 60);
+            if (!anyOpen) openBoardDetailModal(thread.id, room.id, fbKey);
+          }, 25);
+        });
+      });
+      polishStudioDomNodes(container);
+      return;
+    }
+
+    // 5) Tab 2(トーク) / Tab 4(アトリエ) / Tab 5(設定): リスナーを一切壊さず絵文字除去＆短語化
+    polishStudioDomNodes(container);
+  }
+    // === [v5.0-STUDIO-ENGINE-END] ===
 
 
   const GENRE_OPTIONS = Object.freeze([
@@ -487,7 +843,7 @@
         reward: "💰 もうけ力 大UP"
       },
       sideNodes: [
-        { board: "posmap", icon: "🎯", title: "勝ち筋マップ",   method: "散布図",   reward: "💰 もうけ力" },
+        { board: "posmap", icon: "", title: "勝ち筋マップ",   method: "散布図",   reward: "💰 もうけ力" },
         { board: "tree",   icon: "🌿", title: "ゴール逆算ツリー", method: "系統図法", reward: "💰 もうけ力" }
       ]
     },
@@ -743,15 +1099,15 @@
     const score = effort.total;
 
     let lv = 1;
-    let rank = { key: "seed", label: "🌱 やさしい進行中", nextTarget: 20 };
+    let rank = { key: "seed", label: "PHASE 01", nextTarget: 20 };
     if (score >= 80 && hasAdoptedProto && doneChecks === allChecks && sellPrice > totalCost) {
-      lv = 5; rank = { key: "master", label: "👑 本格R&Dマスター", nextTarget: 100 };
+      lv = 5; rank = { key: "master", label: "STUDIO MASTER", nextTarget: 100 };
     } else if (score >= 55) {
-      lv = 4; rank = { key: "bloom", label: "🔥 むずかしい挑戦中", nextTarget: 80 };
+      lv = 4; rank = { key: "bloom", label: "PHASE 04", nextTarget: 80 };
     } else if (score >= 35) {
-      lv = 3; rank = { key: "bud", label: "🌿 ふつう実践中", nextTarget: 55 };
+      lv = 3; rank = { key: "bud", label: "PHASE 03", nextTarget: 55 };
     } else if (score >= 20) {
-      lv = 2; rank = { key: "sprout", label: "🌿 ふつう解放済", nextTarget: 35 };
+      lv = 2; rank = { key: "sprout", label: "PHASE 02", nextTarget: 35 };
     }
 
     const nodeCleared = {
@@ -919,23 +1275,21 @@
     }
   ]);
 
+  // === [v5.0-STUDIO-AIBAR-START] ===
   function scanMissingRoomDataForAi(room) {
     const sq = room?.stealthQc || {};
     const cc = sq.conceptCore || {};
     const missing = [];
-    let readiness = 38;
+    let readiness = 40;
 
-    const hasConcept = Boolean((cc.whenWho && cc.pain) || room?.marketPos?.target || (room?.boardNotes || []).length >= 2);
-    if (hasConcept) readiness += 22;
-    else missing.push({ key: "concept", label: "誰のどんな瞬間に届けるか（コンセプトの芯）", action: "sqc_concept" });
+    if ((cc.whenWho && cc.pain) || room?.marketPos?.target || (room?.boardNotes || []).length >= 2) readiness += 20;
+    else missing.push({ key: "concept", label: "コンセプト", action: "sqc_concept" });
 
-    const hasPrice = Number(room?.cost?.priceYen || 0) > 0 && ((room?.menuBoard?.items || []).length >= 1 || Number(room?.cost?.materialYen || 0) > 0);
-    if (hasPrice) readiness += 20;
-    else missing.push({ key: "price", label: "想定売価・原価メモ", action: "board_cost" });
+    if (Number(room?.cost?.priceYen || 0) > 0 && ((room?.menuBoard?.items || []).length >= 1 || Number(room?.cost?.materialYen || 0) > 0)) readiness += 20;
+    else missing.push({ key: "price", label: "原価試算", action: "board_cost" });
 
-    const hasShift = Boolean(sq.shiftAngle || room?.marketPos?.competitors || room?.marketPos?.reason);
-    if (hasShift) readiness += 20;
-    else missing.push({ key: "shift", label: "既存品との『ズラし軸』・ライバル設定", action: "sqc_shift" });
+    if (sq.shiftAngle || room?.marketPos?.competitors || room?.marketPos?.reason) readiness += 18;
+    else missing.push({ key: "shift", label: "独自ズラし", action: "sqc_shift" });
 
     return { readiness: Math.min(98, readiness), missing };
   }
@@ -943,37 +1297,31 @@
   function openLabBoostPassModal(cred) {
     const affList = STORE.getAffiliateCatalog ? STORE.getAffiliateCatalog("maker") : [];
     openSafeModal(
-      "🚀 ラボ・ブーストパス ＆ 開業インフラ案内",
+      "開業資材・ブースト枠",
       `
-        <div style="display:grid;gap:11px;">
-          <div class="card" style="padding:12px 13px;background:linear-gradient(145deg,#FFFDF9,#FFF4EB);border:2px solid #C85A17;display:grid;gap:6px;">
+        <div style="display:grid;gap:10px;">
+          <div class="card" style="padding:11px 12px;display:grid;gap:5px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:14.5px;color:#7C2D12;">🎫 ラボ・ブーストパス（ライト 月額¥500 目安）</strong>
-              <span class="pill pill-wood">現在: ${SEC.escapeHtml((cred?.planTier || "free").toUpperCase())}</span>
+              <strong style="font-size:13.5px;">ブーストパス（月額¥500目安）</strong>
+              <span class="pill">${SEC.escapeHtml((cred?.planTier || "free").toUpperCase())}</span>
             </div>
-            <div style="font-size:12.5px;line-height:1.55;">
-              ・AIパートナー枠が <strong>毎日5pt ➔ 毎日25pt（上位R&amp;Dモデル対応）</strong> に増量<br/>
-              ・農水省市況×献立ニーズ連動の<strong>『今週の狙い目テーマ裏データ』</strong>優先配信<br/>
-              ・消費者庁リコール傾向に基づく<strong>食品表示＆3販路採算カルテ出力</strong>
-            </div>
-            <div class="muted-text" style="font-size:11px;">※登録500人＋10品マイルストーン達成まで無料β枠（毎日5pt／月30pt）でお試しいただけます。</div>
+            <div style="font-size:12px;line-height:1.5;">AI枠 5pt 25pt/日 ・ 市況テーマ優先配信</div>
+            <div class="muted-text" style="font-size:10.5px;">※500人＋10品達成まで無料β枠で稼働中</div>
           </div>
-
-          <div class="card" style="padding:11px 12px;display:grid;gap:8px;">
+          <div class="card" style="padding:11px 12px;display:grid;gap:7px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:13px;">📦 3cm小ロット開発・マルシェ開業の定番道具</strong>
+              <strong style="font-size:12.5px;">3cm資材・決済ツール</strong>
               <span class="muted-text" style="font-size:10.5px;">※PRを含みます</span>
             </div>
             ${affList.map((it) => `
               <a href="${SEC.escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer sponsored"
                  data-aff-cat-id="${SEC.escapeHtml(it.id)}"
-                 style="display:grid;gap:2px;padding:9px 10px;border-radius:11px;border:1.5px solid var(--line);background:#FAF8F4;text-decoration:none;color:var(--ink);">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                  <span class="season-badge is-orange">${SEC.escapeHtml(it.badge)}</span>
-                  <span style="font-size:11px;font-weight:900;color:#7C2D12;">詳細を見る ↗</span>
+                 style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;border:1px solid #CBD5E1;background:#F8FAFC;text-decoration:none;color:#0F172A;">
+                <div style="min-width:0;flex:1;">
+                  <span class="pill" style="font-size:10px;">${SEC.escapeHtml(it.badge)}</span>
+                  <strong style="font-size:12px;display:block;margin-top:2px;">${SEC.escapeHtml(it.title)}</strong>
                 </div>
-                <strong style="font-size:12.5px;margin-top:2px;">${SEC.escapeHtml(it.title)}</strong>
-                <span class="muted-text" style="font-size:11px;line-height:1.4;">${SEC.escapeHtml(it.benefit)}</span>
+                <span style="font-size:11px;font-weight:900;white-space:nowrap;">開く ↗</span>
               </a>
             `).join("")}
           </div>
@@ -981,9 +1329,7 @@
       `,
       (b) => {
         b.querySelectorAll("[data-aff-cat-id]").forEach((a) => {
-          a.addEventListener("click", () => {
-            STORE.recordAffiliateClick?.(a.getAttribute("data-aff-cat-id"), "enlab");
-          });
+          a.addEventListener("click", () => STORE.recordAffiliateClick?.(a.getAttribute("data-aff-cat-id"), "enlab"));
         });
       }
     );
@@ -997,79 +1343,61 @@
     const bar = document.createElement("section");
     bar.id = "enlabCloudAiBar";
     bar.className = "card";
-    bar.style.cssText = "padding:11px 13px;margin:6px 0;background:#F4F8F5;border:1.5px solid #BFD3C6;display:grid;gap:8px;";
+    bar.style.cssText = "padding:10px 12px;margin:4px 0;background:#FFFFFF;border:1px solid #CBD5E1;border-radius:8px;display:grid;gap:8px;";
 
     const cred = await (STORE.getAiCreditStatus?.(false) || Promise.resolve({ dailyRemainingPt: 5, dailyLimitPt: 5, planTier: "free" }));
     bar.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-        <strong style="font-size:12.5px;color:#1F3A2C;">🤖 個人専用R&amp;D AIパートナー（事前スキャン連動）</strong>
+        <strong style="font-size:12px;color:#0F172A;display:inline-flex;align-items:center;gap:5px;">
+          ${stSvg("cpu", 14)} AI査定
+        </strong>
         <div style="display:flex;gap:5px;align-items:center;">
-          <span class="season-badge ${scan.readiness >= 80 ? "is-green" : "is-orange"}">回答精度 ${scan.readiness}%</span>
-          <span class="season-badge is-green" id="enlabAiCredBadge">残り ${cred.dailyRemainingPt ?? 5}/${cred.dailyLimitPt ?? 5} pt</span>
+          <span class="pill" style="font-size:10.5px;">精度 ${scan.readiness}%</span>
+          <span class="pill" style="font-size:10.5px;" id="enlabAiCredBadge">残 ${cred.dailyRemainingPt ?? 5}pt</span>
+          <button type="button" class="v50-st-act" id="enlabOpenBoostPassBtn" style="height:24px;font-size:10.5px;">資材・PR</button>
         </div>
       </div>
-      ${scan.missing.length ? `
-        <div style="font-size:11px;color:#7C2D12;background:#FFF4EB;border:1px solid #F3C6A3;padding:6px 9px;border-radius:9px;font-weight:800;">
-          💡 1ptを最高精度で使うヒント：先に「${SEC.escapeHtml(scan.missing[0].label)}」を埋めると95点級の具体策が出せます！
-        </div>
-      ` : `
-        <div style="font-size:11px;color:#065F46;background:#ECFDF5;padding:5px 9px;border-radius:9px;font-weight:800;">
-          ✨ データ充填バッチリ！あなたの性格診断と開発ログに合わせた専用プロンプトで神回答を出せます
-        </div>
-      `}
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:6px;">
-        <button type="button" class="season-btn-sm" id="enlabAiIdeaBtn" style="font-weight:800;background:#fff;">💡 3cm突破・企画査定 (1pt)</button>
-        <button type="button" class="season-btn-sm" id="enlabAiAtelierBtn" style="font-weight:800;background:#fff;">✍️ アトリエ紹介下書き (1pt)</button>
-        <button type="button" class="season-btn-sm" id="enlabAiLegalBtn" style="font-weight:800;background:#fff;">⚖️ 法規・アレルゲン点検 (1pt)</button>
-      </div>
-      <div style="display:flex;justify-content:flex-end;">
-        <button type="button" class="v3-mini-act" id="enlabOpenBoostPassBtn" style="padding:3px 10px;">🚀 ブーストパス ＆ 3cm開業資材カタログを見る</button>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
+        <button type="button" class="v50-st-tool" id="enlabAiIdeaBtn" style="justify-content:center;">企画 1pt</button>
+        <button type="button" class="v50-st-tool" id="enlabAiAtelierBtn" style="justify-content:center;">文案 1pt</button>
+        <button type="button" class="v50-st-tool" id="enlabAiLegalBtn" style="justify-content:center;">法規 1pt</button>
       </div>
     `;
 
     const hostBtn = container.querySelector("#wsTogglePublicBtn");
-    if (hostBtn && hostBtn.parentElement) {
-      hostBtn.parentElement.insertBefore(bar, hostBtn);
-    } else {
-      container.appendChild(bar);
-    }
+    if (hostBtn && hostBtn.parentElement) hostBtn.parentElement.insertBefore(bar, hostBtn);
+    else container.appendChild(bar);
 
     const updateBadge = (c) => {
       const el = bar.querySelector("#enlabAiCredBadge");
-      if (el && c) el.textContent = `残り ${c.dailyRemainingPt}/${c.dailyLimitPt} pt`;
+      if (el && c) el.textContent = `残 ${c.dailyRemainingPt}pt`;
     };
 
-    // TEAM_ONLY（具体的な原価円・秘密の配合比率）は物理除外し、無次元バンド＋4層パーソナル文脈へ安全変換
     const buildSafePersonalPromptContext = () => {
       const prof = STORE.getProfile?.() || {};
-      const diag = prof.diag_type || "実践バランス派";
+      const diag = prof.diag_type || "実践派";
       const sq = room.stealthQc || {};
       const cc = sq.conceptCore || {};
       const dr = sq.drawers4 || {};
       const c = room.cost || {};
       const tot = Number(c.materialYen || 0) + Number(c.packageYen || 0) + Number(c.processYen || 0);
       const sell = Number(c.priceYen || 0);
-      const costHealthBand = sell <= 0 ? "未設定" : (sell * 0.65 > tot) ? "3販路(手売り・通販・卸65%)すべて黒字クリア" : (sell > tot) ? "マルシェ黒字・通販送料/卸掛率は要改善" : "赤字ライン要見直し";
+      const costHealthBand = sell <= 0 ? "未設定" : (sell * 0.65 > tot) ? "3販路黒字" : (sell > tot) ? "手売り黒字・卸要調整" : "要見直し";
 
       return {
-        personalCoachProfile: {
-          userStance: diag,
-          areaFocus: prof.public_area || "関西・北河内",
-          coachingTone: /計画|緻密|論理/.test(diag) ? "忖度なし・数値と根拠重視のシャープなR&Dパートナー" : "熱量を引き出し次の一歩を具体化する実践パートナー"
-        },
+        personalCoachProfile: { userStance: diag, areaFocus: prof.public_area || "関西・北河内" },
         title: room.title || "",
         genre: room.genre || "加工食品",
         stepShort: room.stepShort || "",
         targetDate: room.targetDate || "",
         conceptCoreSummary: [cc.whenWho, cc.pain, cc.shift].filter(Boolean).join(" / "),
         differentiationShift: sq.shiftAngle || room.marketPos?.reason || "",
-        bottleneckCategories: Object.entries(dr).filter(([k, v]) => k !== "memo" && Array.isArray(v) && v.length > 0).map(([k, v]) => `${k}(${v.length}件)`),
+        bottleneckCategories: Object.entries(dr).filter(([k, v]) => k !== "memo" && Array.isArray(v) && v.length > 0).map(([k, v]) => `${k}(${v.length})`),
         costHealthBand,
         publicNotesSample: (room.boardNotes || []).slice(0, 5).map((n) => String(n?.text || "").slice(0, 80)),
         currentCatchcopy: room.imageBoard?.catchcopy || "",
         currentIntro: room.imageBoard?.intro || "",
         menuNames: (room.menuBoard?.items || []).slice(0, 5).map((m) => `${m?.name || ""} ${m?.spec || ""}`.trim()),
-        audienceVoicesTop: (room.voiceCounts || []).slice(0, 3).map((v) => `${v.label}(${v.count})`),
         protoCount: (room.protoAB || []).length
       };
     };
@@ -1081,22 +1409,16 @@
         return;
       }
       openSafeModal(
-        "🎯 1ptを使う前の『神回答』事前スキャナー（0円）",
+        `事前スキャン（精度 ${latestScan.readiness}%）`,
         `
-          <div style="display:grid;gap:10px;">
-            <div class="card" style="padding:11px 12px;background:#FFF4EB;border:1.5px solid #C85A17;font-size:12.5px;line-height:1.55;">
-              <strong>今のままだと70点の一般的な回答になりやすい状態です（現在精度 ${latestScan.readiness}%）</strong><br/>
-              下の不足ピースを1つ埋めてから押すと、<strong>あなた専用の95点以上の突破口</strong>が出せます！
-            </div>
-            <div style="display:grid;gap:7px;">
-              ${latestScan.missing.map((m) => `
-                <button type="button" class="btn btn-primary btn-sm" style="justify-content:space-between;" data-prescan-fill="${m.action}">
-                  <span>✏️ ${SEC.escapeHtml(m.label)} を先に30秒で埋める</span>
-                  <span>開く ➔</span>
-                </button>
-              `).join("")}
-            </div>
-            <button type="button" class="btn btn-soft btn-sm" id="prescanForceRunBtn">このまま今の情報でAIを実行する (1pt消費)</button>
+          <div style="display:grid;gap:8px;">
+            ${latestScan.missing.map((m) => `
+              <button type="button" class="btn btn-primary btn-sm" style="justify-content:space-between;" data-prescan-fill="${m.action}">
+                <span>${SEC.escapeHtml(m.label)} を入力</span>
+                <span>開く</span>
+              </button>
+            `).join("")}
+            <button type="button" class="btn btn-soft btn-sm" id="prescanForceRunBtn">このまま実行 (1pt)</button>
           </div>
         `,
         (b) => {
@@ -1123,33 +1445,32 @@
       const btn = ev.currentTarget;
       guardBefore1Pt(async () => {
         btn.disabled = true;
-        btn.textContent = "💡 専用プロンプトで査定中...";
+        btn.textContent = "査定中...";
         const res = await STORE.callAiGateway?.("enlab_idea", buildSafePersonalPromptContext());
         btn.disabled = false;
-        btn.textContent = "💡 3cm突破・企画査定 (1pt)";
-        if (!res?.ok) return SHELL.showToast(res?.message || "AI呼び出しに失敗しました");
+        btn.textContent = "企画 1pt";
+        if (!res?.ok) return SHELL.showToast(res?.message || "エラー");
         updateBadge(res.credit);
         const d = res.data || {};
         openSafeModal(
-          "💡 専任ビルダーAI：あなた専用の3cm突破＆採算プラン",
+          "3cm企画査定",
           `
-            <div style="display:grid;gap:10px;font-size:13px;line-height:1.6;">
-              <div class="card" style="padding:10px 12px;background:#fffbf5;">
-                <strong style="color:#7c2d12;">✨ 突破企画：${SEC.escapeHtml(String(d.ideaTitle || ""))}</strong>
-                <p style="margin:6px 0 0;">📦 <strong>3cm包材・初回ロット設計：</strong><br/>${SEC.escapeHtml(String(d.packAndLotPlan || ""))}</p>
-                <p style="margin:6px 0 0;">⏱️ <strong>今日10分の一歩：</strong><br/>${SEC.escapeHtml(String(d.today10MinAction || ""))}</p>
+            <div style="display:grid;gap:10px;font-size:12.5px;line-height:1.6;">
+              <div class="card" style="padding:10px 12px;">
+                <strong>${SEC.escapeHtml(String(d.ideaTitle || ""))}</strong>
+                <p style="margin:6px 0 0;">${SEC.escapeHtml(String(d.packAndLotPlan || ""))}</p>
+                <p style="margin:6px 0 0;">${SEC.escapeHtml(String(d.today10MinAction || ""))}</p>
               </div>
-              ${d.cheerMessage ? `<div class="muted-text" style="font-size:12px;">🐣 ${SEC.escapeHtml(String(d.cheerMessage))}</div>` : ""}
-              <button type="button" class="btn btn-primary btn-full" id="applyAiIdeaToNoteBtn">📌 付箋ボードへ追加する</button>
+              <button type="button" class="btn btn-primary btn-full" id="applyAiIdeaToNoteBtn">付箋へ保存</button>
             </div>
           `,
           (bodyEl) => {
             bodyEl.querySelector("#applyAiIdeaToNoteBtn")?.addEventListener("click", async () => {
               STORE.updateDevRoom(thread.id, room.id, {
-                addNote: { tone: "orange", text: `【AI突破策】${d.ideaTitle || ""}｜${d.packAndLotPlan || ""}`.slice(0, 155) }
+                addNote: { tone: "orange", text: `【AI査定】${d.ideaTitle || ""}｜${d.packAndLotPlan || ""}`.slice(0, 155) }
               });
               SHELL.closeModal();
-              SHELL.showToast("📌 付箋ボードに追加しました！");
+              SHELL.showToast("保存しました");
               await renderEnlab();
             });
           }
@@ -1161,24 +1482,23 @@
       const btn = ev.currentTarget;
       guardBefore1Pt(async () => {
         btn.disabled = true;
-        btn.textContent = "✍️ 紹介文を執筆中...";
+        btn.textContent = "作成中...";
         const res = await STORE.callAiGateway?.("enlab_atelier_draft", buildSafePersonalPromptContext());
         btn.disabled = false;
-        btn.textContent = "✍️ アトリエ紹介下書き (1pt)";
-        if (!res?.ok) return SHELL.showToast(res?.message || "AI呼び出しに失敗しました");
+        btn.textContent = "文案 1pt";
+        if (!res?.ok) return SHELL.showToast(res?.message || "エラー");
         updateBadge(res.credit);
         const d = res.data || {};
         openSafeModal(
-          "✍️ アトリエお品書き＆ストーリー下書き",
+          "紹介文案",
           `
-            <div style="display:grid;gap:10px;font-size:13px;line-height:1.6;">
-              <div class="card" style="padding:10px 12px;background:#faf8f4;display:grid;gap:6px;">
-                <div><strong>🏷️ 商品名案：</strong> ${SEC.escapeHtml(String(d.displayTitle || ""))}</div>
-                <div><strong>💬 12文字キャッチ：</strong> 「${SEC.escapeHtml(String(d.catchcopy || ""))}」</div>
-                <div><strong>📖 紹介ストーリー：</strong><br/>${SEC.escapeHtml(String(d.introStory || ""))}</div>
-                <div><strong>🍽️ おすすめの食べ方：</strong> ${SEC.escapeHtml(String(d.eatWayTip || ""))}</div>
+            <div style="display:grid;gap:10px;font-size:12.5px;line-height:1.6;">
+              <div class="card" style="padding:10px 12px;display:grid;gap:5px;">
+                <div><strong>品名：</strong>${SEC.escapeHtml(String(d.displayTitle || ""))}</div>
+                <div><strong>要旨：</strong>${SEC.escapeHtml(String(d.catchcopy || ""))}</div>
+                <div>${SEC.escapeHtml(String(d.introStory || ""))}</div>
               </div>
-              <button type="button" class="btn btn-primary btn-full" id="applyAiAtelierDraftBtn">✨ アトリエへ反映する</button>
+              <button type="button" class="btn btn-primary btn-full" id="applyAiAtelierDraftBtn">アトリエ反映</button>
             </div>
           `,
           (bodyEl) => {
@@ -1191,7 +1511,7 @@
                 }
               });
               SHELL.closeModal();
-              SHELL.showToast("✨ アトリエへ反映しました！");
+              SHELL.showToast("反映しました");
               await renderEnlab();
             });
           }
@@ -1202,33 +1522,30 @@
     bar.querySelector("#enlabAiLegalBtn")?.addEventListener("click", async (ev) => {
       const btn = ev.currentTarget;
       btn.disabled = true;
-      btn.textContent = "⚖️ 法規・アレルゲン点検中...";
+      btn.textContent = "点検中...";
       const res = await STORE.callAiGateway?.("legal_check", buildSafePersonalPromptContext());
       btn.disabled = false;
-      btn.textContent = "⚖️ 法規・アレルゲン点検 (1pt)";
-      if (!res?.ok) return SHELL.showToast(res?.message || "AI呼び出しに失敗しました");
+      btn.textContent = "法規 1pt";
+      if (!res?.ok) return SHELL.showToast(res?.message || "エラー");
       updateBadge(res.credit);
       const d = res.data || {};
       const issues = Array.isArray(d.detectedIssues) ? d.detectedIssues : [];
       const rems = Array.isArray(d.allergenReminders) ? d.allergenReminders : [];
       openSafeModal(
-        "⚖️ 法律確認者AI：食品表示・薬機法 赤ペン点検",
+        "表示・法規点検",
         `
           <div style="display:grid;gap:10px;font-size:12.5px;line-height:1.6;">
-            <span class="season-badge ${d.riskLevel === "ok" ? "is-green" : "is-orange"}">
-              判定：${d.riskLevel === "ok" ? "大きなNG表現なし" : "要確認ポイントあり"}
-            </span>
-            ${issues.length ? `<div class="card" style="padding:9px 11px;background:#fef2f2;border:1px solid #fecaca;"><strong>🚨 注意点：</strong><ul style="margin:4px 0 0;padding-left:18px;">${issues.map((x) => `<li>${SEC.escapeHtml(String(x))}</li>`).join("")}</ul></div>` : ""}
-            ${d.safeRewrite ? `<div class="card" style="padding:9px 11px;background:#ecfdf5;border:1px solid #a7f3d0;"><strong>✅ 安全な言い換え案：</strong><div style="margin-top:4px;">${SEC.escapeHtml(String(d.safeRewrite))}</div></div>` : ""}
-            ${rems.length ? `<div class="card" style="padding:9px 11px;background:#faf8f4;"><strong>🥜 アレルゲン重点確認：</strong><ul style="margin:4px 0 0;padding-left:18px;">${rems.map((x) => `<li>${SEC.escapeHtml(String(x))}</li>`).join("")}</ul></div>` : ""}
-            <div class="muted-text" style="font-size:11px;background:#f5f2ec;padding:8px;border-radius:8px;">
-              ※食品表示・法規確認の補助情報です。最終判断は所轄保健所へご確認ください。
-            </div>
+            <span class="pill">${d.riskLevel === "ok" ? "問題なし" : "要確認あり"}</span>
+            ${issues.length ? `<div class="card" style="padding:9px 11px;"><ul style="margin:0;padding-left:18px;">${issues.map((x) => `<li>${SEC.escapeHtml(String(x))}</li>`).join("")}</ul></div>` : ""}
+            ${d.safeRewrite ? `<div class="card" style="padding:9px 11px;"><strong>代替案：</strong>${SEC.escapeHtml(String(d.safeRewrite))}</div>` : ""}
+            ${rems.length ? `<div class="card" style="padding:9px 11px;"><ul style="margin:0;padding-left:18px;">${rems.map((x) => `<li>${SEC.escapeHtml(String(x))}</li>`).join("")}</ul></div>` : ""}
+            <div class="muted-text" style="font-size:10.5px;">※食品表示・法規確認の補助情報です。最終判断は所轄保健所へご確認ください。</div>
           </div>
         `
       );
     });
   }
+  // === [v5.0-STUDIO-AIBAR-END] ===
 
   function checkMidBossGate(room) {
     const checks = Array.isArray(room?.checks) ? room.checks : [];
@@ -1369,7 +1686,7 @@
             <p class="muted-text" style="margin:0;">「ご縁さがし」から相性の良いつくり手を見つけて、気軽な1対1トークから始めましょう。</p>
             <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary btn-sm" id="enlabGoSearchBtn">ご縁さがしを見る</button>
-              <button type="button" class="btn btn-soft btn-sm" id="enlabEmptySoloBtn">＋ 1人で開発を始める</button>
+              <button type="button" class="btn btn-soft btn-sm" id="enlabEmptySoloBtn">新規開発</button>
             </div>
           </div>
         `;
@@ -1397,7 +1714,7 @@
                     <div class="enlab-thread-preview">${SEC.escapeHtml(preview)}</div>
                     <div class="enlab-tl-badges">
                       <span class="enlab-type-badge ${isGroup ? "is-group" : ""}">${SEC.escapeHtml(typeLabel)}</span>
-                      ${devCnt > 0 ? `<span class="enlab-dev-count-badge">🧪 開発ルーム ${devCnt}件</span>` : ""}
+                      ${devCnt > 0 ? `<span class="enlab-dev-count-badge">開発ルーム ${devCnt}件</span>` : ""}
                     </div>
                   </div>
                 </button>
@@ -1464,7 +1781,7 @@
           <p style="margin:0;font-weight:800;">まだ進行中の開発ルームがありません</p>
           <p class="muted-text" style="margin:0;">右上の「＋ 1人で開発」ですぐ攻略マップを立ち上げるか、「ご縁さがし」から仲間を見つけましょう。</p>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" id="enlabEmptySoloBtn">＋ 1人で開発を始める</button>
+            <button type="button" class="btn btn-primary btn-sm" id="enlabEmptySoloBtn">新規開発</button>
             <button type="button" class="btn btn-soft btn-sm" id="enlabGoSearchBtn">ご縁さがしへ</button>
           </div>
         </div>
@@ -1485,7 +1802,7 @@
             const growth = evaluateRoomGrowth(rm);
             const daysLeft = rm.targetDate ? diffDaysFromToday(rm.targetDate) : null;
             const goalChip = daysLeft !== null
-              ? `<span class="enlab-type-badge">${daysLeft >= 0 ? `🎯 目標あと${daysLeft}日` : `🎯 目標 ${SEC.escapeHtml(rm.targetDate)}`}</span>`
+              ? `<span class="enlab-type-badge">${daysLeft >= 0 ? `目標あと${daysLeft}日` : `目標 ${SEC.escapeHtml(rm.targetDate)}`}</span>`
               : "";
             return `
               <article class="enlab-tl-card">
@@ -1497,7 +1814,7 @@
                       <span class="enlab-score-pill">${SEC.escapeHtml(growth.rank.label)}</span>
                       ${goalChip}
                     </div>
-                    <span class="enlab-tl-enter">開発室へ ➔</span>
+                    <span class="enlab-tl-enter">開発室へ</span>
                   </div>
                   <div class="enlab-tl-title">${SEC.escapeHtml(rm.title)}</div>
                 </button>
@@ -1530,7 +1847,7 @@
   }
 
   // ---------------------------------------------------------
-  // 5. 第2階層：LINE風トーク画面（2人以上）＋ 右上☰中央ポップアップ
+  // 5. 第2階層：LINE風トーク画面（2人以上）＋ 右上中央ポップアップ
   // ---------------------------------------------------------
   function buildLineChatTier2Html(thread, allThreads, currentUserId) {
     const msgs = thread.messages || [];
@@ -1548,7 +1865,7 @@
         <div class="enlab-center-backdrop" id="enlabCenterBackdrop">
           <div class="enlab-center-pop" role="dialog" aria-modal="true" aria-label="開発ルーム一覧">
             <div class="enlab-center-pop-head">
-              <strong style="font-size:15px;">🧪 開発ルーム一覧（${devRooms.length}件）</strong>
+              <strong style="font-size:15px;">開発ルーム一覧（${devRooms.length}件）</strong>
               <button type="button" class="icon-btn" id="enlabCenterPopClose" aria-label="閉じる">✕</button>
             </div>
             <div class="enlab-center-pop-body">
@@ -1564,7 +1881,7 @@
                               <span class="enlab-dev-count-badge">${SEC.escapeHtml(rm.stepLabel || "STEP 1：タネ")}</span>
                               <span class="enlab-score-pill">${SEC.escapeHtml(g.rank.label)}</span>
                             </div>
-                            <span class="muted-text" style="font-size:11px;font-weight:800;">${Number(rm.progressPct || 15)}% ➔</span>
+                            <span class="muted-text" style="font-size:11px;font-weight:800;">${Number(rm.progressPct || 15)}%</span>
                           </div>
                           <strong style="font-size:14px;color:var(--ink);">${SEC.escapeHtml(rm.title)}</strong>
                           <div class="enlab-prog-track"><i style="width:${Math.min(100, Number(rm.progressPct || 15))}%"></i></div>
@@ -1595,15 +1912,15 @@
           <button type="button" class="nav-back-pill" id="enlabLineBackBtn">← 戻る</button>
           <div class="enlab-line-title">${SEC.escapeHtml(thread.title)}</div>
           <button type="button" class="enlab-line-burger" id="enlabLineBurgerBtn" aria-label="開発ルーム一覧を開く">
-            <span>☰</span>
+            <span></span>
             ${devRooms.length > 0 ? `<span class="enlab-line-burger-cnt">${devRooms.length}</span>` : ""}
           </button>
         </div>
         <div class="enlab-spawn-bar">
           ${devRooms.length > 0
-            ? `<button type="button" class="btn btn-soft btn-sm" style="min-height:32px;padding:4px 10px;font-size:12px;" data-enter-ws="${SEC.escapeHtml(thread.id)}::${SEC.escapeHtml(devRooms[0].id)}">🧪 ${SEC.escapeHtml(devRooms[0].title.slice(0, 18))} を開く ➔</button>`
-            : `<span style="font-size:12px;font-weight:900;color:#7C2D12;">✨ 意気投合したら秘密の共同ルームへ</span>`}
-          <button type="button" class="btn btn-primary btn-sm" style="min-height:32px;padding:4px 12px;font-size:12px;" id="enlabLineSpawnRoomBtn">✨ このメンバーで開発ルームを開く</button>
+            ? `<button type="button" class="btn btn-soft btn-sm" style="min-height:32px;padding:4px 10px;font-size:12px;" data-enter-ws="${SEC.escapeHtml(thread.id)}::${SEC.escapeHtml(devRooms[0].id)}">${SEC.escapeHtml(devRooms[0].title.slice(0, 18))} を開く</button>`
+            : `<span></span>`}
+          <button type="button" class="btn btn-primary btn-sm" style="min-height:32px;padding:4px 12px;font-size:12px;" id="enlabLineSpawnRoomBtn">${window.ENJOY_SVG ? window.ENJOY_SVG.icon("lab", 13) : ""} 開発室作成</button>
         </div>
         <div class="enlab-line-scroll" id="enlabLineScroll">
           ${
@@ -1620,7 +1937,7 @@
                       `
                   )
                   .join("")
-              : `<div class="muted-text" style="text-align:center;padding:28px 10px;">まずは気軽に挨拶や雑談から始めましょう♪<br/>企画が浮かんだら右上の ☰ から開発ルームを作れます。</div>`
+              : `<div class="muted-text" style="text-align:center;padding:28px 10px;">まずは気軽に挨拶や雑談から始めましょう<br/>企画が浮かんだら右上メニューから開発ルームを作れます。</div>`
           }
         </div>
         <div class="enlab-line-composer">
@@ -1697,7 +2014,7 @@
             </span>
           </label>
         </div>
-        <button type="button" class="btn btn-primary btn-full" id="enlabNewRoomSubmit">🧪 開発ルームを立ち上げる</button>
+        <button type="button" class="btn btn-primary btn-full" id="enlabNewRoomSubmit">開発室作成</button>
       `,
       (bodyEl) => {
         bodyEl.querySelector("#enlabNewRoomSubmit")?.addEventListener("click", async () => {
@@ -1786,8 +2103,8 @@
           <div style="font-size:12px;font-weight:900;color:var(--accent);">
             ${
               room.targetDate
-                ? `🎯 販売目標日：${SEC.escapeHtml(room.targetDate)}（${daysLeft >= 0 ? `あと${daysLeft}日` : `${Math.abs(daysLeft)}日経過`}）`
-                : "🎯 販売目標日：未設定（設定すると逆算予定を自動作成）"
+                ? `販売目標日：${SEC.escapeHtml(room.targetDate)}（${daysLeft >= 0 ? `あと${daysLeft}日` : `${Math.abs(daysLeft)}日経過`}）`
+                : "販売目標日：未設定（設定すると逆算予定を自動作成）"
             }
           </div>
           ${
@@ -1890,52 +2207,6 @@
           <span class="enlab-boost-chip ${growth.score >= 45 ? "is-unlocked" : ""}">🏅 実践検証${growth.score >= 45 ? "済" : "(45pt〜)"}</span>
           <span class="enlab-boost-chip ${growth.score >= 70 ? "is-unlocked" : ""}">🏆 一等地ブースト${growth.score >= 70 ? "対象" : "(70pt〜)"}</span>
           <span class="enlab-boost-chip ${growth.lv === 5 ? "is-unlocked" : ""}">👑 本格R&amp;D認定${growth.lv === 5 ? "済" : "(80pt〜)"}</span>
-        </div>
-      </div>
-
-      <div class="enlab-tier3-bar" role="tablist" aria-label="開発モード3段階">
-        ${[
-          { id: "easy", icon: "🌱", label: "やさしい", sub: `基礎 ${growth.effort.easyPt}/20pt` },
-          { id: "normal", icon: "🌿", label: "ふつう", sub: `実践 +${growth.effort.normalPt}/35pt` },
-          { id: "hard", icon: "🔥", label: "むずかしい", sub: `本格R&D +${growth.effort.hardPt}/45pt` }
-        ].map((t) => {
-          const unlocked = isRdTierUnlocked(t.id, _liveRdLicense) || growth.score >= (t.id === "hard" ? 45 : 16);
-          const curTier = _liveRdLicense?.unlockedAll ? (room.rdTier || "hard") : (room.rdTier || "easy");
-          return `
-            <button type="button" class="enlab-tier3-btn ${curTier === t.id ? "active" : ""} ${unlocked ? "" : "is-locked"}" data-rd-tier="${t.id}">
-              <strong>${t.icon} ${t.label} ${unlocked ? "" : "🔒"}</strong>
-              <small>${SEC.escapeHtml(t.sub)}</small>
-            </button>
-          `;
-        }).join("")}
-      </div>
-
-      <div class="enlab-ws-card" style="padding:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-          <strong style="font-size:13px;">🧭 実践ラボ・思考の引き出し（専門用語ゼロで本格分析）</strong>
-          <span class="enlab-score-pill">本気度 ${growth.score} / 100pt</span>
-        </div>
-        <div class="enlab-sqc-grid">
-          <button type="button" class="enlab-sqc-btn" data-open-sqc="concept">
-            <strong>💡 コンセプトの芯</strong>
-            <small>誰の・どんな瞬間をどう変える？</small>
-          </button>
-          <button type="button" class="enlab-sqc-btn" data-open-sqc="shift">
-            <strong>⚡ 勝てる「ズラし」</strong>
-            <small>${SEC.escapeHtml(room.stealthQc?.shiftAngle ? `選択中: ${room.stealthQc.shiftAngle.slice(0, 12)}` : "3cm平袋・塩系反転など")}</small>
-          </button>
-          <button type="button" class="enlab-sqc-btn" data-open-sqc="drawers">
-            <strong>🔍 4つの引き出し</strong>
-            <small>包材・素材・手間・相棒の詰まり分解</small>
-          </button>
-          <button type="button" class="enlab-sqc-btn" data-open-sqc="karte">
-            <strong>🛡️ 落とし穴 ＆ 📄カルテ</strong>
-            <small>先回り品質防衛と1枚企画書出力</small>
-          </button>
-        </div>
-        <div class="enlab-carry-q">
-          <strong>💭 今日の持ち帰りクエスチョン：</strong><br/>
-          ${SEC.escapeHtml(growth.effort.carryQuestion)}
         </div>
       </div>
 
@@ -2072,7 +2343,7 @@
             <strong style="font-size:13px;">熟度 ${growth.score} pt</strong>
           </div>
           <span style="font-size:11.5px;opacity:0.9;font-weight:800;">
-            ${daysLeft !== null ? `🎯 発売まであと ${Math.max(0, daysLeft)} 日` : `NEXT Lvまであと ${nextPt}pt`}
+            ${daysLeft !== null ? `発売まであと ${Math.max(0, daysLeft)} 日` : `NEXT Lvまであと ${nextPt}pt`}
           </span>
         </div>
         <div class="enlab-rm-exp-track"><i style="width:${growth.score}%"></i></div>
@@ -2206,7 +2477,7 @@
                   </div>
                   ${
                     isCurrent && curIdx < 4
-                      ? `<button type="button" class="enlab-ws-pill-btn is-accent" data-set-step="${curIdx + 1}">突破して次へ ➔</button>`
+                      ? `<button type="button" class="enlab-ws-pill-btn is-accent" data-set-step="${curIdx + 1}">突破して次へ</button>`
                       : ""
                   }
                 </div>
@@ -2373,7 +2644,7 @@
           </div>
 
           <div class="enlab-proof-strip">
-            <span class="enlab-proof-tag">🧪 試作記録 ${growth.stats.protoCount}回</span>
+            <span class="enlab-proof-tag">試作記録 ${growth.stats.protoCount}回</span>
             <span class="enlab-proof-tag">📋 法規点検 ${growth.stats.doneChecks}/${growth.stats.allChecks}</span>
             <span class="enlab-proof-tag">🔒 原価・配合は自動除外</span>
           </div>
@@ -2929,7 +3200,7 @@
           }
 
           <div class="enlab-proof-strip">
-            <span class="enlab-proof-tag">🧪 試作記録 ${growth.stats.protoCount}回</span>
+            <span class="enlab-proof-tag">試作記録 ${growth.stats.protoCount}回</span>
             <span class="enlab-proof-tag">📋 法規点検 ${growth.stats.doneChecks}/${growth.stats.allChecks}</span>
           </div>
         </div>
@@ -3460,7 +3731,7 @@
                 (t) => `
                 <div class="card" style="padding:10px 12px;display:flex;flex-direction:column;gap:5px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                    <div style="font-size:12px;font-weight:900;color:var(--green);">🎯 ${SEC.escapeHtml(t.goal)}</div>
+                    <div style="font-size:12px;font-weight:900;color:var(--green);">${SEC.escapeHtml(t.goal)}</div>
                     <button type="button" class="enlab-mini-act" data-tree-todo="${SEC.escapeHtml(t.action)}">☑️ やることへ</button>
                   </div>
                   <div style="font-size:13px;">↳ ${SEC.escapeHtml(t.action)}</div>
@@ -3494,7 +3765,7 @@
     if (boardKey === "posmap") {
       const pts = room.posPoints || [];
       openSafeModal(
-        "🎯 勝ち筋ポジショニング図（散布図）",
+        "勝ち筋ポジショニング図（散布図）",
         `
           <p class="muted-text" style="margin:0;font-size:12px;">縦軸：無添加・素材感（上ほど高い） ／ 横軸：ギフト・こだわり価格帯（右ほど高い）</p>
           <div class="enlab-pos-canvas">
@@ -3569,7 +3840,7 @@
           </div>
           <div class="card" style="padding:9px 11px;background:#FAF8F4;display:grid;gap:5px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:11.5px;">📦 3cm平袋・密封シーラー・耐水ラベル実寸相場（PR）</strong>
+              <strong style="font-size:11.5px;">3cm資材・シール相場（PR）</strong>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               ${(STORE.getAffiliateCatalog ? STORE.getAffiliateCatalog("maker").slice(0, 3) : []).map((it) => `<a href="${SEC.escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer sponsored" class="v41-pr-btn" data-cost-aff="${SEC.escapeHtml(it.id)}">${SEC.escapeHtml(it.badge)}を見る ↗</a>`).join("")}
@@ -3601,7 +3872,7 @@
     if (boardKey === "proto") {
       const list = room.protoAB || [];
       openSafeModal(
-        "🧪 試作A/B 勝ち抜き表（マトリックス図法）",
+        "試作A/B 勝ち抜き表（マトリックス図法）",
         `
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
             <input id="bdAbLbl" class="field-input" placeholder="案名（例：試作C案）" />
@@ -4439,6 +4710,7 @@
     destroyMap();
     const isImmersive = Boolean(activeWs || (mainSubTab === "rooms" && activeThreadId));
     document.body.classList.toggle("is-immersive-work", isImmersive);
+    document.body.classList.toggle("is-enlab-studio", Boolean(activeWs));
     if (isImmersive) SHELL.armBackSentinel?.();
 
     const data = await STORE.getEnlabData();
@@ -4658,6 +4930,8 @@
         await mountCleanMap(container, visibleMakers, likedMakers, diagType, signalCount, myArea);
       }
     }
+  
+    /* [v5.4-SYNC-STUDIO-CLASS] */ document.body.classList.toggle("is-enlab-studio", Boolean(activeWs));
   }
 
   function bindLineChatEvents(container, thread, allThreads) {
@@ -4829,7 +5103,7 @@
       container.querySelector("#wsAddCalEventBtn")?.addEventListener("click", () => openAddCalEventModal(thread.id, room));
       container.querySelector("#wsCalBarBtn")?.addEventListener("click", () => openAddCalEventModal(thread.id, room));
       mountEnlabAiPartnerBar(container.querySelector(".enlab-ws-inner") || container, thread, room);
-    }
+}
 
     // ② トークタブ
     if (wsTab === "talk") {
@@ -5205,6 +5479,8 @@
         renderEnlab();
       });
     }
+  
+    /* [v5.4-STUDIO-POST-BIND] */ applyV50StudioWorkspace(container, thread, room, growth);
   }
 
   // A案再タップ：トーク・開発室を開いていれば一覧へ戻り、一覧最上部なら トークルーム ⇄ ご縁さがし を切替
@@ -5248,4 +5524,31 @@
   });
 
   SHELL.registerViewRenderer("enlab", renderEnlab);
+
+
+  // [v5.3-ENLAB-NAVIGATE-SMART] ホーム紋章・外部導線から開発ルーム一覧またはスタジオへ直行
+  window.addEventListener("enjoy:navigate", async (e) => {
+    const d = e.detail || {};
+    if (d.tab !== "enlab") return;
+    activeWs = null;
+    try { if (typeof mainSubTab !== "undefined") mainSubTab = d.subTab || "rooms"; } catch (_e) {}
+    await renderEnlab();
+    const root = document.getElementById("view-enlab");
+    if (!root) return;
+    // サブタブボタンが別変数管理の場合でも確実に『開発ルーム』タブをアクティブ化
+    const roomsTabBtn = Array.from(root.querySelectorAll("button")).find((b) => /開発ルーム/.test(b.textContent || ""));
+    if (roomsTabBtn && !roomsTabBtn.classList.contains("active") && !roomsTabBtn.classList.contains("is-active")) {
+      roomsTabBtn.click();
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    if (d.enterStudio) {
+      const enterBtn = Array.from(root.querySelectorAll("button")).find((b) => {
+        const t = (b.textContent || "").trim();
+        if (/^(トーク|開発ルーム|ともだち|新規開発|相棒)/.test(t)) return false;
+        return /開発室|開く|入室/.test(t) || Array.from(b.attributes).some((a) => /room|ws/i.test(a.name));
+      });
+      if (enterBtn) enterBtn.click();
+    }
+  });
+
 })();

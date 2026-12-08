@@ -4344,367 +4344,386 @@ body.bars-hidden .v4-fs-footer {
 }
 
 /* =========================================================
-   v4.7 献立デッキ構築カードゲームUI（3段階難易度・6枚正直カード・軸×相棒進化スロット）
+   v5.0 スーパーのカゴ × 食材連鎖UI（横はみ出しゼロ・全SVG・5文字制限）
    ========================================================= */
-.v47-cockpit-card {
-  display: grid;
-  gap: 10px;
-  padding: 13px 14px;
-  border-radius: 18px;
-  border: 2px solid #D2C3B0;
-  background: linear-gradient(155deg, #FFFFFF 0%, #FFFBF5 100%);
-  box-shadow: 0 4px 16px rgba(28, 25, 21, 0.07);
-}
-.v47-cockpit-top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.v47-rank-orb {
-  width: 54px;
-  height: 54px;
-  border-radius: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  border: 2px solid #C5BEB2;
-  background: #FAF8F4;
-  color: #4C463F;
-  line-height: 1;
-}
-.v47-rank-orb small {
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  margin-bottom: 2px;
-}
-.v47-rank-orb strong {
-  font-size: 23px;
-  font-weight: 900;
-}
-.v47-rank-orb.is-S {
-  background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%);
-  border-color: #D97706;
-  color: #92400E;
-  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.22);
-}
-.v47-rank-orb.is-A {
-  background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%);
-  border-color: #059669;
-  color: #065F46;
-}
-.v47-rank-orb.is-B {
-  background: #FFF4EB;
-  border-color: #C85A17;
-  color: #7C2D12;
-}
-
-.v47-combo-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.v47-combo-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2.5px 8px;
-  border-radius: 999px;
-  background: #F4F8F5;
-  border: 1px solid #BFD3C6;
-  color: #2F4136;
-  font-size: 10.5px;
-  font-weight: 900;
-}
-.v47-combo-pill.is-hot {
-  background: #FFF1E6;
-  border-color: #E08B52;
-  color: #7C2D12;
-}
-
-.v47-open-deck-btn {
+.season-wrap,
+.v50-market-stage {
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+/* 1. カゴドック */
+.v50-cart-dock {
+  background: #FFFFFF;
+  border: 1.5px solid #C8BEB0;
+  border-radius: 14px;
+  padding: 11px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  box-shadow: 0 3px 12px rgba(28, 25, 21, 0.05);
+}
+.v50-cart-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 2px solid #3D5245;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.v50-cart-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #1C1915;
+}
+.v50-cart-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
   background: #3D5245;
   color: #FFFFFF;
-  font-size: calc(14px * var(--font-scale, 1));
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
   font-weight: 900;
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.1s ease;
 }
-.v47-open-deck-btn:hover {
-  background: #2F4136;
-}
-.v47-open-deck-btn:active {
-  transform: scale(0.985);
-}
-
-.v47-nav4 {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border-radius: 13px;
-  background: var(--surface-soft, #E9E3D7);
-  border: 1px solid var(--line, #D2C9BC);
-}
-.v47-nav4-btn {
-  min-height: 36px;
-  padding: 5px 3px;
-  border: 1.5px solid transparent;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--ink-sub, #4C463F);
-  font-size: 11px;
-  font-weight: 900;
-  text-align: center;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.v47-nav4-btn.active {
-  background: #FFFFFF;
-  border-color: #C85A17;
-  color: #7C2D12;
-  box-shadow: 0 2px 6px rgba(28, 25, 21, 0.08);
-}
-
-/* --- デッキビルダー：3段階難易度ピル --- */
-.v47-tier-bar {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.v47-tier-btn {
-  padding: 8px 6px;
-  border-radius: 12px;
-  border: 1.5px solid var(--line-strong, #B3A796);
-  background: #FFFFFF;
-  color: var(--ink, #1C1915);
+.v50-cart-tools {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 2px;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-.v47-tier-btn strong {
-  font-size: 12.5px;
-  font-weight: 900;
-}
-.v47-tier-btn small {
-  font-size: 10px;
-  color: var(--ink-sub, #4C463F);
-  font-weight: 800;
-}
-.v47-tier-btn.active {
-  border: 2px solid #C85A17;
-  background: #FFF4EB;
-  color: #7C2D12;
-}
-.v47-tier-btn.active small {
-  color: #9A3412;
-}
-.v47-tier-btn.is-locked {
-  background: #EFECE6;
-  border-style: dashed;
-  color: #78716C;
-  opacity: 0.82;
-}
-
-/* --- 6枚の正直スタートカード --- */
-.v47-honest-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-@media (min-width: 640px) {
-  .v47-honest-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.v47-honest-card {
-  text-align: left;
-  padding: 10px 11px;
-  border-radius: 13px;
-  border: 1.5px solid var(--line, #D2C9BC);
-  background: #FFFFFF;
-  display: grid;
-  gap: 3px;
-  cursor: pointer;
-  transition: border-color 0.14s ease, transform 0.1s ease, background 0.14s ease;
-}
-.v47-honest-card:hover {
-  border-color: #C85A17;
-  background: #FFF9F4;
-}
-.v47-honest-card:active {
-  transform: scale(0.975);
-}
-.v47-honest-card strong {
-  font-size: 12.5px;
-  font-weight: 900;
-  color: var(--ink, #1C1915);
-  line-height: 1.25;
-}
-.v47-honest-card span {
-  font-size: 10.5px;
-  color: var(--ink-sub, #4C463F);
-  line-height: 1.3;
-}
-
-/* --- 休む日（作らない日）ブロックバー --- */
-.v47-rest-box {
-  display: grid;
-  gap: 7px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  border: 1.5px solid var(--line, #D2C9BC);
-  background: #FFFFFF;
-}
-.v47-rest-days {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px;
+  flex-wrap: wrap;
 }
-.v47-rest-pill {
-  padding: 6px 2px;
-  border-radius: 10px;
-  border: 1.5px solid #BFD3C6;
-  background: #F4F8F5;
-  color: #1F3A2C;
-  font-size: 11px;
+.v50-tool-pill {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid #C8BEB0;
+  background: #FAF8F4;
+  color: #27272A;
+  font-size: 11.5px;
   font-weight: 900;
-  text-align: center;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
 }
-.v47-rest-pill small {
-  font-size: 9.5px;
-  font-weight: 800;
-}
-.v47-rest-pill.is-rest {
-  border-color: #B3A796;
-  border-style: dashed;
-  background: #EFECE6;
-  color: #6B6359;
-}
-
-/* --- [軸カード] ➕ [相棒カード] 進化ステージ --- */
-.v47-evo-stage {
-  display: grid;
-  gap: 10px;
-  padding: 12px 13px;
-  border-radius: 16px;
-  border: 2px solid #D2C3B0;
+.v50-tool-pill:hover {
+  border-color: #3D5245;
   background: #FFFFFF;
 }
-.v47-evo-slots {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+.v50-serv-box {
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-}
-.v47-evo-slot {
-  min-height: 54px;
-  padding: 7px 10px;
-  border-radius: 13px;
-  border: 1.5px dashed #B3A796;
+  gap: 3px;
+  padding: 0 4px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #D5CEC2;
   background: #FAF8F4;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  text-align: left;
+  font-size: 11.5px;
+  font-weight: 900;
+}
+.v50-serv-step {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 0;
+  background: #FFFFFF;
+  color: #1C1915;
+  font-weight: 900;
   cursor: pointer;
-}
-.v47-evo-slot.is-filled {
-  border-style: solid;
-  border-width: 2px;
-  border-color: #C85A17;
-  background: #FFF4EB;
-}
-.v47-evo-slot small {
-  font-size: 10px;
-  font-weight: 800;
-  color: var(--ink-sub, #4C463F);
-}
-.v47-evo-slot strong {
-  font-size: 13px;
-  font-weight: 900;
-  color: var(--ink, #1C1915);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.v47-evo-plus {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #EFECE6;
-  color: #4C463F;
-  font-size: 15px;
-  font-weight: 900;
   display: grid;
   place-items: center;
 }
 
-.v47-card-rail {
+/* カゴ内アイテム横レール */
+.v50-basket-items {
   display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 2px 1px 5px;
-  -webkit-overflow-scrolling: touch;
-}
-.v47-ing-card {
-  flex: 0 0 auto;
-  display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 11px;
-  border-radius: 11px;
-  border: 1.5px solid var(--line, #D2C9BC);
-  background: #FFFFFF;
-  color: var(--ink, #1C1915);
-  font-size: 12px;
-  font-weight: 900;
-  cursor: pointer;
-  white-space: nowrap;
+  flex-wrap: wrap;
 }
-.v47-ing-card img {
+.v50-basket-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 6px 0 8px;
+  border-radius: 9px;
+  border: 1.5px solid #3D5245;
+  background: #F4F8F5;
+  color: #1F2E25;
+  font-size: 12px;
+  font-weight: 800;
+  max-width: 100%;
+}
+.v50-basket-chip.is-done {
+  opacity: 0.58;
+  border-style: dashed;
+  text-decoration: line-through;
+}
+.v50-bchip-chk,
+.v50-bchip-del {
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  object-fit: cover;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
 }
-.v47-ing-card.active {
+.v50-bchip-del:hover {
+  background: rgba(185, 28, 28, 0.12);
+  color: #991B1B;
+}
+.v50-bchip-name {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 0;
+  cursor: pointer;
+  max-width: 138px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 使い回し連鎖レール */
+.v50-chain-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 7px;
+  border-top: 1px dashed #DFD8CC;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.v50-chain-label {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #52525B;
+}
+.v50-chain-chip {
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1.5px solid #D5C8B8;
+  background: #FFFDF9;
+  color: #44403C;
+  font-size: 11.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.v50-chain-chip.is-multi {
+  border-color: #2F6B48;
+  background: #ECFDF5;
+  color: #065F46;
+}
+.v50-chain-chip.is-urgent {
+  border-color: #D97706;
+}
+.v50-chain-chip.active {
+  border-color: #C85A17;
+  background: #C85A17;
+  color: #FFFFFF;
+}
+
+/* 2. スーパー売り場レール */
+.v50-aisle-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.v50-rail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 1px 0 3px;
+  -webkit-overflow-scrolling: touch;
+}
+.v50-aisle-btn {
+  flex-shrink: 0;
+  height: 33px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1.5px solid #D2C9BC;
+  background: #FFFFFF;
+  color: #3F3A34;
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.v50-aisle-btn.active {
+  border-color: #1C1915;
+  background: #1C1915;
+  color: #FFFFFF;
+}
+.v50-sub-chip {
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #C8BEB0;
+  background: #FAF8F4;
+  color: #292524;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.v50-sub-chip.active {
   border-color: #C85A17;
   background: #FFF1E6;
   color: #7C2D12;
-  box-shadow: inset 0 0 0 1px #C85A17;
-}
-.v47-ing-card .v47-mini-tag {
-  padding: 1px 5px;
-  border-radius: 6px;
-  background: #F4F8F5;
-  color: #2F4136;
-  font-size: 9.5px;
   font-weight: 900;
 }
-.v47-ing-card.is-urgent .v47-mini-tag {
-  background: #FEE2E2;
-  color: #991B1B;
+
+/* 3. 3列写真棚（横はみ出しゼロ・右上1タップ＋ボタン） */
+.v50-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.v50-card {
+  position: relative;
+  background: #FFFFFF;
+  border: 1.5px solid #D5CEC2;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  transition: border-color 0.14s ease, transform 0.1s ease;
+}
+.v50-card.in-cart {
+  border: 2px solid #3D5245;
+  background: #F7FAF8;
+}
+.v50-card-open {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+.v50-card-visual {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: #EFECE5;
+  overflow: hidden;
+}
+.v50-card-visual img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.v50-card-svgplate {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #F5F2EB 0%, #EAE4D7 100%);
+  color: #57534E;
+}
+.v50-card-tag {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(24, 24, 27, 0.76);
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.v50-card-tag.is-chain {
+  background: rgba(6, 95, 70, 0.92);
+}
+.v50-card-add {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(28, 25, 21, 0.18);
+  background: rgba(255, 255, 255, 0.94);
+  color: #1C1915;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  z-index: 2;
+  padding: 0;
+}
+.v50-card-add.is-added {
+  background: #3D5245;
+  border-color: #FFFFFF;
+  color: #FFFFFF;
+}
+.v50-card-body {
+  padding: 6px 7px 7px;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.v50-card-title {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #1C1915;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 29px;
+}
+.v50-card-meta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  color: #71717A;
 }

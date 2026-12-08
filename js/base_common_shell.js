@@ -1,9 +1,9 @@
 /* =========================================================
-   EN•joy Base Common Shell (js/base_common_shell.js)
-   ・固定5タブ切替＆テラコッタドット自動消灯
-   ・スマホ：下スクロールでヘッダー/下タブ自動隠蔽（PCは左サイドバー開閉）
-   ・右上「お知らせ」ドロワー ＆「メニュー」ドロワー（設定・50:50・ログイン・管理人）
-   ・画面モジュール登録機構（他タブ追加時にシェル改変不要）
+   EN•joy Base Common Shell (js/base_common_shell.js) v4.6
+   ・固定5タブ切替（第4タブ「食の知恵袋」統一）＆テラコッタドット自動消灯
+   ・全モーダル／ドロワー左上の統一「← 戻る」＋スマホ戻る（popstate）離脱防止
+   ・タブ横断ワープ時の「← さっきの画面へ戻る」帰還ピル
+   ・右上メニュー最上部の「📖 0.1秒逆引き説明書（検索＆現地1タップ直行）」
    ========================================================= */
 
 (function () {
@@ -20,10 +20,107 @@
 
   let activeTab = "home";
   const viewRenderers = {};
+  const backHandlers = Object.create(null);
+  const canGoBackHandlers = Object.create(null);
+  let crossTabOrigin = null; // { tab: string, label: string } | null
+  let _sentinelArmed = false;
   let toastTimer = null;
 
+  const TAB_NAME_MAP = Object.freeze({
+    home: "ホーム",
+    community: "みんな",
+    enlab: "enLAB",
+    season: "食の知恵袋",
+    marche: "マルシェ"
+  });
+
+  function getTabLabel(tabId) {
+    const hit = (CFG.TABS || []).find((t) => t.id === tabId);
+    return hit?.label || TAB_NAME_MAP[tabId] || "前の画面";
+  }
+
   // ---------------------------------------------------------
-  // 1. トースト・共通モーダル・ドロワー制御
+  // 0. スマホ「戻る（popstate）」離脱防止ガード（Single-Sentinel方式）
+  // ---------------------------------------------------------
+  function hasActiveBackTarget() {
+    if (document.getElementById("en-enchan-guide-modal")?.classList.contains("open")) return true;
+    if (document.getElementById("en-welcome-concierge")?.classList.contains("open")) return true;
+    const modalBd = document.getElementById("commonModalBackdrop");
+    if (modalBd && !modalBd.hidden) return true;
+    if (document.getElementById("en-nest-modal")?.classList.contains("open")) return true;
+    const notif = document.getElementById("notifDrawer");
+    const menu = document.getElementById("menuDrawer");
+    if ((notif && !notif.hidden) || (menu && !menu.hidden)) return true;
+    if (typeof canGoBackHandlers[activeTab] === "function" && canGoBackHandlers[activeTab]()) return true;
+    if (crossTabOrigin && crossTabOrigin.tab && crossTabOrigin.tab !== activeTab) return true;
+    return false;
+  }
+
+  function armBackSentinel() {
+    if (_sentinelArmed || !hasActiveBackTarget()) return;
+    try {
+      window.history.pushState({ enjoySentinel: 1 }, "");
+      _sentinelArmed = true;
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function registerBackHandler(tabId, onBackFn, canBackFn) {
+    if (!tabId) return;
+    if (typeof onBackFn === "function") backHandlers[tabId] = onBackFn;
+    if (typeof canBackFn === "function") canGoBackHandlers[tabId] = canBackFn;
+  }
+
+  function executeStepBack() {
+    if (document.getElementById("en-enchan-guide-modal")?.classList.contains("open")) {
+      window.ENJOY_ENCHAN?.closeGuideModal?.();
+      return true;
+    }
+    if (document.getElementById("en-welcome-concierge")?.classList.contains("open")) {
+      window.ENJOY_ENCHAN?.closeWelcomeConcierge?.();
+      return true;
+    }
+    const modalBd = document.getElementById("commonModalBackdrop");
+    if (modalBd && !modalBd.hidden) {
+      closeModal();
+      return true;
+    }
+    if (document.getElementById("en-nest-modal")?.classList.contains("open")) {
+      window.ENJOY_ENCHAN?.closeNestModal?.();
+      return true;
+    }
+    const notif = document.getElementById("notifDrawer");
+    const menu = document.getElementById("menuDrawer");
+    if ((notif && !notif.hidden) || (menu && !menu.hidden)) {
+      closeAllDrawers();
+      return true;
+    }
+    if (typeof backHandlers[activeTab] === "function" && backHandlers[activeTab]() === true) {
+      return true;
+    }
+    if (crossTabOrigin && crossTabOrigin.tab && crossTabOrigin.tab !== activeTab) {
+      const target = crossTabOrigin.tab;
+      crossTabOrigin = null;
+      syncCrossTabReturnBar();
+      switchTab(target, { viaNav: true, isReturn: true });
+      return true;
+    }
+    return false;
+  }
+
+  window.addEventListener("popstate", () => {
+    _sentinelArmed = false;
+    if (hasActiveBackTarget()) {
+      executeStepBack();
+      if (hasActiveBackTarget()) {
+        armBackSentinel();
+      }
+    }
+  });
+
+  // ---------------------------------------------------------
+  // 1. トースト・共通モーダル・ドロワー・タブ横断帰還バー制御
   // ---------------------------------------------------------
   function showToast(message) {
     const el = document.getElementById("commonToast");
@@ -45,6 +142,7 @@
     titleEl.textContent = String(title || "");
     bodyEl.innerHTML = bodyHtml;
     backdrop.hidden = false;
+    armBackSentinel();
     if (typeof onBound === "function") onBound(bodyEl);
   }
 
@@ -60,6 +158,39 @@
     if (bd) bd.hidden = true;
     if (notif) notif.hidden = true;
     if (menu) menu.hidden = true;
+  }
+
+  function syncCrossTabReturnBar() {
+    const mainEl = document.getElementById("appMain");
+    if (!mainEl) return;
+    let bar = document.getElementById("crossTabReturnBar");
+    if (!crossTabOrigin || !crossTabOrigin.tab || crossTabOrigin.tab === activeTab) {
+      if (bar) bar.hidden = true;
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "crossTabReturnBar";
+      bar.className = "cross-tab-return-bar";
+      mainEl.prepend(bar);
+    }
+    bar.hidden = false;
+    bar.innerHTML = `
+      <button type="button" class="nav-back-pill is-return" id="crossTabReturnGoBtn">
+        ← さっきの「${SEC.escapeHtml(crossTabOrigin.label)}」へ戻る
+      </button>
+      <button type="button" class="cross-tab-return-dismiss" id="crossTabReturnCloseBtn" aria-label="案内を閉じる">✕</button>
+    `;
+    bar.querySelector("#crossTabReturnGoBtn")?.addEventListener("click", () => {
+      const target = crossTabOrigin?.tab || "home";
+      crossTabOrigin = null;
+      bar.hidden = true;
+      switchTab(target, { viaNav: true, isReturn: true });
+    });
+    bar.querySelector("#crossTabReturnCloseBtn")?.addEventListener("click", () => {
+      crossTabOrigin = null;
+      bar.hidden = true;
+    });
   }
 
   // ---------------------------------------------------------
@@ -89,39 +220,22 @@
     if (!sec) return;
 
     const meta = {
-      community: {
-        title: "みんな",
-        guide: "",
-        desc: "つぶやき・仲間探し・ご近所マップのクリーン版を、ホーム完成後にここへ組み込みます。"
-      },
-      enlab: {
-        title: "enLAB",
-        guide: "縁から商品をつくる開発室（自分専用のマイ開発室 ／ みんなと進行中プロジェクト）",
-        desc: "ホワイトボード・コメント・案件ごとの食品表示＆法規チェック・原価試作を1系統に統合して組み込みます。"
-      },
-      season: {
-        title: "旬・レシピ",
-        guide: "",
-        desc: "12ヶ月旬図鑑・レシピ投稿＆八訂栄養計算・1週間献立・食と農の調べもの資料を組み込みます。"
-      },
-      marche: {
-        title: "マルシェ",
-        guide: "",
-        desc: "ご近所レスキュー便・商品棚（50:50応援シェア付き）・関西の週末マルシェ日程を組み込みます。"
-      }
+      community: { title: "みんな", desc: "つぶやき・ブログ・50:50おすすめ紹介を読み込み中です。" },
+      enlab: { title: "enLAB", desc: "異業種トークと商品開発ルームを読み込み中です。" },
+      season: { title: "食の知恵袋", desc: "旬図鑑・買い出し献立・食の科学を読み込み中です。" },
+      marche: { title: "マルシェ", desc: "週末マルシェ日程と販売予定ショーケースを読み込み中です。" }
     }[tabId];
 
     if (!meta) return;
 
     sec.innerHTML = `
       <div class="tab-placeholder">
-        ${meta.guide ? `<div class="tab-enlab-guide">${SEC.escapeHtml(meta.guide)}</div>` : ""}
         <h2>${SEC.escapeHtml(meta.title)}</h2>
         <p>${SEC.escapeHtml(meta.desc)}</p>
-        <button type="button" class="btn btn-soft btn-sm" data-goto-home="1">ホームへ戻る</button>
+        <button type="button" class="nav-back-pill" data-goto-home="1">← ホームへ戻る</button>
       </div>
     `;
-    sec.querySelector("[data-goto-home]")?.addEventListener("click", () => switchTab("home"));
+    sec.querySelector("[data-goto-home]")?.addEventListener("click", () => switchTab("home", { viaNav: true }));
   }
 
   async function renderTab(tabId) {
@@ -132,12 +246,20 @@
     }
   }
 
-  async function switchTab(tabId) {
+  async function switchTab(tabId, opts = {}) {
     const valid = CFG.TABS.some((t) => t.id === tabId);
     const nextTab = valid ? tabId : "home";
-    activeTab = nextTab;
+    const prevTab = activeTab;
 
-    // 該当タブを開いた瞬間にテラコッタドットを自動消灯（ホームは元々点けない）
+    if (!opts.viaNav && !opts.isBoot && !opts.isReturn && prevTab && prevTab !== nextTab) {
+      crossTabOrigin = { tab: prevTab, label: getTabLabel(prevTab) };
+    } else if (opts.viaNav || opts.isReturn || crossTabOrigin?.tab === nextTab) {
+      crossTabOrigin = null;
+    }
+
+    activeTab = nextTab;
+    document.body.classList.remove("is-immersive-work");
+
     if (nextTab !== "home") {
       STORE.clearTabDot(nextTab);
     }
@@ -153,13 +275,14 @@
       else btn.removeAttribute("aria-current");
     });
 
-    // タブ切替時はバーを戻して先頭へ
     document.getElementById("topHeader")?.classList.remove("is-hidden");
     document.getElementById("bottomNav")?.classList.remove("is-hidden");
     document.body.classList.remove("bars-hidden");
     window.scrollTo({ top: 0, behavior: "auto" });
 
     syncIndicators();
+    syncCrossTabReturnBar();
+    if (crossTabOrigin) armBackSentinel();
     await renderTab(nextTab);
   }
 
@@ -224,7 +347,7 @@
   }
 
   // ---------------------------------------------------------
-  // 5. お知らせドロワー（時系列で全履歴を集約）
+  // 5. お知らせドロワー（左上に統一「← 戻る」搭載）
   // ---------------------------------------------------------
   function openNotifDrawer() {
     closeAllDrawers();
@@ -237,10 +360,10 @@
 
     drawer.innerHTML = `
       <div class="drawer-head">
+        <button type="button" class="nav-back-pill" id="notifBackBtn">← 戻る</button>
         <h2 class="drawer-title">お知らせ</h2>
-        <div style="display:flex;align-items:center;gap:6px;">
-          ${hasUnread ? `<button type="button" class="btn btn-soft btn-sm" id="notifReadAllBtn">すべて既読</button>` : ""}
-          <button type="button" class="icon-btn" id="notifCloseBtn" aria-label="閉じる">✕</button>
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">
+          ${hasUnread ? `<button type="button" class="btn btn-soft btn-sm" id="notifReadAllBtn" style="min-height:32px;padding:4px 9px;font-size:11.5px;">すべて既読</button>` : ""}
         </div>
       </div>
       <div class="drawer-body">
@@ -262,7 +385,7 @@
             : `
               <div class="card" style="text-align:center;">
                 <p style="margin:0 0 4px;font-weight:800;">新しいお知らせはありません</p>
-                <p class="muted-text" style="margin:0;">つぶやきへの反応・enLABの更新・レスキュー便の新着がここにまとまります。</p>
+                <p class="muted-text" style="margin:0;">反応・enLABの更新・新着案内がここに届きます。</p>
               </div>
             `
         }
@@ -271,8 +394,9 @@
 
     bd.hidden = false;
     drawer.hidden = false;
+    armBackSentinel();
 
-    drawer.querySelector("#notifCloseBtn")?.addEventListener("click", closeAllDrawers);
+    drawer.querySelector("#notifBackBtn")?.addEventListener("click", closeAllDrawers);
     drawer.querySelector("#notifReadAllBtn")?.addEventListener("click", () => {
       STORE.markAllNotificationsRead();
       syncIndicators();
@@ -292,14 +416,216 @@
   }
 
   // ---------------------------------------------------------
-  // 6. 右上メニュー（自分専用の設定・50:50・スタンプ・ログイン・管理人）
+  // 5-B. 📖 0.1秒逆引き説明書（キーワード検索＆1タップ現地ワープ）
+  // ---------------------------------------------------------
+  const MANUAL_ITEMS = Object.freeze([
+    {
+      id: "m-meal-build", cat: "season", badge: "食の知恵袋",
+      title: "買い出し・1週間献立をサクッと組みたい",
+      summary: "品数と旬食材を選ぶだけで、栄養バランスと下準備時間まで自動で整います。",
+      keywords: "献立 買い出し メニュー 3ステップ 栄養 料理 ご飯",
+      nav: { tab: "season", action: "startBuilder" }
+    },
+    {
+      id: "m-prep-batch", cat: "season", badge: "食の知恵袋",
+      title: "まとめ切り・下味冷凍の手順を見たい",
+      summary: "同じ切り方を合算し、野菜→肉・魚の衛生順で下ごしらえリストを表示します。",
+      keywords: "下準備 下ごしらえ 作り置き 冷凍 切る 時短 作るリスト",
+      nav: { tab: "season", mainSubTab: "recipe", recipeSubMode: "weekly", v4CurrentPane: "prep" }
+    },
+    {
+      id: "m-pantry", cat: "season", badge: "食の知恵袋",
+      title: "家の調味料ストック・定番買いを登録したい",
+      summary: "今ある調味料で作れる料理が優先され、切れた時は買物リストへ自動連携します。",
+      keywords: "調味料 ストック 醤油 塩麹 定番 卵 牛乳 在庫",
+      nav: { tab: "season", mainSubTab: "recipe", recipeSubMode: "weekly", action: "openPantrySettings" }
+    },
+    {
+      id: "m-family", cat: "season", badge: "食の知恵袋",
+      title: "家族の人数・成長期栄養・アレルギーを設定したい",
+      summary: "端末内のみ（外部送信ゼロ）で安全に保存され、よそい分け比率を自動計算します。",
+      keywords: "家族 子供 成長期 カルシウム 鉄 アレルギー NG 人数 カロリー",
+      nav: { tab: "season", mainSubTab: "recipe", recipeSubMode: "weekly", action: "openFamilyModal" }
+    },
+    {
+      id: "m-shun", cat: "season", badge: "食の知恵袋",
+      title: "今月の旬食材・保存法・食の科学を知りたい",
+      summary: "12ヶ月ダイヤルで旬の栄養や規格外活用のコツ、10秒クイズを見られます。",
+      keywords: "旬 野菜 果物 魚 保存 大根 みかん 栄養 八訂 クイズ 科学",
+      nav: { tab: "season", mainSubTab: "seasonal" }
+    },
+    {
+      id: "m-enlab-solo", cat: "enlab", badge: "enLAB",
+      title: "まずは1人でこっそり新商品を企画・原価試算したい",
+      summary: "初期状態は完全非公開。3cm送料負け診断や試作比較を自分のペースで進められます。",
+      keywords: "商品開発 1人 原価 利益 試作 非公開 送料 3cm 企画",
+      nav: { tab: "enlab", subTab: "rooms", action: "soloCreate" }
+    },
+    {
+      id: "m-enlab-match", cat: "enlab", badge: "enLAB",
+      title: "異業種の相棒（農家・加工所・デザイナー）を探したい",
+      summary: "相性スコア順リストや距離円マップから探し、気軽な1対1トークから始められます。",
+      keywords: "出会い マッチング 相性 農家 加工 工房 デザイン 地図 トーク コラボ",
+      nav: { tab: "enlab", subTab: "search" }
+    },
+    {
+      id: "m-enlab-rooms", cat: "enlab", badge: "enLAB",
+      title: "進行中の開発ルーム・ロードマップ・アトリエを開く",
+      summary: "攻略マップで課題を潰し、お品書きボードや法規7項目チェックを仕上げます。",
+      keywords: "開発ルーム ロードマップ アトリエ お品書き 食品表示 法規 緊急非公開",
+      nav: { tab: "enlab", subTab: "rooms", roomsMode: "timeline" }
+    },
+    {
+      id: "m-comm-post", cat: "community", badge: "みんな",
+      title: "つぶやき・開発ブログ・50:50おすすめ道具を投稿したい",
+      summary: "電波が弱い場所でも自動で下書き保護。ブログはつぶやきへ1行自動連動します。",
+      keywords: "つぶやき ブログ 投稿 シェア 50:50 アフィリエイト 楽天 Amazon ハッシュタグ",
+      nav: { tab: "community", subTab: "tweet", action: "compose" }
+    },
+    {
+      id: "m-marche", cat: "marche", badge: "マルシェ",
+      title: "関西・北河内の週末マルシェ日程や販売予定商品を見たい",
+      summary: "週末のお出かけ日程や、開発室から生まれた新作の発売通知（🔔ほしい！）を登録できます。",
+      keywords: "マルシェ イベント 枚方 寝屋川 大阪 京都 販売予定 予約 ほしい",
+      nav: { tab: "marche", mode: "events" }
+    },
+    {
+      id: "m-enchan", cat: "home", badge: "ホーム・設定",
+      title: "エンちゃんの巣・お散歩ON/OFF・文字サイズを変えたい",
+      summary: "お散歩は「にぎやか／巣だけ／OFF」の3段階でいつでも切り替えられます。",
+      keywords: "エンちゃん 巣 お散歩 邪魔 オフ 消す 文字サイズ 大きめ 名刺",
+      nav: { tab: "home", action: "openNest" }
+    },
+    {
+      id: "m-ai-credit", cat: "home", badge: "AI・データ",
+      title: "AIポイント残高や学習した記憶ノートを確認・削除したい",
+      summary: "ポイント消費は必ず(1pt)ボタン押下時のみ。記憶タグは×でいつでも消せます。",
+      keywords: "AI クレジット ポイント 残高 課金 記憶 好み リセット プライバシー",
+      special: "aiHub"
+    }
+  ]);
+
+  function openQuickManualModal(initialQuery = "") {
+    let query = String(initialQuery || "");
+    let cat = "all";
+
+    const cats = [
+      { id: "all", label: "すべて" },
+      { id: "season", label: "🍳 食の知恵袋" },
+      { id: "enlab", label: "🧪 enLAB" },
+      { id: "community", label: "💬 みんな" },
+      { id: "marche", label: "🎪 マルシェ" },
+      { id: "home", label: "⚙️ 設定・AI" }
+    ];
+
+    openModal("📖 逆引き説明書（やりたいことから直行）", `<div id="quickManualRoot"></div>`, (bodyEl) => {
+      const root = bodyEl.querySelector("#quickManualRoot");
+      if (!root) return;
+
+      const draw = () => {
+        const q = query.trim().toLowerCase();
+        const hits = MANUAL_ITEMS.filter((it) => {
+          if (cat !== "all" && it.cat !== cat) return false;
+          if (!q) return true;
+          return `${it.title} ${it.summary} ${it.keywords} ${it.badge}`.toLowerCase().includes(q);
+        });
+
+        root.innerHTML = `
+          <div style="display:grid;gap:10px;">
+            <input id="qmSearchIn" class="field-input" type="search" value="${SEC.escapeHtml(query)}" placeholder="🔍 やりたいことで検索（例：献立、調味料、原価、非公開）" autocomplete="off" />
+
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              ${cats.map((c) => `
+                <button type="button" class="season-chip ${cat === c.id ? "active" : ""}" data-qm-cat="${c.id}">
+                  ${SEC.escapeHtml(c.label)}
+                </button>
+              `).join("")}
+            </div>
+
+            <div class="manual-list-scroll">
+              ${hits.length ? hits.map((it) => `
+                <div class="manual-card">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <span class="pill">${SEC.escapeHtml(it.badge)}</span>
+                    <button type="button" class="btn btn-primary btn-sm manual-go-btn" data-qm-go="${SEC.escapeHtml(it.id)}">ここを開く ➔</button>
+                  </div>
+                  <strong class="manual-card-title">${SEC.escapeHtml(it.title)}</strong>
+                  <div class="manual-card-desc">${SEC.escapeHtml(it.summary)}</div>
+                </div>
+              `).join("") : `
+                <div class="card" style="text-align:center;padding:18px;">
+                  <p style="margin:0;font-weight:800;">該当する項目が見つかりません</p>
+                  <p class="muted-text" style="margin:4px 0 0;font-size:12px;">別の言葉（例：レシピ、開発、マルシェ、文字）で試してみてください。</p>
+                </div>
+              `}
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px dashed var(--line);">
+              <button type="button" class="btn btn-soft btn-sm" style="flex:1;" id="qmOpen3SlideBtn">⚡ 30秒の3コマ案内を見る</button>
+              <button type="button" class="btn btn-soft btn-sm" style="flex:1;" id="qmOpenConciergeBtn">🐣 エンちゃん3択案内</button>
+            </div>
+          </div>
+        `;
+
+        const inp = root.querySelector("#qmSearchIn");
+        inp?.addEventListener("input", (e) => {
+          query = e.target.value || "";
+          draw();
+          const ni = root.querySelector("#qmSearchIn");
+          if (ni) {
+            ni.focus();
+            ni.setSelectionRange(query.length, query.length);
+          }
+        });
+
+        root.querySelectorAll("[data-qm-cat]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            cat = btn.getAttribute("data-qm-cat") || "all";
+            draw();
+          });
+        });
+
+        root.querySelectorAll("[data-qm-go]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const item = MANUAL_ITEMS.find((x) => x.id === btn.getAttribute("data-qm-go"));
+            if (!item) return;
+            closeModal();
+            if (item.special === "aiHub") {
+              openAiPartnerHubModal();
+              return;
+            }
+            if (item.nav?.tab) {
+              await switchTab(item.nav.tab);
+              setTimeout(() => {
+                window.dispatchEvent(new CustomEvent("enjoy:navigate", { detail: item.nav }));
+              }, 40);
+            }
+          });
+        });
+
+        root.querySelector("#qmOpen3SlideBtn")?.addEventListener("click", () => {
+          closeModal();
+          window.ENJOY_ENCHAN?.openGuideModal?.(0);
+        });
+        root.querySelector("#qmOpenConciergeBtn")?.addEventListener("click", () => {
+          closeModal();
+          window.ENJOY_ENCHAN?.openWelcomeConciergeModal?.();
+        });
+      };
+
+      draw();
+    });
+  }
+
+  // ---------------------------------------------------------
+  // 6. 右上メニュー（逆引き説明書＋自分専用設定・AI残高・キャッシュ管理）
   // ---------------------------------------------------------
   function openAffiliate50Modal() {
     const aff = STORE.getAffiliate50();
     openModal(
       "応援・還元（50:50）設定",
       `
-        <p class="muted-text" style="margin:0;">マルシェ商品棚の「50:50応援シェア」で使う、あなたのアフィリエイトIDを登録します。</p>
+        <p class="muted-text" style="margin:0;">マルシェ商品棚の「50:50応援シェア」で使うアフィリエイトIDを登録します。</p>
         <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;">
           <div>
             <div class="muted-text">応援クリック数</div>
@@ -346,7 +672,7 @@
             <div class="muted-text">ログイン中のメールアドレス</div>
             <strong style="word-break:break-all;">${SEC.escapeHtml(user.email || "認証済み")}</strong>
           </div>
-          <p class="muted-text" style="margin:0;">ログアウトすると、この端末のオフライン買い物リストとレスキュー受取パスも安全に消去されます。</p>
+          <p class="muted-text" style="margin:0;">ログアウトすると、この端末の下書き・オフライン買い物リスト・受取パスも安全に消去されます。</p>
           <button type="button" class="btn btn-danger btn-full" id="modalLogoutBtn">安全にログアウトする</button>
         `,
         (bodyEl) => {
@@ -361,7 +687,7 @@
     openModal(
       "クラウドログイン（パスワード不要）",
       `
-        <p class="muted-text" style="margin:0;">メールアドレスへ届くログインリンク、または Google アカウントで安全にログインできます。</p>
+        <p class="muted-text" style="margin:0;">メールへ届くログインリンク、または Google アカウントで安全にログインできます。</p>
         <div>
           <label for="loginEmailIn" style="display:block;font-weight:800;margin-bottom:4px;">メールアドレス</label>
           <input id="loginEmailIn" class="field-input" type="email" placeholder="example@mail.com" autocomplete="email" />
@@ -401,7 +727,7 @@
           </div>
           <span class="pill pill-wood">累計 ${st.totalCount} 回参加</span>
         </div>
-        <p class="muted-text" style="margin:0;">ホームの「今日の参加イベント」に答えると1日1スタンプ貯まります。${st.goal}個貯まると特典が届きます。</p>
+        <p class="muted-text" style="margin:0;">ホームの2択に答えると1日1スタンプ貯まり、${st.goal}個で特典が届きます。</p>
         ${
           st.rewards.length
             ? st.rewards
@@ -421,6 +747,121 @@
         }
       `
     );
+  }
+
+  async function openAiPartnerHubModal() {
+    const [cred, snap] = await Promise.all([
+      STORE.getAiCreditStatus?.(true),
+      STORE.getUserMemoryNotesSnapshot?.()
+    ]);
+
+    const renderHubHtml = (c, s) => {
+      const cloudChips = (s?.cloudTags || []).map((t) => `
+        <span class="season-badge is-green" style="display:inline-flex;align-items:center;gap:5px;">
+          ${SEC.escapeHtml(String(t))}
+          <button type="button" data-del-mem="${SEC.escapeHtml(String(t))}" style="border:none;background:transparent;cursor:pointer;font-weight:900;color:#2f4136;padding:0 2px;">×</button>
+        </span>
+      `).join("");
+      const localChips = (s?.localWeights || []).map((w) => `
+        <span class="season-badge" style="display:inline-flex;align-items:center;gap:5px;">
+          ${SEC.escapeHtml(w.label)} (${w.weight >= 0 ? "+" : ""}${w.weight})
+          <button type="button" data-del-mem="${SEC.escapeHtml(w.key)}" style="border:none;background:transparent;cursor:pointer;font-weight:900;color:#5a554e;padding:0 2px;">×</button>
+        </span>
+      `).join("");
+
+      return `
+        <div style="display:grid;gap:12px;">
+          <div class="card" style="padding:11px 13px;background:#f4f8f5;border:1.5px solid #bfd3c6;display:grid;gap:5px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+              <strong style="font-size:13.5px;">🎫 AIクレジット残高（${SEC.escapeHtml((c?.planTier || "free").toUpperCase())}）</strong>
+              <span class="season-badge is-green">${c?.authenticated ? "クラウド接続中" : "未ログイン"}</span>
+            </div>
+            <div style="font-size:13px;font-weight:800;color:#1f1c18;">
+              本日残り：<strong>${c?.dailyRemainingPt ?? 5} / ${c?.dailyLimitPt ?? 5} pt</strong> ／ 今月残り：<strong>${c?.monthlyRemainingPt ?? 30} / ${c?.monthlyLimitPt ?? 30} pt</strong>
+              ${c?.bonusRemainingPt ? `（＋チャージ ${c.bonusRemainingPt} pt）` : ""}
+            </div>
+            <div class="muted-text" style="font-size:11px;">※ポイント消費は必ず『(1pt)』表記のあるボタンを押した時だけ行われます。</div>
+          </div>
+
+          ${s?.enchanMessage ? `
+            <div class="card" style="padding:10px 12px;background:#fffbf5;border:1px solid #ead8c3;font-size:12.5px;display:grid;gap:4px;">
+              <strong>🐣 エンちゃんの分析メモ：</strong>
+              <div>${SEC.escapeHtml(s.enchanMessage)}</div>
+              ${s.exploreTip ? `<div style="color:#7c2d12;font-size:11.5px;font-weight:800;">🎯 20%新鮮お試し提案：${SEC.escapeHtml(s.exploreTip)}</div>` : ""}
+            </div>
+          ` : ""}
+
+          <div style="display:grid;gap:6px;">
+            <strong style="font-size:12.5px;">📒 学習済みの記憶ノート（×でいつでも削除可能）</strong>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${cloudChips || localChips ? (cloudChips + localChips) : `<span class="muted-text" style="font-size:12px;">まだ記憶タグはありません。日常操作から少しずつ育ちます🌱</span>`}
+            </div>
+          </div>
+
+          <div style="display:grid;gap:8px;padding-top:4px;border-top:1px dashed var(--line);">
+            <button type="button" class="btn btn-primary btn-full" id="aiHubRefreshMemBtn">
+              ✨ エンちゃんに今の傾向を分析してもらう (1pt)
+            </button>
+            <button type="button" class="btn btn-soft btn-full" id="aiHubSyncSigBtn">
+              ☁️ 行動シグナルをクラウドへ即時同期（未同期 ${s?.unsyncedSignalsCount || 0} / 全 ${s?.totalSignalsCount || 0}件）
+            </button>
+          </div>
+        </div>
+      `;
+    };
+
+    const bindHubInner = (bodyEl, curCred, curSnap) => {
+      bodyEl.querySelectorAll("[data-del-mem]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const k = btn.getAttribute("data-del-mem");
+          await STORE.removeUserMemoryTag?.(k);
+          const nextSnap = await STORE.getUserMemoryNotesSnapshot?.();
+          bodyEl.innerHTML = renderHubHtml(curCred, nextSnap);
+          bindHubInner(bodyEl, curCred, nextSnap);
+          showToast("記憶ノートからタグを削除しました");
+        });
+      });
+
+      bodyEl.querySelector("#aiHubSyncSigBtn")?.addEventListener("click", async (ev) => {
+        const b = ev.currentTarget;
+        b.disabled = true;
+        b.textContent = "☁️ クラウド器①へ同期中...";
+        const r = await STORE.flushBehaviorSignalsToCloud?.(true);
+        const nextSnap = await STORE.getUserMemoryNotesSnapshot?.();
+        bodyEl.innerHTML = renderHubHtml(curCred, nextSnap);
+        bindHubInner(bodyEl, curCred, nextSnap);
+        showToast(r?.ok ? `☁️ ${r.synced}件のシグナルをクラウド同期しました！` : "ログイン後にクラウド同期されます");
+      });
+
+      bodyEl.querySelector("#aiHubRefreshMemBtn")?.addEventListener("click", async (ev) => {
+        const b = ev.currentTarget;
+        b.disabled = true;
+        b.textContent = "🐣 エンちゃんが傾向を分析中...";
+        const bundleJson = STORE.exportAiVerificationBundle ? JSON.parse(STORE.exportAiVerificationBundle()) : {};
+        const res = await STORE.callAiGateway?.("memory_refresh", {
+          constraints: bundleJson.abstractedMealConstraints || {},
+          pantry: bundleJson.pantryStockCategories || {},
+          recentSignals: (bundleJson.behaviorSignals || []).slice(0, 18)
+        });
+        if (!res?.ok) {
+          b.disabled = false;
+          b.textContent = "✨ エンちゃんに今の傾向を分析してもらう (1pt)";
+          showToast(res?.message || "分析に失敗しました");
+          return;
+        }
+        const [nextCred, nextSnap] = await Promise.all([
+          STORE.getAiCreditStatus?.(false),
+          STORE.getUserMemoryNotesSnapshot?.()
+        ]);
+        bodyEl.innerHTML = renderHubHtml(nextCred, nextSnap);
+        bindHubInner(bodyEl, nextCred, nextSnap);
+        showToast(`✨ 記憶ノートを更新しました！（モデル: ${res.modelId}）`);
+      });
+    };
+
+    openModal("🤖 AIパートナー残高 ＆ エンちゃんの記憶ノート", renderHubHtml(cred, snap), (bodyEl) => {
+      bindHubInner(bodyEl, cred, snap);
+    });
   }
 
   function openMenuDrawer() {
@@ -444,10 +885,31 @@
 
     drawer.innerHTML = `
       <div class="drawer-head">
+        <button type="button" class="nav-back-pill" id="menuBackBtn">← 戻る</button>
         <h2 class="drawer-title">メニュー</h2>
-        <button type="button" class="icon-btn" id="menuCloseBtn" aria-label="閉じる">✕</button>
+        <span style="width:44px;"></span>
       </div>
       <div class="drawer-body">
+        <div>
+          <div class="menu-group-title">使い方・困ったとき</div>
+          <div class="menu-list">
+            <button type="button" class="menu-row is-manual-hero" id="menuQuickManualBtn">
+              <div class="menu-row-text">
+                <strong>📖 0.1秒 逆引き説明書</strong>
+                <small>やりたいことを検索してその場へ1タップ直行</small>
+              </div>
+              <span class="pill pill-wood">検索</span>
+            </button>
+            <button type="button" class="menu-row" id="menuWelcomeConciergeBtn">
+              <div class="menu-row-text">
+                <strong>🐣 エンちゃんのはじめて案内</strong>
+                <small>30秒ガイド・3択コンシェルジュを開く</small>
+              </div>
+              <span>➔</span>
+            </button>
+          </div>
+        </div>
+
         <div>
           <div class="menu-group-title">アカウント・自分専用</div>
           <div class="menu-list">
@@ -536,13 +998,6 @@
         <div>
           <div class="menu-group-title">データ管理 ＆ AI検証</div>
           <div class="menu-list">
-            <button type="button" class="menu-row" id="menuControlRoomOpenBtn" style="background:#0f1f18;color:#ecfdf5;border:1px solid #10b981;border-radius:12px;">
-              <div class="menu-row-text">
-                <strong style="color:#6ee7b7;">🎛️ 集中管理室（分析ON/OFF・制御盤）</strong>
-                <small style="color:#a7f3d0;">作業ロック切替・PID/ガバナー調整・分析結果</small>
-              </div>
-              <span>🟢</span>
-            </button>
             <button type="button" class="menu-row" id="menuAiPartnerHubBtn">
               <div class="menu-row-text">
                 <strong>AIパートナー残高 ＆ 記憶ノート</strong>
@@ -571,8 +1026,17 @@
 
     bd.hidden = false;
     drawer.hidden = false;
+    armBackSentinel();
 
-    drawer.querySelector("#menuCloseBtn")?.addEventListener("click", closeAllDrawers);
+    drawer.querySelector("#menuBackBtn")?.addEventListener("click", closeAllDrawers);
+    drawer.querySelector("#menuQuickManualBtn")?.addEventListener("click", () => {
+      closeAllDrawers();
+      openQuickManualModal();
+    });
+    drawer.querySelector("#menuWelcomeConciergeBtn")?.addEventListener("click", () => {
+      closeAllDrawers();
+      window.ENJOY_ENCHAN?.openWelcomeConciergeModal?.();
+    });
     drawer.querySelector("#menuLoginBtn")?.addEventListener("click", () => {
       closeAllDrawers();
       openLoginModal();
@@ -612,129 +1076,13 @@
     });
     drawer.querySelector("#menuAdminBtn")?.addEventListener("click", () => {
       closeAllDrawers();
-      showToast("管理人室は「旬・レシピ」移行時に接続します");
+      showToast("管理人室は「食の知恵袋」管理ツールから確認できます");
     });
-    drawer.querySelector("#menuAiPartnerHubBtn")?.addEventListener("click", async () => {
+    drawer.querySelector("#menuAiPartnerHubBtn")?.addEventListener("click", () => {
       closeAllDrawers();
-      const [cred, snap] = await Promise.all([
-        STORE.getAiCreditStatus?.(true),
-        STORE.getUserMemoryNotesSnapshot?.()
-      ]);
-
-      const renderHubHtml = (c, s) => {
-        const cloudChips = (s?.cloudTags || []).map((t) => `
-          <span class="season-badge is-green" style="display:inline-flex;align-items:center;gap:5px;">
-            ${SEC.escapeHtml(String(t))}
-            <button type="button" data-del-mem="${SEC.escapeHtml(String(t))}" style="border:none;background:transparent;cursor:pointer;font-weight:900;color:#2f4136;padding:0 2px;">×</button>
-          </span>
-        `).join("");
-        const localChips = (s?.localWeights || []).map((w) => `
-          <span class="season-badge" style="display:inline-flex;align-items:center;gap:5px;">
-            ${SEC.escapeHtml(w.label)} (${w.weight >= 0 ? "+" : ""}${w.weight})
-            <button type="button" data-del-mem="${SEC.escapeHtml(w.key)}" style="border:none;background:transparent;cursor:pointer;font-weight:900;color:#5a554e;padding:0 2px;">×</button>
-          </span>
-        `).join("");
-
-        return `
-          <div style="display:grid;gap:12px;">
-            <div class="card" style="padding:11px 13px;background:#f4f8f5;border:1.5px solid #bfd3c6;display:grid;gap:5px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-                <strong style="font-size:13.5px;">🎫 AIクレジット残高（${SEC.escapeHtml((c?.planTier || "free").toUpperCase())}）</strong>
-                <span class="season-badge is-green">${c?.authenticated ? "クラウド接続中" : "未ログイン"}</span>
-              </div>
-              <div style="font-size:13px;font-weight:800;color:#1f1c18;">
-                本日残り：<strong>${c?.dailyRemainingPt ?? 5} / ${c?.dailyLimitPt ?? 5} pt</strong> ／ 今月残り：<strong>${c?.monthlyRemainingPt ?? 30} / ${c?.monthlyLimitPt ?? 30} pt</strong>
-                ${c?.bonusRemainingPt ? `（＋チャージ ${c.bonusRemainingPt} pt）` : ""}
-              </div>
-              <div class="muted-text" style="font-size:11px;">※ポイント消費は必ず『(1pt)』表記のあるボタンを押した時だけサーバー側で行われます。</div>
-            </div>
-
-            ${s?.enchanMessage ? `
-              <div class="card" style="padding:10px 12px;background:#fffbf5;border:1px solid #ead8c3;font-size:12.5px;display:grid;gap:4px;">
-                <strong>🐣 エンちゃんの分析メモ：</strong>
-                <div>${SEC.escapeHtml(s.enchanMessage)}</div>
-                ${s.exploreTip ? `<div style="color:#7c2d12;font-size:11.5px;font-weight:800;">🎯 20%新鮮お試し提案：${SEC.escapeHtml(s.exploreTip)}</div>` : ""}
-              </div>
-            ` : ""}
-
-            <div style="display:grid;gap:6px;">
-              <strong style="font-size:12.5px;">📒 学習済みの記憶ノート（×でいつでも削除・リセット可能）</strong>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                ${cloudChips || localChips ? (cloudChips + localChips) : `<span class="muted-text" style="font-size:12px;">まだ記憶タグはありません。献立選びや下の分析ボタンで少しずつ育ちます🌱</span>`}
-              </div>
-            </div>
-
-            <div style="display:grid;gap:8px;padding-top:4px;border-top:1px dashed var(--line);">
-              <button type="button" class="btn btn-primary btn-full" id="aiHubRefreshMemBtn">
-                ✨ エンちゃんに今の傾向を分析してもらう (1pt)
-              </button>
-              <button type="button" class="btn btn-soft btn-full" id="aiHubSyncSigBtn">
-                ☁️ 行動シグナルをクラウドへ即時同期（未同期 ${s?.unsyncedSignalsCount || 0} / 全 ${s?.totalSignalsCount || 0}件）
-              </button>
-            </div>
-          </div>
-        `;
-      };
-
-      const bindHubInner = (bodyEl, curCred, curSnap) => {
-        bodyEl.querySelectorAll("[data-del-mem]").forEach((btn) => {
-          btn.addEventListener("click", async () => {
-            const k = btn.getAttribute("data-del-mem");
-            await STORE.removeUserMemoryTag?.(k);
-            const nextSnap = await STORE.getUserMemoryNotesSnapshot?.();
-            bodyEl.innerHTML = renderHubHtml(curCred, nextSnap);
-            bindHubInner(bodyEl, curCred, nextSnap);
-            showToast("記憶ノートからタグを削除しました");
-          });
-        });
-
-        bodyEl.querySelector("#aiHubSyncSigBtn")?.addEventListener("click", async (ev) => {
-          const b = ev.currentTarget;
-          b.disabled = true;
-          b.textContent = "☁️ クラウド器①へ同期中...";
-          const r = await STORE.flushBehaviorSignalsToCloud?.(true);
-          const nextSnap = await STORE.getUserMemoryNotesSnapshot?.();
-          bodyEl.innerHTML = renderHubHtml(curCred, nextSnap);
-          bindHubInner(bodyEl, curCred, nextSnap);
-          showToast(r?.ok ? `☁️ ${r.synced}件のシグナルをクラウド同期しました！` : "ログイン後にクラウド同期されます");
-        });
-
-        bodyEl.querySelector("#aiHubRefreshMemBtn")?.addEventListener("click", async (ev) => {
-          const b = ev.currentTarget;
-          b.disabled = true;
-          b.textContent = "🐣 エンちゃんが傾向を分析中...";
-          const bundleJson = STORE.exportAiVerificationBundle ? JSON.parse(STORE.exportAiVerificationBundle()) : {};
-          const res = await STORE.callAiGateway?.("memory_refresh", {
-            constraints: bundleJson.abstractedMealConstraints || {},
-            pantry: bundleJson.pantryStockCategories || {},
-            recentSignals: (bundleJson.behaviorSignals || []).slice(0, 18)
-          });
-          if (!res?.ok) {
-            b.disabled = false;
-            b.textContent = "✨ エンちゃんに今の傾向を分析してもらう (1pt)";
-            showToast(res?.message || "分析に失敗しました");
-            return;
-          }
-          const [nextCred, nextSnap] = await Promise.all([
-            STORE.getAiCreditStatus?.(false),
-            STORE.getUserMemoryNotesSnapshot?.()
-          ]);
-          bodyEl.innerHTML = renderHubHtml(nextCred, nextSnap);
-          bindHubInner(bodyEl, nextCred, nextSnap);
-          showToast(`✨ 記憶ノートを更新しました！（モデル: ${res.modelId}）`);
-        });
-      };
-
-      openModal("🤖 AIパートナー残高 ＆ エンちゃんの記憶ノート", renderHubHtml(cred, snap), (bodyEl) => {
-        bindHubInner(bodyEl, cred, snap);
-      });
+      openAiPartnerHubModal();
     });
 
-    const crBtn = drawer.querySelector("#menuControlRoomOpenBtn");
-    if (crBtn) {
-      crBtn.style.display = (window.ENJOY_CONTROL_ROOM?.isAuthorized?.() ?? false) ? "" : "none";
-      crBtn.addEventListener("click", () => { closeAllDrawers(); window.ENJOY_CONTROL_ROOM?.open?.(); });
-    }
     drawer.querySelector("#menuExportAiBundleBtn")?.addEventListener("click", () => {
       closeAllDrawers();
       const jsonStr = typeof STORE.exportAiVerificationBundle === "function"
@@ -744,7 +1092,7 @@
         "📦 AI/ML大検証用マイデータ書き出し",
         `
           <p class="muted-text" style="margin:0;font-size:12px;">
-            家族カルテ（LOCAL_ONLY）は匿名制約タグへ抽象化され、開発室の原価・配合・非公開トーク（TEAM_ONLY）は物理除外されています。このまま <code>C:\\ENjoy_Research</code> の大検証ベンチへ投入できます。
+            家族カルテ（LOCAL_ONLY）は匿名制約タグへ抽象化され、開発室の原価・配合・非公開トーク（TEAM_ONLY）は物理除外されています。
           </p>
           <textarea id="aiVerifyBundleText" class="field-textarea" rows="8" readonly style="font-family:monospace;font-size:11.5px;">${SEC.escapeHtml(jsonStr)}</textarea>
           <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:8px;">
@@ -801,7 +1149,7 @@
 
   function bindGlobalEvents() {
     document.getElementById("brandHomeBtn")?.addEventListener("click", () => {
-      if (activeTab !== "home") switchTab("home");
+      if (activeTab !== "home") switchTab("home", { viaNav: true });
       else window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
@@ -814,6 +1162,7 @@
     document.getElementById("headerMenuBtn")?.addEventListener("click", openMenuDrawer);
     document.getElementById("drawerBackdrop")?.addEventListener("click", closeAllDrawers);
 
+    document.getElementById("commonModalBackBtn")?.addEventListener("click", closeModal);
     document.getElementById("commonModalCloseBtn")?.addEventListener("click", closeModal);
     document.getElementById("commonModalBackdrop")?.addEventListener("click", (e) => {
       if (e.target.id === "commonModalBackdrop") closeModal();
@@ -822,7 +1171,7 @@
     document.getElementById("bottomNav")?.addEventListener("click", (e) => {
       const btn = e.target.closest(".nav-item[data-tab]");
       if (!btn) return;
-      switchTab(btn.getAttribute("data-tab"));
+      switchTab(btn.getAttribute("data-tab"), { viaNav: true });
     });
 
     window.addEventListener("keydown", (e) => {
@@ -843,16 +1192,20 @@
     const reqTab = params.get("tab") || "home";
     const openTarget = params.get("open") || "";
     const initTab = CFG.TABS.some((t) => t.id === reqTab) ? reqTab : "home";
-    await switchTab(initTab);
+    await switchTab(initTab, { viaNav: true, isBoot: true });
     if (openTarget) {
       setTimeout(() => {
         window.dispatchEvent(new CustomEvent("enjoy:deeplink", { detail: { tab: initTab, open: openTarget } }));
       }, 90);
+    } else {
+      setTimeout(() => {
+        window.ENJOY_ENCHAN?.maybeShowWelcomeConcierge?.();
+      }, 480);
     }
   }
-// ---------------------------------------------------------
-  // A案：タブ再タップ（スクロール中→トップ復帰 / 最上部→2階層目ぐるぐる切替）
-  // ＆ Pull-to-Refresh（最上部で下に引っ張って離すと画面更新）
+
+  // ---------------------------------------------------------
+  // A案：タブ再タップ ＆ Pull-to-Refresh
   // ---------------------------------------------------------
   const subTabCyclers = Object.create(null);
 
@@ -865,7 +1218,6 @@
   function initSnsGestures() {
     const nav = document.getElementById("bottomNav");
     if (nav) {
-      // キャプチャ段階で「すでに開いているアクティブタブの再タップ」だけを処理
       nav.addEventListener(
         "click",
         (e) => {
@@ -887,7 +1239,6 @@
       );
     }
 
-    // Pull-to-Refresh（下に引っ張って離すと最新化）
     let ptrEl = document.getElementById("enPullRefreshBar");
     if (!ptrEl) {
       ptrEl = document.createElement("div");
@@ -910,13 +1261,14 @@
       if (refreshing) return true;
       const ae = document.activeElement;
       if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return true;
-      if (target && target.closest?.(".leaflet-container, #commMapStage")) return true;
+      if (target && target.closest?.(".leaflet-container, #commMapStage, #enlabMapStage")) return true;
       const modalBd = document.getElementById("commonModalBackdrop");
       if (modalBd && !modalBd.hidden) return true;
       const drawerBd = document.getElementById("drawerBackdrop");
       if (drawerBd && !drawerBd.hidden) return true;
       if (document.getElementById("en-nest-modal")?.classList.contains("open")) return true;
       if (document.getElementById("en-enchan-guide-modal")?.classList.contains("open")) return true;
+      if (document.getElementById("en-welcome-concierge")?.classList.contains("open")) return true;
       return false;
     };
 
@@ -994,18 +1346,21 @@
 
   window.addEventListener("DOMContentLoaded", initSnsGestures);
 
-
   window.ENJOY_SHELL = Object.freeze({
     registerViewRenderer(tabId, fn) {
       viewRenderers[tabId] = fn;
     },
     registerSubTabCycler,
+    registerBackHandler,
+    armBackSentinel,
     switchTab,
     syncIndicators,
     showToast,
     openModal,
     closeModal,
-    openStampRewardsModal
+    closeAllDrawers,
+    openStampRewardsModal,
+    openQuickManualModal
   });
 
   window.addEventListener("DOMContentLoaded", boot);

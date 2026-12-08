@@ -39,6 +39,29 @@
       enchan: "lively"
     },
     userMode: "maker",
+    enlabRdLicense: {
+      unlockedTier: "hard",
+      unlockedAll: false,
+      clearedEasy: true,
+      clearedNormal: true,
+      clearedHard: false,
+      bestScore: 58,
+      masteredRooms: 0,
+      updatedAt: todayYmd()
+    },
+    mealDeckLicense: {
+      unlockedTier: "hard",
+      unlockedAll: false,
+      clearedEasy: true,
+      clearedNormal: true,
+      clearedHard: false,
+      bestScore: 64,
+      bestNutRank: "A",
+      totalDecksBuilt: 4,
+      totalSavedMin: 24,
+      totalRescuedItems: 8,
+      updatedAt: todayYmd()
+    },
     user: {
       id: "demo-user-001",
       email: "demo@enjoy-marche-lab.com"
@@ -817,6 +840,32 @@
     likedTweetIds: ["demo-tw-2"],
     seededTweetIds: [],
     likedMakerIds: ["demo-mk-1"],
+    communityPolls: [
+      {
+        id: "demo-cpoll-1",
+        source: "factory",
+        badge: "🗳️ マルシェ本音調査（0秒投票）",
+        question: "マルシェで初めてのお店、思わず手に取りやすいのはどっち？",
+        relatedIng: "みかん",
+        myChoice: "",
+        options: [
+          { key: "A", label: "350円のひと口お試し小袋", votes: 24 },
+          { key: "B", label: "680円の2種食べ比べ平袋", votes: 31 }
+        ]
+      },
+      {
+        id: "demo-cpoll-2",
+        source: "factory",
+        badge: "🥬 食卓の困りごと調査",
+        question: "冬の大根1本・白菜1玉、冷蔵庫で何日目から『使い切らな…』と焦り始める？",
+        relatedIng: "大根",
+        myChoice: "",
+        options: [
+          { key: "A", label: "3〜4日目でもう焦る！", votes: 19 },
+          { key: "B", label: "1週間後にしなびて救済", votes: 22 }
+        ]
+      }
+    ],
     communityBlogs: [
       {
         id: "demo-blg-1",
@@ -2105,6 +2154,64 @@
   ];
 
   window.ENJOY_DEMO_DB = Object.freeze({
+    async voteCommunityPoll(pollId, choiceKey) {
+      const hit = (mem.communityPolls || []).find((p) => p.id === pollId);
+      if (hit) {
+        if (hit.myChoice) {
+          const prev = hit.options.find((o) => o.key === hit.myChoice);
+          if (prev) prev.votes = Math.max(0, Number(prev.votes || 0) - 1);
+        }
+        const nxt = hit.options.find((o) => o.key === choiceKey);
+        if (nxt) {
+          nxt.votes = Number(nxt.votes || 0) + 1;
+          hit.myChoice = choiceKey;
+        }
+      }
+      return { ok: true, isGuest: false };
+    },
+
+    getEnlabRdLicense() {
+      return clone(mem.enlabRdLicense);
+    },
+    recordEnlabRdProgress(scoreNum) {
+      const sc = Math.max(0, Math.min(100, Math.round(Number(scoreNum || 0))));
+      const cur = mem.enlabRdLicense;
+      let newlyUnlocked = "";
+      if (sc >= 16 && !cur.clearedEasy) { cur.clearedEasy = true; cur.unlockedTier = "normal"; newlyUnlocked = "normal"; }
+      if (sc >= 45 && !cur.clearedNormal) { cur.clearedEasy = true; cur.clearedNormal = true; cur.unlockedTier = "hard"; newlyUnlocked = "hard"; }
+      if (sc >= 75 && !cur.unlockedAll) { cur.clearedEasy = true; cur.clearedNormal = true; cur.clearedHard = true; cur.unlockedTier = "hard"; cur.unlockedAll = true; cur.masteredRooms += 1; newlyUnlocked = "master"; }
+      if (sc > cur.bestScore) cur.bestScore = sc;
+      return { ok: true, license: clone(cur), newlyUnlocked };
+    },
+    getMealDeckLicense() {
+      return clone(mem.mealDeckLicense);
+    },
+    recordMealDeckClear(payload = {}) {
+      const cur = mem.mealDeckLicense;
+      const score = Math.max(0, Math.min(100, Math.round(Number(payload.score || 0))));
+      let newlyUnlockedTier = "";
+      let newlyMastered = false;
+      if (payload.tier === "easy" && payload.isCleared) {
+        cur.clearedEasy = true;
+        if (cur.unlockedTier === "easy") { cur.unlockedTier = "normal"; newlyUnlockedTier = "normal"; }
+      } else if (payload.tier === "normal" && payload.isCleared) {
+        cur.clearedEasy = true; cur.clearedNormal = true;
+        if (cur.unlockedTier !== "hard") { cur.unlockedTier = "hard"; newlyUnlockedTier = "hard"; }
+      } else if (payload.tier === "hard" && payload.isCleared) {
+        cur.clearedEasy = true; cur.clearedNormal = true; cur.clearedHard = true; cur.unlockedTier = "hard";
+        if (payload.isMaster && !cur.unlockedAll) { cur.unlockedAll = true; newlyMastered = true; }
+      }
+      if (score >= cur.bestScore) {
+        cur.bestScore = score;
+        if (payload.nutRank) cur.bestNutRank = payload.nutRank;
+      }
+      cur.totalDecksBuilt += 1;
+      cur.totalSavedMin += Math.max(0, Number(payload.savedMin || 0));
+      cur.totalRescuedItems += Math.max(0, Number(payload.rescuedCount || 0));
+      cur.updatedAt = todayYmd();
+      return { ok: true, license: clone(cur), newlyUnlockedTier, newlyMastered };
+    },
+
     async getSeasonData() {
       return {
         currentMonth: new Date().getMonth() + 1,
@@ -2128,6 +2235,7 @@
         familyProfile: loadLocalFamilyProfile(),
         fridgeItems: clone(mem.seasonFridgeItems || []),
         sharedPlans: clone(mem.seasonSharedPlans || []),
+        mealDeckLicense: clone(mem.mealDeckLicense),
         scienceColumns: SEASON_SCIENCE_COLUMNS_SEED.map((x) => clone(x))
       };
     },
@@ -2333,6 +2441,8 @@
           stats: clone(mem.stats),
           bio: mem.profile.bio,
           favPhotos: clone(mem.favPhotos),
+          mealDeckLicense: clone(mem.mealDeckLicense),
+          enlabRdLicense: clone(mem.enlabRdLicense),
           enchan: buildEnchanSnapshot()
         },
         myActivities: clone(mem.myActivities),
@@ -2349,6 +2459,8 @@
           aff50Clicks: mem.affiliate50.totalClicks,
           aff50EarnedYen: mem.affiliate50.totalEarnedYen,
           aff50Configured: Boolean(mem.affiliate50.rakutenId || mem.affiliate50.amazonTag),
+          mealDeckLicense: clone(mem.mealDeckLicense),
+          enlabRdLicense: clone(mem.enlabRdLicense),
           labProgress: clone(mem.enlabThreads.flatMap((t) => (t.devRooms || []).map((r) => ({ ...r, threadId: t.id, threadTitle: t.title }))))
         },
         drafts: clone(mem.drafts)
@@ -2525,6 +2637,7 @@
       return {
         tweets: clone(mem.communityTweets),
         blogs: clone(mem.communityBlogs),
+        polls: clone(mem.communityPolls || []),
         affItems: clone(mem.communityAffItems),
         makers: clone(mem.communityMakers),
         likedTweetIds: clone(mem.likedTweetIds),
@@ -2680,7 +2793,8 @@
         allRooms,
         friends,
         makers: clone(mem.communityMakers),
-        likedMakerIds: clone(mem.likedMakerIds)
+        likedMakerIds: clone(mem.likedMakerIds),
+        enlabRdLicense: clone(mem.enlabRdLicense)
       };
     },
     startDirectThread(maker) {
@@ -3012,6 +3126,11 @@
         cur.progressPct = steps[idx].pct;
       }
       if (typeof patch?.publicPreview === "boolean") cur.publicPreview = patch.publicPreview;
+      if (["easy", "normal", "hard"].includes(patch?.rdTier)) cur.rdTier = patch.rdTier;
+      if (patch?.stealthQc && typeof patch.stealthQc === "object") {
+        const psq = cur.stealthQc || {};
+        cur.stealthQc = { ...psq, ...patch.stealthQc, conceptCore: { ...(psq.conceptCore || {}), ...(patch.stealthQc.conceptCore || {}) }, drawers4: { ...(psq.drawers4 || {}), ...(patch.stealthQc.drawers4 || {}) } };
+      }
       if (typeof patch?.nextAction === "string") cur.nextAction = patch.nextAction || cur.nextAction;
 
       if (patch?.emergencyUnpublish) {

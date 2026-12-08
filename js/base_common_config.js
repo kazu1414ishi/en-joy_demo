@@ -57,7 +57,7 @@
       { id: "home",      label: "ホーム",     allowDot: false },
       { id: "community", label: "みんな",     allowDot: true },
       { id: "enlab",     label: "enLAB",      allowDot: true },
-      { id: "season",    label: "旬・レシピ", allowDot: true },
+      { id: "season",    label: "食の知恵袋", allowDot: true },
       { id: "marche",    label: "マルシェ",   allowDot: true }
     ]),
 

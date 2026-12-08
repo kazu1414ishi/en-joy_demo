@@ -25,6 +25,8 @@
   let queryText = "";
   let tweetCategory = "all";     // 'all' | 'none' | 'want' | 'trouble' | 'idea' | 'report' | 'daily' | 'blog'
   let activeTag = "";
+  let activePollIdx = 0;
+  let pinnedPollId = "";
 
   const FEED_CATS = Object.freeze([
     { id: "all",     label: "すべて" },
@@ -233,6 +235,68 @@
   // ---------------------------------------------------------
   // 4. リスト描画（①つぶやき / ②ブログ / ③50:50）
   // ---------------------------------------------------------
+  function buildZeroSecPollHtml(polls) {
+    const list = Array.isArray(polls) ? polls : [];
+    if (!list.length || mainSubTab !== "tweet") return "";
+    let poll = pinnedPollId ? list.find((p) => p.id === pinnedPollId) : null;
+    if (!poll) {
+      const unvoted = list.find((p) => !p.myChoice);
+      poll = list[activePollIdx % list.length] || unvoted || list[0];
+    }
+    if (!poll) return "";
+
+    const total = (poll.options || []).reduce((s, o) => s + Number(o.votes || 0), 0);
+    const hasVoted = Boolean(poll.myChoice);
+    const isLogged = Boolean(STORE.getSessionUser?.());
+
+    return `
+      <section class="comm-poll-stage" aria-label="みんなの0秒アンケート">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+          <span class="comm-cat-badge">${SEC.escapeHtml(poll.badge || "🗳️ 0秒アンケート")}</span>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <button type="button" class="v3-mini-act" data-cpoll-share="${SEC.escapeHtml(poll.id)}">🔗 投票URLをシェア</button>
+            ${list.length > 1 ? `<button type="button" class="v3-mini-act" id="commNextPollBtn">別の質問 (${list.length}) ↻</button>` : ""}
+          </div>
+        </div>
+        <p class="comm-poll-q">${SEC.escapeHtml(poll.question)}</p>
+        ${
+          !hasVoted
+            ? `
+              <div class="comm-poll-choices">
+                ${(poll.options || []).map((o) => `
+                  <button type="button" class="comm-poll-choice-btn" data-cpoll-vote="${SEC.escapeHtml(poll.id)}::${SEC.escapeHtml(o.key)}">
+                    ${SEC.escapeHtml(o.key)}. ${SEC.escapeHtml(o.label)}
+                  </button>
+                `).join("")}
+              </div>
+            `
+            : `
+              <div style="display:grid;gap:6px;">
+                ${(poll.options || []).map((o) => {
+                  const pct = total > 0 ? Math.round((Number(o.votes || 0) / total) * 100) : 0;
+                  const picked = poll.myChoice === o.key;
+                  return `
+                    <div class="comm-poll-bar-wrap ${picked ? "is-picked" : ""}">
+                      <div class="comm-poll-bar-fill" style="width:${pct}%;"></div>
+                      <span>${picked ? "✓ " : ""}${SEC.escapeHtml(o.label)}</span>
+                      <span>${pct}%（${Number(o.votes || 0)}票）</span>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+              <div class="comm-poll-hook">
+                <span>🎉 1票入りました！（計${total}票・開発ラボの市場データへ反映）</span>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${poll.relatedIng ? `<button type="button" class="btn btn-soft btn-sm" style="min-height:28px;padding:2px 9px;font-size:11.5px;" data-cpoll-deck="${SEC.escapeHtml(poll.relatedIng)}">🃏 ${SEC.escapeHtml(poll.relatedIng)}の献立デッキ</button>` : ""}
+                  ${!isLogged && !STORE.isDemo?.() ? `<button type="button" class="btn btn-primary btn-sm" style="min-height:28px;padding:2px 10px;font-size:11.5px;" id="commPollLoginHookBtn">🔔 完成通知を受け取る(30秒登録)</button>` : ""}
+                </div>
+              </div>
+            `
+        }
+      </section>
+    `;
+  }
+
   function buildTweetsHtml(tweets, likedIds, seededIds) {
     if (!tweets.length) {
       return `
@@ -657,9 +721,50 @@
             <span class="muted-text">${SEC.escapeHtml(blog.authorName)} ・ ${SEC.escapeHtml(blog.time || "")}</span>
           </div>
           ${renderBlogBodyHtml(blog.body)}
+          ${(() => {
+            const blob = `${blog.title || ""} ${(blog.tags || []).join(" ")} ${blog.body || ""}`;
+            const shunList = ["大根", "白菜", "みかん", "ほうれん草", "ブロッコリー", "れんこん", "ゆず", "ぶり", "鮭", "トマト", "りんご", "キャベツ"];
+            const hitIng = shunList.find((w) => blob.includes(w)) || "";
+            const isMakerTopic = /マルシェ|小ロット|平袋|包材|ラベル|乾燥|シロップ|試作|原価/.test(blob);
+            const catItems = STORE.getAffiliateCatalog ? STORE.getAffiliateCatalog(isMakerTopic ? "maker" : "home") : [];
+            const pickAff = catItems[0];
+            return `
+              <div class="card" style="margin-top:8px;padding:12px;background:linear-gradient(145deg,#FFFDF9,#F4F8F5);border:1.5px solid #BFD3C6;display:grid;gap:8px;">
+                <strong style="font-size:13px;color:#1F3A2C;">🍳 読んで終わりにしない！EN•joy 実践アクション</strong>
+                <button type="button" class="btn btn-primary btn-sm" id="blogDualDeckBtn" data-blog-ing="${SEC.escapeHtml(hitIng)}">
+                  🃏 ${hitIng ? `「${SEC.escapeHtml(hitIng)}」を栄養ランクSで完食する献立デッキを組む` : "旬食材をムダなく完食する献立デッキを組む"} ➔
+                </button>
+                ${pickAff ? `
+                  <a href="${SEC.escapeHtml(pickAff.url)}" target="_blank" rel="noopener noreferrer sponsored" data-blog-aff="${SEC.escapeHtml(pickAff.id)}"
+                     style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;border-radius:10px;background:#FFFFFF;border:1.5px solid #E5D2C0;text-decoration:none;color:var(--ink);">
+                    <div style="min-width:0;flex:1;">
+                      <span class="season-badge is-orange">${SEC.escapeHtml(pickAff.badge)}（PR）</span>
+                      <strong style="font-size:12px;display:block;margin-top:2px;">${SEC.escapeHtml(pickAff.title)}</strong>
+                    </div>
+                    <span style="font-size:11.5px;font-weight:900;color:#7C2D12;white-space:nowrap;">見る ↗</span>
+                  </a>
+                ` : ""}
+              </div>
+            `;
+          })()}
         </div>
       `,
       (bodyEl) => {
+        bodyEl.querySelector("#blogDualDeckBtn")?.addEventListener("click", async (ev) => {
+          const ing = ev.currentTarget.getAttribute("data-blog-ing") || "";
+          if (ing && STORE.saveMealBuilderDraft) {
+            const cur = STORE.getMealBuilderDraft ? STORE.getMealBuilderDraft() : {};
+            STORE.saveMealBuilderDraft({ ...cur, axisKey: ing, seasonalIngs: [ing], active: true });
+          }
+          SHELL.closeModal();
+          await SHELL.switchTab("season");
+          setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("enjoy:navigate", { detail: { tab: "season", action: "startBuilder" } }));
+          }, 50);
+        });
+        bodyEl.querySelectorAll("[data-blog-aff]").forEach((a) => {
+          a.addEventListener("click", () => STORE.recordAffiliateClick?.(a.getAttribute("data-blog-aff"), "community_blog"));
+        });
         bodyEl.querySelectorAll("[data-pick-tag]").forEach((btn) => {
           btn.addEventListener("click", () => {
             activeTag = btn.getAttribute("data-pick-tag") || "";
@@ -764,6 +869,7 @@
         ${buildToolbar(visibleCount, countActiveFilters())}
         ${buildSearchPanel(popularTags)}
         ${buildActivePills()}
+        ${buildZeroSecPollHtml(data.polls)}
         ${listHtml}
       </div>
     `;
@@ -827,6 +933,49 @@
     });
 
     // 投稿・ブログ閲覧・リアクション・ID設定
+    container.querySelectorAll("[data-cpoll-vote]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const [pid, key] = String(btn.getAttribute("data-cpoll-vote") || "").split("::");
+        await STORE.voteCommunityPoll?.(pid, key);
+        pinnedPollId = pid;
+        SHELL.showToast("🗳️ 0秒投票ありがとうございます！");
+        await renderCommunity();
+      });
+    });
+    container.querySelector("#commNextPollBtn")?.addEventListener("click", () => {
+      pinnedPollId = "";
+      activePollIdx += 1;
+      renderCommunity();
+    });
+    container.querySelectorAll("[data-cpoll-share]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const pid = btn.getAttribute("data-cpoll-share") || "";
+        const shareUrl = `${window.location.origin}${window.location.pathname}?tab=community&open=${encodeURIComponent(pid)}`;
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          SHELL.showToast("🔗 0秒ゲスト投票URLをコピーしました！（SNSやLINEに貼れます）");
+        } catch {
+          SHELL.showToast(shareUrl);
+        }
+      });
+    });
+    container.querySelectorAll("[data-cpoll-deck]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const ing = btn.getAttribute("data-cpoll-deck") || "";
+        if (ing && STORE.saveMealBuilderDraft) {
+          const cur = STORE.getMealBuilderDraft ? STORE.getMealBuilderDraft() : {};
+          STORE.saveMealBuilderDraft({ ...cur, axisKey: ing, seasonalIngs: [ing], active: true });
+        }
+        await SHELL.switchTab("season");
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent("enjoy:navigate", { detail: { tab: "season", action: "startBuilder" } }));
+        }, 50);
+      });
+    });
+    container.querySelector("#commPollLoginHookBtn")?.addEventListener("click", () => {
+      document.getElementById("headerMenuBtn")?.click();
+    });
+
     container.querySelector("#commOpenPostBtn")?.addEventListener("click", () => openPostComposerModal(mainSubTab));
     container.querySelectorAll("[data-open-kind]").forEach((btn) => {
       btn.addEventListener("click", () => openPostComposerModal(btn.getAttribute("data-open-kind")));
@@ -891,6 +1040,13 @@
   window.addEventListener("enjoy:deeplink", async (e) => {
     if (e.detail?.tab !== "community" || !e.detail?.open) return;
     const data = await STORE.getCommunityData();
+    const hitPoll = (data.polls || []).find((p) => p.id === e.detail.open);
+    if (hitPoll) {
+      mainSubTab = "tweet";
+      pinnedPollId = hitPoll.id;
+      await renderCommunity();
+      return;
+    }
     const hitBlog = (data.blogs || []).find((b) => b.id === e.detail.open);
     if (hitBlog) {
       mainSubTab = "blog";
@@ -978,6 +1134,12 @@
       );
     });
   }
+
+  window.addEventListener("enjoy:navigate", async (e) => {
+    if (e.detail?.tab !== "community") return;
+    if (e.detail.subTab) { mainSubTab = e.detail.subTab; await renderCommunity(); }
+    if (e.detail.action === "compose") { openPostComposerModal(e.detail.kind || mainSubTab); }
+  });
 
   SHELL.registerViewRenderer("community", renderCommunity);
 })();

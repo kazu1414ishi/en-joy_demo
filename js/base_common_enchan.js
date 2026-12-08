@@ -19,7 +19,7 @@
   const TAB_LABELS = Object.freeze({
     community: "みんな",
     enlab: "enLAB",
-    season: "旬・レシピ",
+    season: "食の知恵袋",
     marche: "マルシェ"
   });
 
@@ -736,8 +736,9 @@
       modal.innerHTML = `
         <div class="en-guide-card">
           <div class="en-guide-top">
+            <button type="button" class="nav-back-pill" id="enGuideBackTopBtn">← 戻る</button>
             <span class="en-guide-step-pill">${SEC.escapeHtml(s.step)}</span>
-            <button type="button" class="en-guide-skip" id="enGuideSkipBtn">スキップ</button>
+            <button type="button" class="en-guide-skip" id="enGuideSkipBtn">閉じる</button>
           </div>
           <div class="en-guide-stage" id="enGuideSwipeArea">
             <div class="en-guide-visual">${buildLiveEnchanHtml({ mood: s.mood, dir: "right", size: "112px" })}</div>
@@ -765,6 +766,7 @@
         if (typeof onReturnNest === "function") onReturnNest();
       };
 
+      modal.querySelector("#enGuideBackTopBtn")?.addEventListener("click", finish);
       modal.querySelector("#enGuideSkipBtn")?.addEventListener("click", finish);
       modal.querySelector("#enGuidePrevBtn")?.addEventListener("click", () => {
         guideIdx = Math.max(0, guideIdx - 1);
@@ -798,6 +800,7 @@
 
     renderSlide();
     modal.classList.add("open");
+    SHELL.armBackSentinel?.();
   }
 
   function openAccessoryModal(onHomeRefresh) {
@@ -892,7 +895,8 @@
     modal.innerHTML = `
       <div class="en-nest-modal-shell" role="dialog" aria-modal="true" aria-label="マイ・エンちゃんの巣">
         <div class="en-nest-mhead">
-          <strong style="font-size:14px;font-weight:900;display:inline-flex;align-items:center;gap:5px;">
+          <button type="button" class="nav-back-pill" id="enNestModalBack">← 戻る</button>
+          <strong style="font-size:14px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;gap:5px;">
             ${ecSvg("heart", "sm")} マイ・エンちゃんの巣
           </strong>
           <button type="button" class="icon-btn" id="enNestModalClose" aria-label="閉じる">${ecSvg("x", "sm")}</button>
@@ -1036,6 +1040,7 @@
     `;
 
     // イベント結線
+    modal.querySelector("#enNestModalBack")?.addEventListener("click", closeNestModal);
     modal.querySelector("#enNestModalClose")?.addEventListener("click", closeNestModal);
 
     modal.querySelector("#enNestModalStage")?.addEventListener("click", () => {
@@ -1165,6 +1170,7 @@
   function openNestModal(onHomeRefresh) {
     renderNestModal(onHomeRefresh);
     document.getElementById("en-nest-modal")?.classList.add("open");
+    SHELL.armBackSentinel?.();
   }
 
   // ---------------------------------------------------------
@@ -1187,6 +1193,7 @@
       if (e.key === "Escape") {
         closeGuideModal();
         closeNestModal();
+        closeWelcomeConcierge();
       }
     });
 
@@ -1205,7 +1212,91 @@
 
   window.addEventListener("DOMContentLoaded", initGlobalHooks);
 
+  // ---------------------------------------------------------
+  // 6-B. 初回入場「エンちゃん3択コンシェルジュ」（詳細説明 / 30秒案内 / 自分で触る）
+  // ---------------------------------------------------------
+  function closeWelcomeConcierge() {
+    document.getElementById("en-welcome-concierge")?.classList.remove("open");
+  }
+
+  function openWelcomeConciergeModal() {
+    let modal = document.getElementById("en-welcome-concierge");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "en-welcome-concierge";
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) {
+          STORE.setOnboardingDone?.(true);
+          closeWelcomeConcierge();
+        }
+      });
+      document.body.appendChild(modal);
+    }
+
+    modal.innerHTML = `
+      <div class="en-concierge-card" role="dialog" aria-modal="true" aria-label="エンちゃんのはじめて案内">
+        <div class="en-concierge-head">
+          <button type="button" class="nav-back-pill" id="enConciergeBackBtn">← 戻る</button>
+          <span class="en-guide-step-pill">WELCOME</span>
+        </div>
+        <div class="en-concierge-hero">
+          <div style="width:92px;height:92px;">${buildLiveEnchanHtml({ mood: "happy", dir: "right", size: "92px" })}</div>
+          <h3 class="en-concierge-title">EN•joy へようこそ！<br/>案内はどうする？</h3>
+        </div>
+        <div class="en-concierge-choices">
+          <button type="button" class="en-concierge-choice" id="enChoiceManualBtn">
+            <strong>📖 詳細説明を見る（逆引き説明書）</strong>
+            <small>やりたいことを検索してその画面へ直行できます</small>
+          </button>
+          <button type="button" class="en-concierge-choice" id="enChoice30SecBtn">
+            <strong>⚡ 30秒でサクッと見る（3コマ案内）</strong>
+            <small>全体の流れを3枚のイラストで楽しく確認します</small>
+          </button>
+          <button type="button" class="en-concierge-choice is-primary" id="enChoiceExploreBtn">
+            <strong>🚀 自分で触ってみる！</strong>
+            <small>説明なしで今すぐスタート（後からメニューでいつでも見られます）</small>
+          </button>
+        </div>
+      </div>
+    `;
+
+    const markAndClose = () => {
+      STORE.setOnboardingDone?.(true);
+      closeWelcomeConcierge();
+    };
+
+    modal.querySelector("#enConciergeBackBtn")?.addEventListener("click", markAndClose);
+    modal.querySelector("#enChoiceManualBtn")?.addEventListener("click", () => {
+      markAndClose();
+      SHELL.openQuickManualModal?.();
+    });
+    modal.querySelector("#enChoice30SecBtn")?.addEventListener("click", () => {
+      markAndClose();
+      openGuideModal(0);
+    });
+    modal.querySelector("#enChoiceExploreBtn")?.addEventListener("click", () => {
+      markAndClose();
+      SHELL.showToast("困った時は右上「☰ メニュー ＞ 逆引き説明書」からいつでも呼んでね♪");
+    });
+
+    modal.classList.add("open");
+    SHELL.armBackSentinel?.();
+  }
+
+  function maybeShowWelcomeConcierge() {
+    if (getDisplayMode() === "simple") return;
+    if (STORE.isOnboardingDone?.()) return;
+    const modalBd = document.getElementById("commonModalBackdrop");
+    if (modalBd && !modalBd.hidden) return;
+    openWelcomeConciergeModal();
+  }
+
   window.ENJOY_ENCHAN = Object.freeze({
+    closeGuideModal,
+    closeNestModal,
+    closeWelcomeConcierge,
+    openWelcomeConciergeModal,
+    maybeShowWelcomeConcierge,
     buildLiveEnchanHtml,
     buildEnchanSvg,
     buildEggSvg,

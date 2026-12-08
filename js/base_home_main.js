@@ -101,7 +101,7 @@
                   ${avatarSrc ? `<img src="${SEC.escapeHtml(avatarSrc)}" alt="アイコン" />` : initial}
                 </div>
                 <div style="min-width:0;">
-                  <div class="hero-diag">▲ ${SEC.escapeHtml(hero.diagType || "性格診断 未設定")}</div>
+                  <div class="hero-diag">▲ ${SEC.escapeHtml(hero.diagType || "性格診断 未設定")}${hero.mealDeckLicense?.unlockedAll ? ` <span style="display:inline-block;margin-left:5px;padding:1px 7px;border-radius:999px;background:rgba(253,224,71,0.22);border:1px solid rgba(253,224,71,0.65);color:#FEF08A;font-size:10px;">👑 献立マスター</span>` : ""}${hero.enlabRdLicense?.unlockedAll ? ` <span style="display:inline-block;margin-left:5px;padding:1px 7px;border-radius:999px;background:rgba(167,243,208,0.22);border:1px solid rgba(167,243,208,0.75);color:#D1FAE5;font-size:10px;">🔬 R&amp;Dマスター</span>` : ""}</div>
                   <div class="hero-name">${SEC.escapeHtml(hero.displayName)}（${SEC.escapeHtml(hero.roleLabel)}）</div>
                   <div class="hero-area">📍 ${SEC.escapeHtml(hero.publicArea)}</div>
                 </div>
@@ -442,6 +442,52 @@
             </div>
           </div>
         </article>
+
+        <!-- ①-B 習得ライセンス ＆ 難易度解放ステータス（次回から全解放連動） -->
+        ${(() => {
+          const ml = d.mealDeckLicense || {};
+          const rl = d.enlabRdLicense || {};
+          const stepBadges = [
+            `🍳献立：${ml.unlockedAll ? "👑全解放" : ml.clearedNormal ? "🔥難解放" : ml.clearedEasy ? "🌿普解放" : "🌱易"} (${Number(ml.bestScore || 0)}pt)`,
+            `🔬開発：${rl.unlockedAll ? "👑R&D全解放" : rl.clearedNormal ? "🔥難解放" : rl.clearedEasy ? "🌿普解放" : "🌱易"} (${Number(rl.bestScore || 0)}pt)`
+          ];
+          return `
+            <article class="home-feed-card" style="border:1.5px solid #D2C3B0;background:linear-gradient(155deg,#FFFFFF 0%,#FFFBF5 100%);">
+              <div class="home-feed-head">
+                <strong style="font-size:13.5px;">🏆 習得ライセンス（達成で次回から全モード解放）</strong>
+                <span class="pill ${ml.unlockedAll ? "pill-wood" : ""}">${ml.unlockedAll ? "👑 全モード永久解放済" : `最高 ${Number(ml.bestScore || 0)}pt`}</span>
+              </div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                ${stepBadges.map((b) => `<span class="pill" style="font-size:11px;">${SEC.escapeHtml(b)}</span>`).join("")}
+              </div>
+              <div class="home-feed-foot" style="padding-top:6px;">
+                <span class="muted-text" style="font-size:11.5px;">累計時短 −${Number(ml.totalSavedMin || 0)}分 ・ 食材救済 ${Number(ml.totalRescuedItems || 0)}品</span>
+                <div style="display:flex;gap:6px;"><button type="button" class="btn btn-soft btn-sm" id="homeGoEnlabRdBtn" style="min-height:32px;padding:4px 10px;">🔬 開発ラボ</button><button type="button" class="btn btn-primary btn-sm" id="homeGoMealDeckBtn" style="min-height:32px;padding:4px 11px;">🃏 献立デッキ</button></div>
+              </div>
+            </article>
+          `;
+        })()}
+
+        <!-- ①-C 一等地ブースト注目ラボ（本気度スコア×応援熱量で自動選出） -->
+        ${(data.primeSpotlight || []).length ? `
+          <article class="home-feed-card" style="border:2px solid #C85A17;background:linear-gradient(145deg,#FFFDF9,#FFF4EB);">
+            <div class="home-feed-head">
+              <strong style="font-size:13.5px;color:#7C2D12;">🏆 今週の一等地ブースト注目商品</strong>
+              <button type="button" class="btn btn-soft btn-sm" data-home-go="marche" style="min-height:26px;padding:2px 9px;font-size:11px;">マルシェへ ➔</button>
+            </div>
+            ${(data.primeSpotlight || []).slice(0, 2).map((p) => `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:11px;background:#FFFFFF;border:1px solid #E5D2C0;">
+                <div style="min-width:0;flex:1;">
+                  <span class="pill pill-wood" style="font-size:10px;">🔬 R&amp;D ${Number(p.rdScore || 78)}pt</span>
+                  <strong style="font-size:13px;display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${SEC.escapeHtml(p.title)}</strong>
+                </div>
+                <button type="button" class="btn ${p.isWanted ? "btn-soft" : "btn-primary"} btn-sm" style="min-height:30px;padding:4px 10px;font-size:11.5px;" data-home-want="${SEC.escapeHtml(p.id)}">
+                  🔔 ほしい (${p.wantCount})
+                </button>
+              </div>
+            `).join("")}
+          </article>
+        ` : ""}
 
         <!-- ② マイデータ 2列×3行（タップで詳細ポップアップ） -->
         <div class="dash-section-head">
@@ -842,7 +888,7 @@
           <select id="draftKindSel" class="field-select">
             <option value="tweet" ${kind === "tweet" ? "selected" : ""}>つぶやき（みんな）</option>
             <option value="blog" ${kind === "blog" ? "selected" : ""}>ブログ（みんな）</option>
-            <option value="recipe" ${kind === "recipe" ? "selected" : ""}>レシピ・献立（旬・レシピ）</option>
+            <option value="recipe" ${kind === "recipe" ? "selected" : ""}>レシピ・献立（食の知恵袋）</option>
             <option value="enlab" ${kind === "enlab" ? "selected" : ""}>enLABメモ（開発室）</option>
             <option value="marche" ${kind === "marche" ? "selected" : ""}>マルシェ出品（マルシェ）</option>
           </select>
@@ -939,7 +985,11 @@
     const enMod = getEnchan();
     if (enMod) enMod.stopCardWalker();
 
-    const data = await STORE.getHomeData();
+    const [data, mcCat] = await Promise.all([
+      STORE.getHomeData(),
+      STORE.getMarcheCatalogData ? STORE.getMarcheCatalogData() : Promise.resolve(null)
+    ]);
+    data.primeSpotlight = mcCat?.primeSpotlight || [];
     let paneHtml = "";
     if (activeSubTab === "my") paneHtml = buildPaneMy(data.myActivities);
     else if (activeSubTab === "other") paneHtml = buildPaneOther(data.otherActivities);
@@ -1038,6 +1088,23 @@
       SHELL.openStampRewardsModal();
     });
 
+    container.querySelectorAll("[data-home-want]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const res = STORE.toggleProductWant?.(btn.getAttribute("data-home-want"));
+        SHELL.showToast(res?.wanted ? "🔔 発売通知に登録しました！" : "発売通知を解除しました");
+        await renderHome();
+      });
+    });
+    container.querySelector("#homeGoEnlabRdBtn")?.addEventListener("click", () => {
+      SHELL.switchTab("enlab");
+    });
+    container.querySelector("#homeGoMealDeckBtn")?.addEventListener("click", async () => {
+      await SHELL.switchTab("season");
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent("enjoy:navigate", { detail: { tab: "season", action: "startBuilder" } }));
+      }, 40);
+    });
+
     // ダッシュボード：2列×3行マイデータ詳細ポップアップ
     container.querySelectorAll("[data-dash-detail]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1092,6 +1159,12 @@ if (typeof SHELL.registerSubTabCycler === "function") {
     });
   }
 
+
+  window.addEventListener("enjoy:navigate", (e) => {
+    if (e.detail?.tab !== "home") return;
+    if (e.detail.subTab) { activeSubTab = e.detail.subTab; renderHome(); }
+    if (e.detail.action === "openNest") { getEnchan()?.openNestModal(renderHome); }
+  });
 
   SHELL.registerViewRenderer("home", renderHome);
 })();

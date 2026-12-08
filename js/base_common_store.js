@@ -275,6 +275,30 @@ function createEmptyDraftStore() {
         totalEarnedYen: 0
       },
       user_mode: "maker",
+      onboarding_done: false,
+      meal_deck_license: {
+        unlockedTier: "easy",
+        unlockedAll: false,
+        clearedEasy: false,
+        clearedNormal: false,
+        clearedHard: false,
+        bestScore: 0,
+        bestNutRank: "-",
+        totalDecksBuilt: 0,
+        totalSavedMin: 0,
+        totalRescuedItems: 0,
+        updatedAt: ""
+      },
+      enlab_rd_license: {
+        unlockedTier: "easy",
+        unlockedAll: false,
+        clearedEasy: false,
+        clearedNormal: false,
+        clearedHard: false,
+        bestScore: 0,
+        masteredRooms: 0,
+        updatedAt: ""
+      },
       // 新ホーム用（本人専用仮ストア・本番初期値0件）
       bio_draft: "",
       fav_photos: [],
@@ -321,6 +345,8 @@ function createEmptyDraftStore() {
             ...parsed,
             daily_stamps: { ...empty.daily_stamps, ...(parsed.daily_stamps || {}) },
             affiliate_50: { ...empty.affiliate_50, ...(parsed.affiliate_50 || {}) },
+            meal_deck_license: { ...empty.meal_deck_license, ...(parsed.meal_deck_license || {}) },
+            enlab_rd_license: { ...empty.enlab_rd_license, ...(parsed.enlab_rd_license || {}) },
             enchan: { ...empty.enchan, ...(parsed.enchan || {}) }
           };
           return _draftCache;
@@ -782,6 +808,8 @@ function buildWeeklyWaveFromActivities(activities) {
         },
         bio: _currentProfile?.bio || draft.bio_draft || "",
         favPhotos: Array.isArray(draft.fav_photos) ? draft.fav_photos.slice(0, 5) : [],
+        mealDeckLicense: getMealDeckLicense(),
+        enlabRdLicense: getEnlabRdLicense(),
         enchan: enchanState
       },
       myActivities,
@@ -801,6 +829,8 @@ function buildWeeklyWaveFromActivities(activities) {
         aff50Clicks: Number(draft.affiliate_50?.totalClicks || 0),
         aff50EarnedYen: Number(draft.affiliate_50?.totalEarnedYen || 0),
         aff50Configured: Boolean(draft.affiliate_50?.rakutenId || draft.affiliate_50?.amazonTag),
+        mealDeckLicense: getMealDeckLicense(),
+        enlabRdLicense: getEnlabRdLicense(),
         labProgress
       },
       drafts
@@ -1217,6 +1247,118 @@ function saveDraft(payload) {
     }
   }
 
+  function collectPublicCommunityPolls(staticData, draft) {
+    const myVotes = draft?.poll_votes || {};
+    const out = [];
+    const seen = new Set();
+
+    // 1) enLAB で「外のみんなにも聞く (isPublicBranch)」がONの公開2択を最優先で連動
+    const threads = (draft?.enlab_threads || []).map(normalizeChatThread);
+    threads.forEach((th) => {
+      (th.devRooms || []).forEach((rm) => {
+        (rm.polls || []).forEach((pl) => {
+          if (!pl?.isPublicBranch || !Array.isArray(pl.options) || pl.options.length < 2) return;
+          const pid = String(pl.id);
+          if (seen.has(pid)) return;
+          seen.add(pid);
+          out.push({
+            id: pid,
+            source: "enlab",
+            threadId: th.id,
+            roomId: rm.id,
+            badge: `🧪 開発ラボ公開2択（${rm.genre || "新商品"}）`,
+            question: `${rm.imageBoard?.displayTitle || rm.title}：${pl.title}`,
+            relatedIng: "",
+            myChoice: pl.myVote || myVotes[pid] || "",
+            options: pl.options.slice(0, 2).map((o, idx) => ({
+              key: String(o.key || (idx === 0 ? "A" : "B")),
+              label: String(o.label || ""),
+              votes: Math.max(0, Number(o.votes || 0))
+            }))
+          });
+        });
+      });
+    });
+
+    // 2) R2 工場生成アンケート（dailyFeed.community_polls および enjoy_question_bank.json）
+    const feedPolls = Array.isArray(staticData?.dailyFeed?.community_polls) ? staticData.dailyFeed.community_polls : [];
+    const qBank = Array.isArray(staticData?.questionBank?.questions) ? staticData.questionBank.questions : [];
+    [...feedPolls, ...qBank].forEach((raw, idx) => {
+      if (!raw || !Array.isArray(raw.options) || raw.options.length < 2) return;
+      const pid = SEC.sanitizePlainText(raw.id || `qbank-${idx}`, 48);
+      if (!pid || seen.has(pid)) return;
+      seen.add(pid);
+      const myChoice = myVotes[pid] || "";
+      out.push({
+        id: pid,
+        source: "factory",
+        badge: SEC.sanitizePlainText(raw.badge || raw.category || "🗳️ みんなの0秒本音アンケート", 32),
+        question: SEC.sanitizePlainText(raw.question || raw.title || "", 140),
+        relatedIng: SEC.sanitizePlainText(raw.relatedIng || "", 24),
+        myChoice,
+        options: raw.options.slice(0, 2).map((o, oIdx) => {
+          const k = String(o.key || (oIdx === 0 ? "A" : "B"));
+          const baseCnt = Math.max(0, Number(o.count ?? o.votes ?? 0));
+          return {
+            key: k,
+            label: SEC.sanitizePlainText(o.label || o.text || `選択肢${k}`, 70),
+            votes: baseCnt + (myChoice === k ? 1 : 0)
+          };
+        })
+      });
+    });
+
+    return out.filter((p) => p.question);
+  }
+
+  async function voteCommunityPoll(pollId, choiceKey) {
+    const pid = SEC.sanitizePlainText(pollId || "", 48);
+    const cKey = SEC.sanitizePlainText(choiceKey || "A", 8);
+    if (!pid) return { ok: false };
+
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.voteCommunityPoll) {
+      return window.ENJOY_DEMO_DB.voteCommunityPoll(pid, cKey);
+    }
+
+    const draft = loadDraftStore();
+    if (!draft.poll_votes || typeof draft.poll_votes !== "object") draft.poll_votes = {};
+    draft.poll_votes[pid] = cKey;
+
+    // enLAB の公開分岐多数決であれば開発ルーム側の票数にもリアルタイム還流（10票ボーナス直結！）
+    (draft.enlab_threads || []).forEach((th) => {
+      (th.devRooms || []).forEach((rm) => {
+        const hit = (rm.polls || []).find((p) => p.id === pid && p.isPublicBranch);
+        if (hit) {
+          if (hit.myVote) {
+            const prev = (hit.options || []).find((o) => o.key === hit.myVote);
+            if (prev) prev.votes = Math.max(0, Number(prev.votes || 0) - 1);
+          }
+          const nxt = (hit.options || []).find((o) => o.key === cKey);
+          if (nxt) {
+            nxt.votes = Number(nxt.votes || 0) + 1;
+            hit.myVote = cKey;
+          }
+        }
+      });
+    });
+
+    saveDraftStoreNow();
+    recordUserSignal("guest_0sec_poll_vote", { tab: "community", targetId: pid, tag: cKey });
+
+    const sb = getSupabase();
+    if (sb && _sessionUser) {
+      try {
+        await sb.from(CFG.TABLES.RESEARCH_VOTES).upsert(
+          { poll_id: pid, user_id: _sessionUser.id, choice_key: cKey },
+          { onConflict: "poll_id,user_id" }
+        );
+      } catch {
+        /* ignore */
+      }
+    }
+    return { ok: true, isGuest: !_sessionUser };
+  }
+
   async function getCommunityData() {
     if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.getCommunityData) {
       return window.ENJOY_DEMO_DB.getCommunityData();
@@ -1283,6 +1425,7 @@ function saveDraft(payload) {
     return {
       tweets,
       blogs: mergedBlogs,
+      polls: collectPublicCommunityPolls(staticData, draft),
       affItems: Array.isArray(draft.community_aff_items) ? draft.community_aff_items : [],
       makers: cloud.makers,
       likedTweetIds: Array.isArray(draft.liked_tweet_ids) ? draft.liked_tweet_ids : [],
@@ -1734,6 +1877,8 @@ function saveDraft(payload) {
       targetDate: SEC.sanitizePlainText(raw?.targetDate || "", 16),
       parentRoomId: raw?.parentRoomId ? String(raw.parentRoomId) : "",
       publicPreview: Boolean(raw?.publicPreview),
+      rdTier: ["easy", "normal", "hard"].includes(raw?.rdTier) ? raw.rdTier : "easy",
+      stealthQc: raw?.stealthQc && typeof raw.stealthQc === "object" ? raw.stealthQc : {},
       stepIdx,
       stepShort: st.short,
       stepLabel: raw?.stepLabel || st.label,
@@ -1900,6 +2045,7 @@ function saveDraft(payload) {
       friends: buildFriendsList(cloud.makers, threads, likedMakerIds),
       makers: cloud.makers,
       likedMakerIds,
+      enlabRdLicense: getEnlabRdLicense(),
       devSeedsBank: staticData?.devSeeds || null
     };
   }
@@ -2343,6 +2489,18 @@ function saveDraft(payload) {
     }
     if (typeof patch?.publicPreview === "boolean") {
       cur.publicPreview = patch.publicPreview;
+    }
+    if (["easy", "normal", "hard"].includes(patch?.rdTier)) {
+      cur.rdTier = patch.rdTier;
+    }
+    if (patch?.stealthQc && typeof patch.stealthQc === "object") {
+      const psq = cur.stealthQc && typeof cur.stealthQc === "object" ? cur.stealthQc : {};
+      cur.stealthQc = {
+        ...psq,
+        ...patch.stealthQc,
+        conceptCore: patch.stealthQc.conceptCore ? { ...(psq.conceptCore || {}), ...patch.stealthQc.conceptCore } : (psq.conceptCore || {}),
+        drawers4: patch.stealthQc.drawers4 ? { ...(psq.drawers4 || {}), ...patch.stealthQc.drawers4 } : (psq.drawers4 || {})
+      };
     }
     if (typeof patch?.nextAction === "string") {
       cur.nextAction = SEC.sanitizePlainText(patch.nextAction, 80) || cur.nextAction;
@@ -3061,6 +3219,14 @@ function saveDraft(payload) {
     }
     await idbClear(IDB_STORES.OFFLINE);
     await idbClear(IDB_STORES.PASS);
+    _memStaticResult = null;
+    _draftCache = null;
+    try {
+      localStorage.removeItem(CFG.PREF_KEYS.DRAFT_STORE);
+      localStorage.removeItem(CFG.PREF_KEYS.TAB_DOTS);
+    } catch {
+      /* ignore */
+    }
     _sessionUser = null;
     _currentProfile = null;
     window.location.reload();
@@ -4625,6 +4791,7 @@ function saveDraft(payload) {
       scienceColumns,
       scienceState: getScienceLocalState(),
       householdSettings: getHouseholdSettings(),
+      mealDeckLicense: getMealDeckLicense(),
       v4MealHub: getV4MealHubSnapshot(weekMeals),
       v3Masters: {
         prepScience: _memStaticResult?.data?.prepScience || null,
@@ -5561,6 +5728,11 @@ function saveDraft(payload) {
       proteins: Array.isArray(raw.proteins) ? raw.proteins.slice(0, 8).map((x) => SEC.sanitizePlainText(x, 20)).filter(Boolean) : ["鶏", "豚"],
       seasonalIngs: Array.isArray(raw.seasonalIngs) ? raw.seasonalIngs.slice(0, 8).map((x) => SEC.sanitizePlainText(x, 24)).filter(Boolean) : [],
       keepRecipeIds: Array.isArray(raw.keepRecipeIds) ? raw.keepRecipeIds.slice(0, 10).map((x) => SEC.sanitizePlainText(x, 60)).filter(Boolean) : [],
+      deckTier: ["easy", "normal", "hard"].includes(raw.deckTier) ? raw.deckTier : "easy",
+      restDays: Array.isArray(raw.restDays) ? raw.restDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).slice(0, 6) : [5, 6],
+      axisKey: SEC.sanitizePlainText(raw.axisKey || "", 32),
+      partnerKey: SEC.sanitizePlainText(raw.partnerKey || "", 32),
+      autoPairCombo: raw.autoPairCombo !== false,
       useStaples: raw.useStaples !== false,
       proposalItems: Array.isArray(raw.proposalItems) ? raw.proposalItems.slice(0, 30).map(_sanitizeSetItem).filter((x) => x.recipeId) : []
     };
@@ -5581,6 +5753,11 @@ function saveDraft(payload) {
       proteins: Array.isArray(patch?.proteins) ? patch.proteins.slice(0, 8).map((x) => SEC.sanitizePlainText(x, 20)).filter(Boolean) : prev.proteins,
       seasonalIngs: Array.isArray(patch?.seasonalIngs) ? patch.seasonalIngs.slice(0, 8).map((x) => SEC.sanitizePlainText(x, 24)).filter(Boolean) : prev.seasonalIngs,
       keepRecipeIds: Array.isArray(patch?.keepRecipeIds) ? patch.keepRecipeIds.slice(0, 10).map((x) => SEC.sanitizePlainText(x, 60)).filter(Boolean) : prev.keepRecipeIds,
+      deckTier: ["easy", "normal", "hard"].includes(patch?.deckTier) ? patch.deckTier : prev.deckTier,
+      restDays: Array.isArray(patch?.restDays) ? patch.restDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).slice(0, 6) : prev.restDays,
+      axisKey: patch?.axisKey !== undefined ? SEC.sanitizePlainText(patch.axisKey || "", 32) : prev.axisKey,
+      partnerKey: patch?.partnerKey !== undefined ? SEC.sanitizePlainText(patch.partnerKey || "", 32) : prev.partnerKey,
+      autoPairCombo: patch?.autoPairCombo !== undefined ? Boolean(patch.autoPairCombo) : prev.autoPairCombo,
       useStaples: patch?.useStaples !== undefined ? Boolean(patch.useStaples) : prev.useStaples,
       proposalItems: Array.isArray(patch?.proposalItems) ? patch.proposalItems.slice(0, 30).map(_sanitizeSetItem).filter((x) => x.recipeId) : prev.proposalItems,
       active: patch?.active !== undefined ? Boolean(patch.active) : true,
@@ -5848,6 +6025,14 @@ function saveDraft(payload) {
     const prodId = `prod-${rm.id}`;
     const baseWants = Number(wantCountsMap?.[prodId] || 0);
     const lotEst = estimateInitialLotSize(baseWants, protoCount + doneChecks);
+    const sq = rm.stealthQc || {};
+    const drCnt = ["pack3cm", "materialLoss", "processEffort", "partnerEquip"].reduce((s, k) => s + (Array.isArray(sq.drawers4?.[k]) ? sq.drawers4[k].length : 0), 0);
+    const shCnt = Array.isArray(sq.pitfallShields) ? sq.pitfallShields.length : 0;
+    const cObj = rm.cost || {};
+    const isHealthyMargin = Number(cObj.priceYen || 0) > (Number(cObj.materialYen || 0) + Number(cObj.packageYen || 0) + Number(cObj.processYen || 0));
+    const rdScore = Math.min(100, (ib.catchcopy || ib.intro ? 14 : 0) + (sq.conceptCore?.whenWho || (rm.boardNotes || []).length ? 12 : 0) + (sq.shiftAngle ? 12 : 0) + Math.min(14, drCnt * 5) + Math.min(16, protoCount * 8) + Math.round((doneChecks / allChecks) * 20) + Math.min(12, shCnt * 3) + (isHealthyMargin ? 10 : 0));
+    const primeHeatScore = rdScore + Math.min(40, baseWants * 3);
+    const isPrimeBoosted = rdScore >= 55 || (doneChecks >= allChecks && protoCount >= 1);
 
     return {
       id: prodId,
@@ -5882,6 +6067,9 @@ function saveDraft(payload) {
       wantCount: baseWants,
       isWanted: wantSet.has(prodId),
       lotEstimate: lotEst,
+      rdScore,
+      primeHeatScore,
+      isPrimeBoosted,
       makerArea: _currentProfile?.public_area || "関西・北河内",
       makerName: _currentProfile?.display_name || "EN•joyつくり手ラボ",
       seoSlug: `enlab-${rm.id}`
@@ -5889,10 +6077,9 @@ function saveDraft(payload) {
   }
 
   async function getMarcheCatalogData() {
-    const seasonData = await getSeasonData();
+    const [seasonData, enlabSnap] = await Promise.all([getSeasonData(), getEnlabData()]);
     const draft = loadDraftStore();
-    const threads = (draft.enlab_threads || []).map(normalizeChatThread);
-    const allRooms = flattenAllDevRooms(threads);
+    const allRooms = Array.isArray(enlabSnap?.allRooms) ? enlabSnap.allRooms : [];
 
     const wantIds = Array.isArray(draft.marche_want_ids) ? draft.marche_want_ids : [];
     const wantSet = new Set(wantIds);
@@ -5950,9 +6137,12 @@ function saveDraft(payload) {
       tp.recipeSynergyHit = recentRecipeSignals.some((tg) => tg && (tp.title.includes(tg) || tp.genre.includes(tg)));
     });
 
+    teaserProducts.sort((a, b) => Number(b.primeHeatScore || b.rdScore || 0) - Number(a.primeHeatScore || a.rdScore || 0));
+    const primeSpotlight = teaserProducts.filter((p) => p.isPrimeBoosted !== false).slice(0, 3);
     return {
       marcheEvents: seasonData.marcheEvents || [],
       teaserProducts,
+      primeSpotlight,
       totalDevelopingCount: allRooms.length,
       milestone: {
         targetUsers: 500,
@@ -6110,7 +6300,7 @@ function saveDraft(payload) {
     let userId = _sessionUser?.id || "";
 
     try {
-      const internalClient = typeof sb !== "undefined" ? sb : null;
+      const internalClient = getSupabase();
       if (internalClient?.auth?.getSession) {
         const { data } = await internalClient.auth.getSession();
         if (data?.session?.access_token) {
@@ -6470,7 +6660,234 @@ function saveDraft(payload) {
     };
   }
 
+  function isOnboardingDone() {
+    if (ENV.isDemoMode()) {
+      try { return sessionStorage.getItem("enjoy_demo_onboard_v1") === "1"; } catch { return false; }
+    }
+    return Boolean(loadDraftStore().onboarding_done);
+  }
+
+  function setOnboardingDone(flag = true) {
+    if (ENV.isDemoMode()) {
+      try {
+        if (flag) sessionStorage.setItem("enjoy_demo_onboard_v1", "1");
+        else sessionStorage.removeItem("enjoy_demo_onboard_v1");
+      } catch { /* ignore */ }
+      return Boolean(flag);
+    }
+    const draft = loadDraftStore();
+    draft.onboarding_done = Boolean(flag);
+    saveDraftStoreNow();
+    return draft.onboarding_done;
+  }
+
+  function getMealDeckLicense() {
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.getMealDeckLicense) {
+      return window.ENJOY_DEMO_DB.getMealDeckLicense();
+    }
+    const lic = loadDraftStore().meal_deck_license || {};
+    return {
+      unlockedTier: ["easy", "normal", "hard"].includes(lic.unlockedTier) ? lic.unlockedTier : "easy",
+      unlockedAll: Boolean(lic.unlockedAll),
+      clearedEasy: Boolean(lic.clearedEasy),
+      clearedNormal: Boolean(lic.clearedNormal),
+      clearedHard: Boolean(lic.clearedHard),
+      bestScore: Math.max(0, Number(lic.bestScore || 0)),
+      bestNutRank: SEC.sanitizePlainText(lic.bestNutRank || "-", 4),
+      totalDecksBuilt: Math.max(0, Number(lic.totalDecksBuilt || 0)),
+      totalSavedMin: Math.max(0, Number(lic.totalSavedMin || 0)),
+      totalRescuedItems: Math.max(0, Number(lic.totalRescuedItems || 0)),
+      updatedAt: SEC.sanitizePlainText(lic.updatedAt || "", 20)
+    };
+  }
+
+  function recordMealDeckClear(payload = {}) {
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.recordMealDeckClear) {
+      return window.ENJOY_DEMO_DB.recordMealDeckClear(payload);
+    }
+    const draft = loadDraftStore();
+    const cur = getMealDeckLicense();
+    const tier = ["easy", "normal", "hard"].includes(payload.tier) ? payload.tier : "easy";
+    const score = Math.max(0, Math.min(100, Math.round(Number(payload.score || 0))));
+    const isCleared = Boolean(payload.isCleared);
+    const isMaster = Boolean(payload.isMaster);
+
+    let newlyUnlockedTier = "";
+    let newlyMastered = false;
+
+    if (tier === "easy" && isCleared) {
+      cur.clearedEasy = true;
+      if (cur.unlockedTier === "easy") {
+        cur.unlockedTier = "normal";
+        newlyUnlockedTier = "normal";
+      }
+    } else if (tier === "normal" && isCleared) {
+      cur.clearedEasy = true;
+      cur.clearedNormal = true;
+      if (cur.unlockedTier !== "hard") {
+        cur.unlockedTier = "hard";
+        newlyUnlockedTier = "hard";
+      }
+    } else if (tier === "hard" && isCleared) {
+      cur.clearedEasy = true;
+      cur.clearedNormal = true;
+      cur.clearedHard = true;
+      cur.unlockedTier = "hard";
+      if (isMaster && !cur.unlockedAll) {
+        cur.unlockedAll = true;
+        newlyMastered = true;
+      }
+    }
+
+    if (score >= cur.bestScore) {
+      cur.bestScore = score;
+      if (payload.nutRank) cur.bestNutRank = SEC.sanitizePlainText(payload.nutRank, 4);
+    }
+    cur.totalDecksBuilt += 1;
+    cur.totalSavedMin += Math.max(0, Number(payload.savedMin || 0));
+    cur.totalRescuedItems += Math.max(0, Number(payload.rescuedCount || 0));
+    cur.updatedAt = todayYmd();
+
+    draft.meal_deck_license = cur;
+    saveDraftStoreNow();
+    recordUserSignal("v47_meal_deck_clear", {
+      tab: "season",
+      tag: `${tier}_${cur.bestNutRank}`,
+      payload: { score, cleared: isCleared, master: isMaster }
+    });
+    return { ok: true, license: cur, newlyUnlockedTier, newlyMastered };
+  }
+
+  function getEnlabRdLicense() {
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.getEnlabRdLicense) {
+      return window.ENJOY_DEMO_DB.getEnlabRdLicense();
+    }
+    const lic = loadDraftStore().enlab_rd_license || {};
+    return {
+      unlockedTier: ["easy", "normal", "hard"].includes(lic.unlockedTier) ? lic.unlockedTier : "easy",
+      unlockedAll: Boolean(lic.unlockedAll),
+      clearedEasy: Boolean(lic.clearedEasy),
+      clearedNormal: Boolean(lic.clearedNormal),
+      clearedHard: Boolean(lic.clearedHard),
+      bestScore: Math.max(0, Number(lic.bestScore || 0)),
+      masteredRooms: Math.max(0, Number(lic.masteredRooms || 0)),
+      updatedAt: SEC.sanitizePlainText(lic.updatedAt || "", 20)
+    };
+  }
+
+  function recordEnlabRdProgress(scoreNum) {
+    if (ENV.isDemoMode() && window.ENJOY_DEMO_DB?.recordEnlabRdProgress) {
+      return window.ENJOY_DEMO_DB.recordEnlabRdProgress(scoreNum);
+    }
+    const sc = Math.max(0, Math.min(100, Math.round(Number(scoreNum || 0))));
+    const draft = loadDraftStore();
+    const cur = getEnlabRdLicense();
+    let newlyUnlocked = "";
+    if (sc >= 16 && !cur.clearedEasy) {
+      cur.clearedEasy = true;
+      if (cur.unlockedTier === "easy") { cur.unlockedTier = "normal"; newlyUnlocked = "normal"; }
+    }
+    if (sc >= 45 && !cur.clearedNormal) {
+      cur.clearedEasy = true; cur.clearedNormal = true;
+      if (cur.unlockedTier !== "hard") { cur.unlockedTier = "hard"; newlyUnlocked = "hard"; }
+    }
+    if (sc >= 75 && !cur.unlockedAll) {
+      cur.clearedEasy = true; cur.clearedNormal = true; cur.clearedHard = true;
+      cur.unlockedTier = "hard"; cur.unlockedAll = true;
+      cur.masteredRooms += 1;
+      newlyUnlocked = "master";
+    }
+    if (sc > cur.bestScore) cur.bestScore = sc;
+    cur.updatedAt = todayYmd();
+    draft.enlab_rd_license = cur;
+    saveDraftStoreNow();
+    return { ok: true, license: cur, newlyUnlocked };
+  }
+
+  // =========================================================
+  // v4.8b Phase 1 収益カタログ一元管理（ID管理・1タップ差替対応・PR明記必須）
+  // =========================================================
+  const AFFILIATE_CATALOG = Object.freeze({
+    pack_3cm_bag: {
+      id: "pack_3cm_bag",
+      target: "maker",
+      badge: "3cm送料対策",
+      title: "窓付き防湿クラフト平袋＋乾燥剤セット（小ロット50〜100枚）",
+      benefit: "厚さ3cmポスト投函（送料約210円）に収まり、焼き菓子やドライ野菜の湿気・割れを防ぐ鉄板資材",
+      url: "https://search.rakuten.co.jp/search/mall/%E7%AA%93%E4%BB%98%E3%81%8D+%E3%82%AF%E3%83%A9%E3%83%95%E3%83%88+%E3%82%B9%E3%82%BF%E3%83%B3%E3%83%89%E8%A2%8B+%E9%98%B2%E6%B9%BF/"
+    },
+    pack_sealer: {
+      id: "pack_sealer",
+      target: "maker",
+      badge: "密封・賞味期限",
+      title: "卓上インパルスシーラー（熱圧着密封機）",
+      benefit: "脱酸素剤・防湿袋を1秒でプロ密封。マルシェ出品時の衛生信頼度と日持ちが一気に向上",
+      url: "https://search.rakuten.co.jp/search/mall/%E5%8D%93%E4%B8%8A+%E3%82%A4%E3%83%B3%E3%83%91%E3%83%AB%E3%82%B9%E3%82%B7%E3%83%BC%E3%83%A9%E3%83%BC/"
+    },
+    marche_square: {
+      id: "marche_square",
+      target: "maker",
+      badge: "マルシェ必須",
+      title: "スマホでタッチ決済導入（初期費用・月額固定費 ¥0）",
+      benefit: "マルシェ現場の『現金持ってない…』による機会損失をゼロに。使った分だけの手数料でリスクなし",
+      url: "https://squareup.com/jp/ja"
+    },
+    label_waterproof: {
+      id: "label_waterproof",
+      target: "maker",
+      badge: "小ロット印刷",
+      title: "耐水・食品表示ラベル＆オリジナルシール（小ロット対応）",
+      benefit: "冷蔵の結露やオイルでも剥がれず、50個テスト販売でも一気に手土産グレードへ昇格",
+      url: "https://search.rakuten.co.jp/search/mall/%E8%80%90%E6%B0%B4+%E3%83%A9%E3%83%99%E3%83%AB%E3%82%B7%E3%83%BC%E3%83%AB+%E3%82%AF%E3%83%A9%E3%83%95%E3%83%88/"
+    },
+    tax_cloud: {
+      id: "tax_cloud",
+      target: "maker",
+      badge: "開業・帳簿",
+      title: "個人マルシェ・小規模販売のスマホ確定申告ソフト",
+      benefit: "資材レシート撮影だけで経費整理が完了。本業と並行でも確定申告で徹夜しない定番インフラ",
+      url: "https://www.freee.co.jp/kakuteishinkoku/"
+    },
+    furusato_rescue_box: {
+      id: "furusato_rescue_box",
+      target: "home",
+      badge: "旬の産直・訳あり",
+      title: "旬の訳あり・規格外野菜＆果物お得ボックス（産直・ふるさと納税）",
+      benefit: "サイズ不揃いや風キズだけで味は一級品！EN•joyの献立デッキと組み合わせれば5kg箱もムダなく完食",
+      url: "https://search.rakuten.co.jp/search/mall/%E8%A8%B3%E3%81%82%E3%82%8A+%E6%97%AC+%E9%87%8E%E8%8F%9C+%E6%9E%9C%E7%89%A9+%E3%81%B5%E3%82%8B%E3%81%95%E3%81%A8%E7%B4%8D%E7%A8%8E/"
+    }
+  });
+
+  function getAffiliateCatalog(filterTarget = "") {
+    const all = Object.values(AFFILIATE_CATALOG);
+    return filterTarget ? all.filter((x) => x.target === filterTarget) : all;
+  }
+
+  function recordAffiliateClick(itemId, placement = "common") {
+    const cleanId = SEC.sanitizePlainText(itemId || "", 48);
+    const cleanPl = SEC.sanitizePlainText(placement || "common", 32);
+    if (!cleanId) return { ok: false };
+    if (!ENV.isDemoMode()) {
+      const draft = loadDraftStore();
+      if (!draft.aff_click_stats || typeof draft.aff_click_stats !== "object") draft.aff_click_stats = {};
+      const key = `${cleanPl}::${cleanId}`;
+      draft.aff_click_stats[key] = Number(draft.aff_click_stats[key] || 0) + 1;
+      saveDraftStoreNow();
+    }
+    recordUserSignal("aff_catalog_click", { tab: cleanPl, targetId: cleanId, tag: "pr_out" });
+    return { ok: true };
+  }
+
   window.ENJOY_STORE = Object.freeze({
+    voteCommunityPoll,
+    getAffiliateCatalog,
+    recordAffiliateClick,
+    isOnboardingDone,
+    setOnboardingDone,
+    getMealDeckLicense,
+    recordMealDeckClear,
+    getEnlabRdLicense,
+    recordEnlabRdProgress,
     getSeasonData,
     getCurrentMealSet,
     saveCurrentMealSet,

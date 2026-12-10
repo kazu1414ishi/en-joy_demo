@@ -1,5 +1,5 @@
 // sw.js — EN•joy Layer 2 Service Worker (enjoy-shell-v4-0-0)
-const SHELL_CACHE = "enjoy-shell-v5-4-1";
+const SHELL_CACHE = "enjoy-shell-v6-9-2";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -21,6 +21,7 @@ const SHELL_ASSETS = [
   "./css/base_marche_main.css",
   "./js/base_marche_main.js",
   "./css/base_enlab_main.css",
+  "./js/rd_ml_inference_pack.js",
   "./js/base_enlab_main.js",
 ];
 

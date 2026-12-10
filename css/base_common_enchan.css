@@ -223,7 +223,7 @@
 .en-peek-title {
   font-size: calc(12px * var(--font-scale));
   font-weight: 900;
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
   line-height: 1.25;
 }
 .en-peek-body {
@@ -387,8 +387,8 @@
   gap: 4px;
 }
 .en-nest-mini-btn.primary {
-  background: var(--accent, #E06D1F);
-  border-color: var(--accent, #E06D1F);
+  background: var(--accent, #A83F08);
+  border-color: var(--accent, #A83F08);
   color: #FFFFFF;
 }
 
@@ -416,7 +416,7 @@
   display: block;
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, var(--accent, #E06D1F), var(--accent-2, #F59E0B));
+  background: linear-gradient(90deg, var(--accent, #A83F08), var(--accent-2, #F59E0B));
 }
 .en-nest-bar-track.green > i {
   background: linear-gradient(90deg, #10B981, #34D399);
@@ -447,7 +447,7 @@
   cursor: pointer;
   text-align: left;
 }
-.en-egg-card:hover { border-color: var(--accent, #E06D1F); }
+.en-egg-card:hover { border-color: var(--accent, #A83F08); }
 .en-egg-icon-box { width: 42px; height: 42px; flex-shrink: 0; display: grid; place-items: center; }
 .en-egg-svg.is-wobble { animation: ecEggWobble 2.2s ease-in-out infinite; transform-origin: 50% 85%; }
 .en-egg-txt { min-width: 0; flex: 1; }
@@ -474,7 +474,7 @@
   gap: 4px;
   cursor: pointer;
 }
-.en-guest-chip:hover { border-color: var(--accent, #E06D1F); }
+.en-guest-chip:hover { border-color: var(--accent, #A83F08); }
 .en-guest-name { font-size: 11px; font-weight: 900; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .en-guest-role { font-size: 9.5px; color: var(--ink-sub); font-weight: 700; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -505,7 +505,7 @@
 .en-mode-seg-btn small { font-size: 9.5px; font-weight: 700; opacity: 0.8; }
 .en-mode-seg-btn.active {
   background: var(--surface);
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
   box-shadow: 0 2px 7px rgba(15, 23, 42, 0.1);
 }
 

@@ -17,7 +17,8 @@
   if (!SEC || !STORE || !SHELL) return;
 
   let heroSlide = 0;
-  let activeSubTab = "my";       // 'my' | 'other' | 'dash' | 'draft'
+  let activeSubTab = "dash";
+  let _v6HomeCache = null;       // 'my' | 'other' | 'dash' | 'draft'
   let activityFilter = "all";    // 'all' | 'tweet' | 'enlab' | 'recipe' | 'marche'
 
   function getEnchan() {
@@ -89,7 +90,7 @@
       : "";
 
     return `
-      <section class="home-hero-card" id="homeHeroCard" aria-label="マイ名刺カード">
+      <section class="home-hero-card" id="homeHeroCard" data-craft-tier="${SEC.escapeHtml(((typeof hero === "object" && hero && hero.craftStatus) || (STORE.getCraftStatusSnapshot ? STORE.getCraftStatusSnapshot() : null))?.tierKey || "standard")}" aria-label="マイ名刺カード">
         <div class="home-hero-watermark">EN•joy</div>
 
         <div class="home-hero-track" id="homeHeroTrack" style="transform:translateX(-${heroSlide * 100}%);">
@@ -101,9 +102,9 @@
                   ${avatarSrc ? `<img src="${SEC.escapeHtml(avatarSrc)}" alt="アイコン" />` : initial}
                 </div>
                 <div style="min-width:0;">
-                  <div class="hero-diag">▲ ${SEC.escapeHtml(hero.diagType || "未設定")}${(() => { const cs = (typeof hero === "object" && hero && hero.craftStatus) || (STORE.getCraftStatusSnapshot ? STORE.getCraftStatusSnapshot() : null); return cs ? `<span class="hero-rank-chip is-${SEC.escapeHtml(cs.tierKey)}">◆ ${SEC.escapeHtml(cs.tierName)}</span>` : ""; })()}</div>
-                  <div class="hero-name">${SEC.escapeHtml(hero.displayName)}（${SEC.escapeHtml(hero.roleLabel)}）</div>
-                  <div class="hero-area">${SEC.escapeHtml(hero.publicArea)}</div>
+                  <div class="hero-diag">${(() => { const dt = String(hero.diagType || ""); const cleanDiag = (!dt || /未設定/.test(dt)) ? "CRAFT ID" : `▲ ${SEC.escapeHtml(dt)}`; const cs = (typeof hero === "object" && hero && hero.craftStatus) || (STORE.getCraftStatusSnapshot ? STORE.getCraftStatusSnapshot() : null); return `${cleanDiag}${cs ? `<span class="hero-rank-chip is-${SEC.escapeHtml(cs.tierKey)}">◆ ${SEC.escapeHtml(cs.tierName)}</span>` : ""}`; })()}</div>
+                  <div class="hero-name">${(() => { const rawN = String(hero.displayName || ""); const isGuest = !rawN || /ゲスト|未ログイン/.test(rawN); const shortRole = /買い手/.test(String(hero.roleLabel || "")) ? "買い手" : "つくり手"; return `${isGuest ? "GUEST" : SEC.escapeHtml(rawN)}<span class="hero-role-tag">${shortRole}</span>`; })()}</div>
+                  <div class="hero-area">${(() => { const ar = String(hero.publicArea || ""); return (!ar || /未設定/.test(ar)) ? "エリア未登録" : SEC.escapeHtml(ar); })()}</div>
                 </div>
               </div>
               <button type="button" class="hero-glass-btn" id="heroOpenMenuBtn">設定</button>
@@ -261,7 +262,7 @@
             : `
               <div class="home-empty-card">
                 <p style="margin:0;font-weight:800;">まだ自分の動きがありません</p>
-                <p class="muted-text" style="margin:0;">つぶやき・レシピ投稿・enLABの記録がすべてここに時系列で集まります。</p>
+                
                 <button type="button" class="btn btn-primary btn-sm" data-open-new-draft="1">新規メモ</button>
               </div>
             `
@@ -279,7 +280,7 @@
         <div class="home-pane">
           <div class="home-empty-card">
             <p style="margin:0;font-weight:800;">相手からの新しい動きはありません</p>
-            <p class="muted-text" style="margin:0;">投稿への応援・コメント・参加中enLABの更新が届くとここに並びます。</p>
+            
           </div>
         </div>
       `;
@@ -414,7 +415,7 @@
               <div class="home-empty-card" style="padding:16px;">
                 <p style="margin:0;font-weight:800;">進行中の開発プロジェクトはありません</p>
                 <p class="muted-text" style="margin:0;">enLAB で企画をはじめると、ここに進捗バーとたまごが連動します。</p>
-                <button type="button" class="btn btn-soft btn-sm" data-home-go="enlab">enLAB を開く</button>
+                <button type="button" class="btn btn-soft btn-sm" data-home-go="enlab">開発室へ</button>
               </div>
             `
         }
@@ -423,32 +424,12 @@
 
     return `
       <div class="home-pane">
-        <!-- ① 今日の2択 ＆ 7連スタンプ -->
-        <article class="home-feed-card">
-          <div class="home-feed-head">
-            <span class="home-kind-pill">今日の2択 ＆ スタンプ</span>
-            <span class="muted-text">${stamp.stampedToday ? "本日参加済" : "1タップでスタンプ"}</span>
-          </div>
-          ${pollHtml}
-          <div style="display:flex;flex-direction:column;gap:7px;padding-top:6px;border-top:1px dashed var(--line);">
-            <div class="home-feed-head">
-              <strong style="font-size:13px;">参加スタンプ（あと ${Math.max(0, goal - cur)} 回で特典）</strong>
-              <span class="muted-text">${cur} / ${goal}</span>
-            </div>
-            <div class="dash-stamp-dots">${stampCells}</div>
-            <div class="home-feed-foot" style="border-top:none;padding-top:2px;">
-              <span class="muted-text">獲得済み特典：${(stamp.rewards || []).length}件</span>
-              <button type="button" class="btn btn-soft btn-sm" id="homeOpenRewardsBtn">特典を確認する</button>
-            </div>
-          </div>
-        </article>
-
         <!-- ①-B CRAFT STATUS (Plan A×B×C + 伸びる2層6軸SVGレーダー) -->
         ${(() => {
           const cs = (typeof d === "object" && d && d.craftStatus) || (STORE.getCraftStatusSnapshot ? STORE.getCraftStatusSnapshot() : null);
           if (!cs) return "";
           const S = (n, sz = 15) => window.ENJOY_SVG ? window.ENJOY_SVG.icon(n, sz) : "";
-          const cx = 115, cy = 100, R = 62;
+          const cx = 132, cy = 106, R = 60;
           const pt = (pct, idx, rad = R) => {
             const a = (-90 + idx * 60) * Math.PI / 180;
             const r = rad * (Math.max(8, Math.min(100, pct)) / 100);
@@ -469,7 +450,7 @@
             const anchor = (i === 0 || i === 3) ? "middle" : (i < 3 ? "start" : "end");
             return `
               <circle cx="${pair[0]}" cy="${pair[1]}" r="3.4" fill="#C85A17" stroke="#FFFFFF" stroke-width="1.3" />
-              <text x="${lx}" y="${ly}" text-anchor="${anchor}" font-size="10.5" font-weight="900" fill="#27272A">${SEC.escapeHtml(ax.label)}</text>
+              <text x="${lx}" y="${ly}" text-anchor="${anchor}" font-size="10.5" font-weight="900" fill="#18181B">${SEC.escapeHtml(ax.label)} <tspan fill="#C85A17" font-family="ui-monospace,monospace">${ax.val}</tspan></text>
             `;
           }).join("");
 
@@ -504,7 +485,7 @@
               </div>
 
               <div class="craft-radar-stage">
-                <svg class="craft-radar-svg" viewBox="0 0 230 200" role="img" aria-label="6軸成長レーダー">
+                <svg class="craft-radar-svg" viewBox="0 0 264 212" role="img" aria-label="6軸成長レーダー">
                   <polygon points="${ringPts(100)}" fill="#FAF9F6" stroke="#D6CFC2" stroke-width="1.1" />
                   <polygon points="${ringPts(66)}" fill="none" stroke="#E5DFD3" stroke-width="1" />
                   <polygon points="${ringPts(33)}" fill="none" stroke="#ECE7DD" stroke-width="1" />
@@ -513,18 +494,6 @@
                   <polygon points="${curPoly}" fill="rgba(61, 82, 69, 0.22)" stroke="#2F4F3E" stroke-width="2.2" stroke-linejoin="round" />
                   ${dotsAndLabels}
                 </svg>
-
-                <div class="craft-axis-bars">
-                  ${cs.axes.map((ax) => `
-                    <div class="craft-axis-item">
-                      <div class="craft-axis-meta">
-                        <span>${SEC.escapeHtml(ax.label)}</span>
-                        <span>${ax.val}</span>
-                      </div>
-                      <div class="craft-axis-track"><div class="craft-axis-fill" style="width:${ax.val}%;"></div></div>
-                    </div>
-                  `).join("")}
-                </div>
               </div>
 
               <div class="craft-crest-grid">
@@ -539,6 +508,27 @@
           `;
         })()}
 
+
+        <!-- ① 今日の2択 ＆ 7連スタンプ -->
+        <article class="home-feed-card">
+          <div class="home-feed-head">
+            <span class="home-kind-pill">今日の2択 ＆ スタンプ</span>
+            <span class="muted-text">${stamp.stampedToday ? "本日参加済" : "1タップでスタンプ"}</span>
+          </div>
+          ${pollHtml}
+          <div style="display:flex;flex-direction:column;gap:7px;padding-top:6px;border-top:1px dashed var(--line);">
+            <div class="home-feed-head">
+              <strong style="font-size:13px;">参加スタンプ（あと ${Math.max(0, goal - cur)} 回で特典）</strong>
+              <span class="muted-text">${cur} / ${goal}</span>
+            </div>
+            <div class="dash-stamp-dots">${stampCells}</div>
+            <div class="home-feed-foot" style="border-top:none;padding-top:2px;">
+              <span class="muted-text">獲得済み特典：${(stamp.rewards || []).length}件</span>
+              <button type="button" class="btn btn-soft btn-sm" id="homeOpenRewardsBtn">特典を確認する</button>
+            </div>
+          </div>
+        </article>
+
         <!-- ①-C 一等地ブースト注目商品（SVG・簡潔表示） -->
         ${((typeof d === "object" && d && Array.isArray(d.primeSpotlight) ? d.primeSpotlight : [])).length ? `
           <article class="home-feed-card" style="border:1.5px solid #C85A17;background:#FFFDF9;">
@@ -546,7 +536,7 @@
               <strong style="font-size:13px;color:#7C2D12;display:inline-flex;align-items:center;gap:5px;">
                 ${window.ENJOY_SVG ? window.ENJOY_SVG.icon("award", 15) : ""} 注目ラボ
               </strong>
-              <button type="button" class="btn btn-soft btn-sm" data-home-go="marche" style="min-height:26px;padding:2px 9px;font-size:11px;">一覧</button>
+              <button type="button" class="btn btn-soft btn-sm" data-home-go="marche" style="min-height:32px;padding:4px 10px;font-size:11.5px;">一覧</button>
             </div>
             ${((typeof d === "object" && d && Array.isArray(d.primeSpotlight) ? d.primeSpotlight : [])).slice(0, 2).map((p) => `
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#FFFFFF;border:1px solid #E5D2C0;">
@@ -855,8 +845,8 @@
             : `
               <div class="home-empty-card">
                 <p style="margin:0;font-weight:800;">保存された下書きはありません</p>
-                <p class="muted-text" style="margin:0;">つぶやき・レシピ・enLABメモ・マルシェ出品の書きかけをここに残しておけます。</p>
-                <button type="button" class="btn btn-primary btn-sm" data-open-new-draft="1">最初の下書きをつくる</button>
+                
+                <button type="button" class="btn btn-primary btn-sm" data-open-new-draft="1">新規作成</button>
               </div>
             `
         }
@@ -1051,18 +1041,25 @@
   // ---------------------------------------------------------
   // 10. メイン描画 ＆ イベント結線
   // ---------------------------------------------------------
-  async function renderHome() {
+  async function renderHome(useFastCache = false) {
     const container = document.getElementById("view-home");
     if (!container) return;
 
     const enMod = getEnchan();
     if (enMod) enMod.stopCardWalker();
 
-    const [data, mcCat] = await Promise.all([
-      STORE.getHomeData(),
-      STORE.getMarcheCatalogData ? STORE.getMarcheCatalogData().catch(() => null) : Promise.resolve(null)
-    ]);
-    data.primeSpotlight = mcCat?.primeSpotlight || [];
+    let data;
+    if (useFastCache === true && _v6HomeCache) {
+      data = _v6HomeCache;
+    } else {
+      const [freshData, mcCat] = await Promise.all([
+        STORE.getHomeData(),
+        STORE.getMarcheCatalogData ? STORE.getMarcheCatalogData().catch(() => null) : Promise.resolve(null)
+      ]);
+      freshData.primeSpotlight = mcCat?.primeSpotlight || [];
+      _v6HomeCache = freshData;
+      data = freshData;
+    }
     if (data?.hero) data.hero.craftStatus = data.craftStatus || (STORE.getCraftStatusSnapshot ? STORE.getCraftStatusSnapshot() : null);
     if (data?.dashboard) { data.dashboard.craftStatus = data.craftStatus || (STORE.getCraftStatusSnapshot ? STORE.getCraftStatusSnapshot() : null); data.dashboard.primeSpotlight = data.primeSpotlight; }
     let paneHtml = "";
@@ -1112,7 +1109,7 @@
     container.querySelectorAll("[data-home-subtab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         activeSubTab = btn.getAttribute("data-home-subtab") || "my";
-        renderHome();
+        renderHome(true);
       });
     });
 
@@ -1120,7 +1117,7 @@
     container.querySelectorAll("[data-act-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
         activityFilter = btn.getAttribute("data-act-filter") || "all";
-        renderHome();
+        renderHome(true);
       });
     });
 
@@ -1189,50 +1186,6 @@
         if (targetTab && SHELL.switchTab) await SHELL.switchTab(targetTab);
       });
     });
-    if (!container.querySelector(".craft-console-card") && STORE.getCraftStatusSnapshot) {
-      const cs = STORE.getCraftStatusSnapshot();
-      if (cs) {
-        const S = (n, sz = 15) => (window.ENJOY_SVG ? window.ENJOY_SVG.icon(n, sz) : "");
-        const cx = 115, cy = 100, R = 62;
-        const pt = (pct, idx) => {
-          const a = (-90 + idx * 60) * Math.PI / 180;
-          const r = R * (Math.max(8, Math.min(100, pct)) / 100);
-          return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
-        };
-        const ring = (lv) => [0,1,2,3,4,5].map((i) => pt(lv, i)).join(" ");
-        const prevP = cs.axes.map((ax, i) => pt(ax.prev, i)).join(" ");
-        const curP = cs.axes.map((ax, i) => pt(ax.val, i)).join(" ");
-        const host = container.querySelector(".home-wrap, .season-wrap") || container.firstElementChild || container;
-        const sec = document.createElement("article");
-        sec.className = "craft-console-card";
-        sec.style.marginTop = "10px";
-        sec.innerHTML = `
-          <div class="craft-console-head">
-            <div class="craft-rate-block"><div><div class="craft-kicker">CRAFT RATE</div><div style="display:flex;align-items:baseline;gap:7px;margin-top:2px;"><span class="craft-rate-num">${cs.rate.toLocaleString()}</span><span class="craft-delta-pill">+${cs.delta}</span></div></div></div>
-            <span class="craft-tier-badge">${SEC.escapeHtml(cs.tierCode)} · ${SEC.escapeHtml(cs.tierName)}</span>
-          </div>
-          <div class="craft-radar-stage">
-            <svg class="craft-radar-svg" viewBox="0 0 230 200" aria-label="6軸成長レーダー">
-              <polygon points="${ring(100)}" fill="#FAF9F6" stroke="#D6CFC2" stroke-width="1.1" />
-              <polygon points="${ring(66)}" fill="none" stroke="#E5DFD3" stroke-width="1" />
-              <polygon points="${prevP}" fill="rgba(148,163,184,0.12)" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3 3" />
-              <polygon points="${curP}" fill="rgba(61,82,69,0.22)" stroke="#2F4F3E" stroke-width="2.2" />
-            </svg>
-            <div class="craft-axis-bars">${cs.axes.map((ax) => `<div class="craft-axis-item"><div class="craft-axis-meta"><span>${SEC.escapeHtml(ax.label)}</span><span>${ax.val}</span></div><div class="craft-axis-track"><div class="craft-axis-fill" style="width:${ax.val}%;"></div></div></div>`).join("")}</div>
-          </div>
-          <div class="craft-crest-grid">${cs.crests.map((cr) => `<button type="button" class="craft-crest-btn ${cr.lit ? "is-lit" : ""}" data-crest-go="${SEC.escapeHtml(cr.id)}">${S(cr.icon, 16)}<span>${SEC.escapeHtml(cr.label)}</span></button>`).join("")}</div>
-        `;
-        host.appendChild(sec);
-        sec.querySelectorAll("[data-crest-go]").forEach((btn) => {
-          btn.addEventListener("click", async () => {
-            const hit = (cs.crests || []).find((c) => c.id === btn.getAttribute("data-crest-go"));
-            if (!hit?.nav?.tab) return;
-            await SHELL.switchTab(hit.nav.tab);
-            setTimeout(() => window.dispatchEvent(new CustomEvent("enjoy:navigate", { detail: hit.nav })), 50);
-          });
-        });
-      }
-    }
     container.querySelectorAll("[data-home-want]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const res = STORE.toggleProductWant?.(btn.getAttribute("data-home-want"));

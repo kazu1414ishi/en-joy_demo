@@ -52,7 +52,7 @@
   bottom: -1.5px;
   height: 3px;
   border-radius: 99px;
-  background: var(--accent, #E06D1F);
+  background: var(--accent, #A83F08);
 }
 
 /* --- ツールバー・セグメント・チップ --- */
@@ -85,7 +85,7 @@
 }
 .season-seg-btn.active {
   background: var(--surface, #FFFFFF);
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
   box-shadow: 0 2px 6px rgba(31, 28, 24, 0.08);
 }
 .season-action-btn {
@@ -93,7 +93,7 @@
   padding: 0 12px;
   border-radius: 999px;
   border: none;
-  background: var(--accent, #E06D1F);
+  background: var(--accent, #A83F08);
   color: #FFFFFF;
   font-size: 12px;
   font-weight: 900;
@@ -124,8 +124,8 @@
   flex-shrink: 0;
 }
 .season-chip.active {
-  background: var(--accent, #E06D1F);
-  border-color: var(--accent, #E06D1F);
+  background: var(--accent, #A83F08);
+  border-color: var(--accent, #A83F08);
   color: #FFFFFF;
 }
 .season-chip.is-sort {
@@ -172,7 +172,7 @@
   background: var(--surface-soft, #EFEAE1);
   color: var(--ink-sub, #6E655B);
 }
-.season-badge.is-orange { background: var(--accent-soft, #FFF1E6); color: var(--accent, #E06D1F); }
+.season-badge.is-orange { background: var(--accent-soft, #FFF1E6); color: var(--accent, #A83F08); }
 .season-badge.is-green  { background: rgba(61, 82, 69, 0.12); color: var(--green, #3D5245); }
 .season-badge.is-purple { background: #EDE9FE; color: #6D28D9; }
 
@@ -365,7 +365,7 @@
   padding: 0;
 }
 .season-shun-card:hover {
-  border-color: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
 }
 .season-shun-card:active {
   transform: scale(0.97);
@@ -455,7 +455,7 @@
   background: #2F855A;
 }
 .season-nutri-fill.is-orange {
-  background: var(--accent, #E06D1F);
+  background: var(--accent, #A83F08);
 }
 .season-storage-grid {
   display: grid;
@@ -473,7 +473,7 @@
 .season-storage-box strong {
   display: block;
   font-size: 10.5px;
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
   margin-bottom: 2px;
 }
 
@@ -534,9 +534,9 @@
   cursor: pointer;
 }
 .season-vote-btn.is-voted {
-  border-color: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
   background: var(--accent-soft, #FFF1E6);
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
 }
 
 /* =========================================================
@@ -560,7 +560,7 @@
   cursor: pointer;
 }
 .season-scope-btn.active {
-  background: var(--accent, #E06D1F);
+  background: var(--accent, #A83F08);
   color: #FFFFFF;
 }
 .season-pfc-bar {
@@ -584,7 +584,7 @@
   padding: 8px 10px;
   border-radius: 11px;
   background: #FAF7F2;
-  border-left: 3.5px solid var(--accent, #E06D1F);
+  border-left: 3.5px solid var(--accent, #A83F08);
   font-size: 11.5px;
   font-weight: 800;
   line-height: 1.45;
@@ -614,8 +614,8 @@
   line-height: 1;
 }
 .season-day-pill.active {
-  border-color: var(--accent, #E06D1F);
-  background: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
+  background: var(--accent, #A83F08);
   color: #FFFFFF;
 }
 .season-day-dots {
@@ -630,7 +630,7 @@
   display: block;
 }
 .season-day-dots i.on {
-  background: var(--accent, #E06D1F);
+  background: var(--accent, #A83F08);
 }
 .season-day-pill.active .season-day-dots i {
   background: rgba(255, 255, 255, 0.36);
@@ -660,9 +660,9 @@
   gap: 1px;
 }
 .season-meal-tab.active {
-  border-color: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
   background: var(--accent-soft, #FFF1E6);
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
 }
 .season-meal-kcal {
   font-size: 10px;
@@ -748,7 +748,7 @@
   border-radius: 12px;
   border: 1.5px dashed var(--line-strong, #D6CBB8);
   background: transparent;
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
   font-size: 12px;
   font-weight: 900;
   cursor: pointer;
@@ -800,7 +800,7 @@
   border: 1px dashed rgba(224, 109, 31, 0.48);
   font-size: 11.5px;
   font-weight: 800;
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -836,8 +836,8 @@
   white-space: nowrap;
 }
 .season-flyer-btn:hover {
-  border-color: var(--accent, #E06D1F);
-  color: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
+  color: var(--accent, #A83F08);
 }
 .season-shop-add-bar {
   display: flex;
@@ -946,9 +946,9 @@
 }
 .season-matrix-cell:active { transform: scale(0.97); }
 .season-matrix-cell.is-hit {
-  border-color: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
   background: var(--accent-soft, #FFF1E6);
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
 }
 .season-matrix-cell.is-open {
   border-style: dashed;
@@ -992,7 +992,7 @@
   white-space: nowrap;
 }
 .season-taste-pill.active {
-  background: var(--accent, #E06D1F);
+  background: var(--accent, #A83F08);
   color: #FFFFFF;
 }
 
@@ -1090,7 +1090,7 @@
   padding: 9px 10px;
   border-radius: 12px;
   background: #FAF7F2;
-  border: 1px dashed var(--accent, #E06D1F);
+  border: 1px dashed var(--accent, #A83F08);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1149,8 +1149,8 @@
   white-space: nowrap;
 }
 .season-variant-chip.active {
-  background: var(--accent, #E06D1F);
-  border-color: var(--accent, #E06D1F);
+  background: var(--accent, #A83F08);
+  border-color: var(--accent, #A83F08);
   color: #FFFFFF;
 }
 
@@ -1180,8 +1180,8 @@
   cursor: pointer;
 }
 .season-conc-btn.active {
-  background: var(--accent, #E06D1F);
-  border-color: var(--accent, #E06D1F);
+  background: var(--accent, #A83F08);
+  border-color: var(--accent, #A83F08);
   color: #FFFFFF;
 }
 .season-brand-pill {
@@ -1330,14 +1330,14 @@
 .season-cook-progress > i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--accent, #E06D1F), #F59E0B);
+  background: linear-gradient(90deg, var(--accent, #A83F08), #F59E0B);
   transition: width 0.2s ease;
 }
 .season-cook-card {
   padding: 16px 15px;
   border-radius: 18px;
   background: #FFFDF9;
-  border: 2px solid var(--accent, #E06D1F);
+  border: 2px solid var(--accent, #A83F08);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1405,9 +1405,9 @@
   text-align: center;
 }
 .season-rep-opt.active {
-  border-color: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
   background: var(--accent-soft, #FFF1E6);
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
 }
 .season-rep-list {
   display: flex;
@@ -1468,7 +1468,7 @@
 .season-servings-val {
   font-size: 12px;
   font-weight: 900;
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
   padding: 0 4px;
   white-space: nowrap;
 }
@@ -1508,13 +1508,13 @@
   padding: 8px 10px;
   border-radius: 12px;
   background: linear-gradient(135deg, #FFF7ED 0%, #FEF3C7 100%);
-  border: 1.5px dashed var(--accent, #E06D1F);
+  border: 1.5px dashed var(--accent, #A83F08);
   flex-wrap: wrap;
 }
 .season-boost-btn {
   border: none;
   border-radius: 999px;
-  background: var(--accent, #E06D1F);
+  background: var(--accent, #A83F08);
   color: #FFFFFF;
   padding: 6px 12px;
   font-size: 11.5px;
@@ -1552,12 +1552,12 @@
 }
 .season-qm-btn.is-leftover {
   border-color: rgba(224, 109, 31, 0.45);
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
   background: #FFF7ED;
 }
 .season-qm-btn.is-leftover.active {
-  background: var(--accent, #E06D1F);
-  border-color: var(--accent, #E06D1F);
+  background: var(--accent, #A83F08);
+  border-color: var(--accent, #A83F08);
   color: #FFFFFF;
 }
 .season-qm-card {
@@ -1619,7 +1619,7 @@
 .season-metric-pill.is-accent {
   background: var(--accent-soft, #FFF1E6);
   border-color: rgba(224, 109, 31, 0.35);
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
 }
 .season-credit-line {
   font-size: 11px;
@@ -1645,8 +1645,8 @@
   cursor: pointer;
 }
 .season-shared-day-cell:hover {
-  border-color: var(--accent, #E06D1F);
-  color: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
+  color: var(--accent, #A83F08);
 }
 
 /* --- 🧊 冷蔵庫在庫＆🔥急ぎ使い切り ＋ 🛒 買物進捗・定番・折りたたみ --- */
@@ -1714,9 +1714,9 @@
   flex-shrink: 0;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px dashed var(--accent, #E06D1F);
+  border: 1px dashed var(--accent, #A83F08);
   background: #FFFDF9;
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
   font-size: 11px;
   font-weight: 900;
   cursor: pointer;
@@ -1742,7 +1742,7 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent, #E06D1F), #10B981);
+  background: linear-gradient(90deg, var(--accent, #A83F08), #10B981);
   transition: width 0.2s ease;
 }
 .season-in-fridge-btn {
@@ -1863,7 +1863,7 @@
 /* --- ⚡ 今日の次の1食 0秒ショートカット --- */
 .season-today-card {
   background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%);
-  border: 2px solid var(--accent, #E06D1F);
+  border: 2px solid var(--accent, #A83F08);
   border-radius: 18px;
   padding: 12px 13px;
   display: flex;
@@ -1893,8 +1893,8 @@
   cursor: pointer;
 }
 .season-today-pill:hover {
-  border-color: var(--accent, #E06D1F);
-  color: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
+  color: var(--accent, #A83F08);
 }
 
 /* --- 📈 エイドLv（MAX設計 × ゼロ入力OK） --- */
@@ -1921,7 +1921,7 @@
   font-weight: 900;
 }
 .season-aid-pill.is-lv3 {
-  background: linear-gradient(90deg, var(--accent, #E06D1F), #D97706);
+  background: linear-gradient(90deg, var(--accent, #A83F08), #D97706);
 }
 .season-aid-track {
   width: 78px;
@@ -1935,7 +1935,7 @@
 .season-aid-track > i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #10B981, var(--accent, #E06D1F));
+  background: linear-gradient(90deg, #10B981, var(--accent, #A83F08));
 }
 
 /* --- 🔁 3調理スタイル切替 ＆ 週間量自動調整 --- */
@@ -1964,9 +1964,9 @@
   opacity: 0.78;
 }
 .season-style-btn.active {
-  border-color: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
   background: var(--accent-soft, #FFF1E6);
-  color: var(--accent, #E06D1F);
+  color: var(--accent, #A83F08);
 }
 
 /* --- 👨‍👩‍👧 複数家族メンバーカード ＆ 盛り付け比率表 --- */
@@ -2100,7 +2100,7 @@
   gap: 8px;
 }
 .season-fta-leaf.is-highlight {
-  border-color: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
   background: #FFF7ED;
 }
 .season-fta-unexplored {
@@ -2150,8 +2150,8 @@
 }
 
 .season-btn-sm.is-primary {
-  background: #ea580c;
-  border-color: #ea580c;
+  background: #A83F08;
+  border-color: #A83F08;
   color: #ffffff;
 }
 
@@ -2229,7 +2229,7 @@
 
 .v3-board-tab.active {
   background: #ffffff;
-  color: #ea580c;
+  color: #A83F08;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
@@ -2248,7 +2248,7 @@
 }
 
 .v3-prep-row.is-just_before {
-  border-left-color: #ea580c;
+  border-left-color: #A83F08;
   background: #fff7ed;
 }
 
@@ -2323,7 +2323,7 @@
 }
 
 .v3-info-btn:hover {
-  color: #ea580c;
+  color: #A83F08;
   background: #fff7ed;
 }
 
@@ -2360,7 +2360,7 @@
   display: inline-block;
   padding: 2px 7px;
   border-radius: 999px;
-  background: #ea580c;
+  background: #A83F08;
   color: #ffffff;
   font-size: 10.5px;
   font-weight: 800;
@@ -2418,7 +2418,7 @@
 }
 
 .v3-day-row.is-open {
-  border-color: #ea580c;
+  border-color: #A83F08;
   background: #fff7ed;
 }
 
@@ -2505,7 +2505,7 @@
 
 .v3-input-yl:focus {
   outline: none;
-  border-color: #ea580c;
+  border-color: #A83F08;
   background: #ffffff;
 }
 
@@ -2586,7 +2586,7 @@
 }
 
 .v3-day-badge.is-today {
-  background: #ea580c;
+  background: #A83F08;
   color: #ffffff;
 }
 
@@ -2711,8 +2711,8 @@
 }
 
 .v3-add-chip:hover {
-  border-color: #ea580c;
-  color: #ea580c;
+  border-color: #A83F08;
+  color: #A83F08;
   background: #fff7ed;
 }
 
@@ -2755,7 +2755,7 @@
 
 .v3-picker-card:hover,
 .v3-picker-card.is-current {
-  border-color: #ea580c;
+  border-color: #A83F08;
   background: #fff7ed;
 }
 
@@ -2793,7 +2793,7 @@
 }
 
 .v3-style-btn.active {
-  border-color: #ea580c;
+  border-color: #A83F08;
   background: #fff7ed;
   color: #c2410c;
 }
@@ -2953,7 +2953,7 @@
   display: inline-block;
   padding: 1px 6px;
   border-radius: 999px;
-  background: #ea580c;
+  background: #A83F08;
   color: #ffffff;
   font-size: 10px;
   font-weight: 800;
@@ -2989,7 +2989,7 @@
 }
 
 .v3-wiz-card:hover {
-  border-color: #ea580c;
+  border-color: #A83F08;
   background: #fff7ed;
 }
 
@@ -3019,7 +3019,7 @@
 }
 
 .v3-derive-tag.is-anchor {
-  background: #ea580c;
+  background: #A83F08;
   color: #ffffff;
 }
 
@@ -3113,7 +3113,7 @@
 }
 
 .v3-entry-card:hover {
-  border-color: #ea580c;
+  border-color: #A83F08;
   background: #fff7ed;
 }
 
@@ -3139,7 +3139,7 @@
   border-radius: 9px;
   background: #ffffff;
   border: 1px solid #ece6db;
-  color: #ea580c;
+  color: #A83F08;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3158,7 +3158,7 @@
 }
 
 .v3-fta-choice:hover {
-  border-color: #ea580c;
+  border-color: #A83F08;
   background: #fff7ed;
 }
 
@@ -3172,9 +3172,9 @@
 }
 
 .v3-wiz-card.is-selected {
-  border-color: #ea580c;
+  border-color: #A83F08;
   background: #fff7ed;
-  box-shadow: inset 0 0 0 1px #ea580c;
+  box-shadow: inset 0 0 0 1px #A83F08;
 }
 
 .v3-confirm-bar {
@@ -3327,8 +3327,8 @@
 }
 
 .v3-filter-pill.active {
-  background: #ea580c;
-  border-color: #ea580c;
+  background: #A83F08;
+  border-color: #A83F08;
   color: #ffffff;
 }
 
@@ -3373,7 +3373,7 @@
 }
 
 .v3-photo-card.is-selected {
-  border-color: #ea580c;
+  border-color: #A83F08;
   box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.18);
 }
 
@@ -3455,7 +3455,7 @@
 }
 
 .v3-photo-badge.is-accent {
-  background: #ea580c;
+  background: #A83F08;
 }
 
 .v3-photo-badge.is-fav {
@@ -3534,8 +3534,8 @@
 }
 
 .v3-mini-act.is-add:hover {
-  border-color: #ea580c;
-  color: #ea580c;
+  border-color: #A83F08;
+  color: #A83F08;
 }
 
 /* =========================================================
@@ -3571,7 +3571,7 @@
   padding: 14px 15px;
   border-radius: 18px;
   border: none;
-  background: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
+  background: linear-gradient(135deg, #A83F08 0%, #f97316 100%);
   color: #ffffff;
   text-align: left;
   cursor: pointer;
@@ -3710,8 +3710,8 @@
 }
 
 .v4-step-pill.active {
-  background: #ea580c;
-  border-color: #ea580c;
+  background: #A83F08;
+  border-color: #A83F08;
   color: #ffffff;
 }
 
@@ -3784,9 +3784,9 @@
 }
 
 .v4-step-btn:hover {
-  border-color: #ea580c;
+  border-color: #A83F08;
   background: #fff7ed;
-  color: #ea580c;
+  color: #A83F08;
 }
 
 .v4-step-num {
@@ -4725,5 +4725,475 @@ body.bars-hidden .v4-fs-footer {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10px;
   font-weight: 800;
-  color: #71717A;
+  color: #52525B;
 }
+
+
+/* =========================================================
+   EN-joy v6.0 食の知恵袋：極薄1行バー × スワイプカート × 3段サイズ別横レーン × 実践室
+   ========================================================= */
+.v6-market-root { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; width: 100%; max-width: 100%; }
+
+/* A. カゴ0品時の極薄1行バー (高さ42px) */
+.v6-slim-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 42px; padding: 5px 10px; border-radius: 12px;
+  background: #FFFFFF; border: 1.5px solid #C8BEB0; box-shadow: 0 2px 8px rgba(28, 25, 21, 0.04);
+}
+.v6-slim-left, .v6-slim-right { display: flex; align-items: center; gap: 6px; }
+.v6-cart-badge-wrap { display: inline-flex; align-items: center; gap: 5px; font-weight: 900; color: #1C1915; font-size: 13px; }
+.v6-cart-count {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px;
+  border-radius: 999px; background: #1F3327; color: #FFFFFF;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 900;
+}
+.v6-serv-trigger {
+  min-height: 31px !important; min-width: 44px !important; padding: 0 9px !important;
+  border-radius: 8px; border: 1px solid #B8AEA0; background: #FAF8F4; color: #1C1915;
+  font-size: 12px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.v6-icon-pill {
+  min-width: 32px !important; min-height: 32px !important; padding: 0 7px;
+  border-radius: 9px; border: 1px solid #C8BEB0; background: #FAF8F4; color: #1C1915;
+  display: inline-grid; place-items: center; cursor: pointer;
+}
+.v6-icon-pill.is-on { background: #1C1915; border-color: #1C1915; color: #FFFFFF; }
+.v6-act-pill {
+  min-height: 32px !important; padding: 0 11px; border-radius: 9px;
+  border: 1.5px solid #1F3327; background: #FFFFFF; color: #1F3327;
+  font-size: 12px; font-weight: 900; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap;
+}
+.v6-act-pill.is-solid { background: #1F3327; border-color: #1F3327; color: #FFFFFF; }
+
+/* B. カゴ1品以上時のスワイプ切替カート */
+.v6-cart-dock {
+  background: #FFFFFF; border: 1.5px solid #B8AEA0; border-radius: 14px; padding: 9px 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px;
+  box-shadow: 0 4px 14px rgba(28, 25, 21, 0.06); overflow: hidden;
+}
+.v6-cart-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.v6-role-tally {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px;
+  font-weight: 800; color: #3F3A34; background: #F3EFE7; padding: 2px 7px; border-radius: 6px;
+}
+.v6-dish-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.v6-mini-pill {
+  min-height: 31px !important; padding: 0 9px; border-radius: 8px;
+  border: 1px solid #B8AEA0; background: #FAF8F4; color: #1C1915; font-size: 11.5px; font-weight: 800; cursor: pointer;
+}
+.v6-lens-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 5px; border-top: 1px dashed #DDD6CA; }
+.v6-lens-seg { display: inline-flex; align-items: center; gap: 3px; background: #EFECE5; padding: 2px; border-radius: 8px; }
+.v6-lens-tab {
+  min-height: 31px !important; min-width: 34px !important; padding: 0 9px; border-radius: 6px;
+  border: 0; background: transparent; color: #3F3A34; font-size: 11.5px; font-weight: 900; cursor: pointer; white-space: nowrap;
+}
+.v6-lens-tab.active { background: #1C1915; color: #FFFFFF; }
+.v6-lens-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; gap: 48px; width: 100%; }
+.v6-lens-track::-webkit-scrollbar { display: none; }
+.v6-lens-slide { flex: 0 0 100%; min-width: 100%; scroll-snap-align: start; display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 2px 0; }
+.v6-lchip {
+  flex-shrink: 0; min-height: 31px !important; padding: 0 10px; border-radius: 999px;
+  border: 1.5px solid #B8AEA0; background: #FFFDF9; color: #1C1915; font-size: 11.5px; font-weight: 900;
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap;
+}
+.v6-lchip.is-multi { border-color: #1F5E3B; background: #ECFDF5; color: #064E3B; }
+.v6-lchip.is-rank { border-color: #1C1915; background: #1C1915; color: #FFFFFF; }
+.v6-lchip.active { border-color: #A83F08; background: #A83F08; color: #FFFFFF; }
+.v6-nut-summary { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 800; color: #27272A; white-space: nowrap; flex-shrink: 0; }
+
+/* C. 格納式[🔍]特売・検索ドロワー */
+.v6-search-drawer { background: #FFFFFF; border: 1.5px solid #C8BEB0; border-radius: 12px; padding: 8px 10px; display: grid; gap: 7px; }
+.v6-search-bar { display: flex; gap: 6px; align-items: center; }
+.v6-tag-rail { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+
+/* D. 3段サイズ別横スクロールレーン (主菜:大 / 副菜:中 / 汁物:小ピル) */
+.v6-lane-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.v6-lane-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 2px; }
+.v6-lane-title { font-size: 12.5px; font-weight: 900; color: #1C1915; letter-spacing: 0.02em; }
+.v6-lane-sub { font-size: 10.5px; font-weight: 800; color: #52525B; }
+.v6-lane-rail { display: flex; align-items: stretch; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding: 1px 1px 4px; -webkit-overflow-scrolling: touch; }
+
+.v6-lane-card {
+  position: relative; flex: 0 0 136px; scroll-snap-align: start;
+  background: #FFFFFF; border: 1.5px solid #D2C9BC; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column;
+}
+.v6-lane-card.is-side { flex: 0 0 116px; }
+.v6-lane-card.in-cart { border: 2px solid #1F3327; background: #F4F8F5; }
+.v6-card-open { cursor: pointer; display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.v6-card-thumb { position: relative; width: 100%; height: 92px; background: #EAE4D7; overflow: hidden; }
+.v6-lane-card.is-side .v6-card-thumb { height: 68px; }
+.v6-card-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.v6-card-info { padding: 5px 7px 6px; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; flex: 1; }
+.v6-card-name { font-size: 11.5px; font-weight: 900; color: #1C1915; line-height: 1.28; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.v6-lane-card.is-side .v6-card-name { font-size: 11px; -webkit-line-clamp: 1; }
+.v6-card-meta { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; font-weight: 800; color: #52525B; }
+
+.v6-soup-pill {
+  position: relative; flex: 0 0 176px; height: 62px; scroll-snap-align: start;
+  background: #FFFFFF; border: 1.5px solid #D2C9BC; border-radius: 12px;
+  padding: 5px 38px 5px 6px; display: flex; align-items: center; gap: 7px; overflow: hidden;
+}
+.v6-soup-pill.in-cart { border: 2px solid #1F3327; background: #F4F8F5; }
+.v6-soup-open { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; cursor: pointer; }
+.v6-soup-thumb { width: 48px; height: 48px; border-radius: 9px; overflow: hidden; background: #EAE4D7; flex-shrink: 0; }
+.v6-soup-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.v6-soup-txt { min-width: 0; flex: 1; display: grid; gap: 2px; }
+
+.v6-prio-tag {
+  position: absolute; top: 4px; left: 4px; z-index: 2; padding: 2px 6px; border-radius: 6px;
+  font-size: 9.5px; font-weight: 900; line-height: 1.2; background: #1C1915; color: #FFFFFF; pointer-events: none;
+}
+.v6-prio-tag.is-chain { background: #064E3B; color: #FFFFFF; }
+.v6-prio-tag.is-nutri { background: #A83F08; color: #FFFFFF; }
+.v6-prio-tag.is-staple { background: #1C1915; color: #FDE68A; }
+.v6-prio-tag.is-shun { background: #27382E; color: #FFFFFF; }
+.v6-soup-badge { display: inline-block; width: fit-content; padding: 1px 5px; border-radius: 4px; font-size: 9px; font-weight: 900; background: #27382E; color: #FFFFFF; }
+.v6-soup-badge.is-staple { background: #1C1915; color: #FDE68A; }
+.v6-soup-badge.is-chain { background: #064E3B; color: #FFFFFF; }
+.v6-soup-badge.is-nutri { background: #A83F08; color: #FFFFFF; }
+
+.v6-card-add {
+  position: absolute; top: 4px; right: 4px; z-index: 3;
+  width: 31px !important; height: 31px !important; min-width: 31px !important; min-height: 31px !important;
+  border-radius: 50%; border: 1.5px solid rgba(28, 25, 21, 0.22); background: rgba(255, 255, 255, 0.96); color: #1C1915;
+  display: grid; place-items: center; cursor: pointer; padding: 0; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+.v6-soup-pill .v6-card-add { top: 50%; right: 5px; transform: translateY(-50%); }
+.v6-card-add.is-added { background: #1F3327; border-color: #FFFFFF; color: #FFFFFF; }
+
+/* E. 専用集中ルーム『実践室』 */
+.v6-practice-room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.v6-prac-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #FFFFFF; border: 1.5px solid #C8BEB0; }
+.v6-prac-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: 11px; background: #E9E3D7; }
+.v6-prac-tab { min-height: 36px !important; border: 0; border-radius: 8px; background: transparent; color: #3F3A34; font-size: 12.5px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; }
+.v6-prac-tab.active { background: #1C1915; color: #FFFFFF; }
+.v6-prac-box { background: #FFFFFF; border: 1.5px solid #D2C9BC; border-radius: 13px; padding: 10px 11px; display: grid; gap: 7px; }
+.v6-prac-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border-radius: 9px; border: 1px solid #E5DDD0; background: #FFFDF9; font-size: 12.5px; }
+.v6-prac-row.is-done { opacity: 0.56; background: #F4F8F5; text-decoration: line-through; }
+
+
+/* === [v6.5-SEASON-SCALE-RESILIENCE] === */
+.v6-dish-row {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 1px;
+}
+.v6-dish-row::-webkit-scrollbar { display: none; }
+.v6-dish-row .v50-basket-chip,
+.v6-dish-row .v6-mini-pill,
+.v6-dish-row .v6-icon-pill { flex-shrink: 0; }
+
+.v6-more-lane-card {
+  flex: 0 0 84px;
+  min-height: 62px;
+  border-radius: 12px;
+  border: 1.5px dashed #1F3327;
+  background: #F4F8F5;
+  color: #1F3327;
+  font-size: 12px;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 8px 6px;
+}
+.v6-plate-svg { width: 100%; height: 100%; display: block; }
+
+
+/* === [v6.5-THUMB-FRICTION-ZERO-SEASON] === */
+.v6-market-root { gap: 6px !important; }
+.v6-cart-dock { padding: 7px 9px !important; gap: 5px !important; }
+.v6-lens-head { padding-top: 0 !important; border-top: 0 !important; }
+.v6-lane-sec { gap: 3px !important; }
+.v6-card-thumb { height: 70px !important; }
+.v6-lane-card.is-side .v6-card-thumb { height: 52px !important; }
+.v6-card-info { padding: 4px 6px 5px !important; gap: 1px !important; }
+.v6-card-name { font-size: 11px !important; line-height: 1.22 !important; -webkit-line-clamp: 1 !important; }
+.v6-soup-pill { height: 52px !important; padding: 4px 36px 4px 5px !important; }
+.v6-soup-thumb { width: 42px !important; height: 42px !important; }
+
+/* 実践室 7品まとめ買い時の縦スクロール圧縮 (32pxタップ領域は維持) */
+.v6-practice-room { gap: 6px !important; }
+.v6-prac-box { padding: 7px 9px !important; gap: 4px !important; }
+.v6-prac-row { padding: 3px 6px !important; min-height: 35px; font-size: 12px !important; }
+
+/* === [v6.5.3-CART-TOP-NOWRAP] === */
+.v6-cart-top { flex-wrap: nowrap !important; gap: 4px !important; }
+.v6-cart-top .v6-slim-left, .v6-cart-top .v6-slim-right { gap: 4px !important; }
+.v6-cart-top .v6-serv-trigger { min-width: 38px !important; padding: 0 6px !important; }
+.v6-cart-top .v6-lens-tab { padding: 0 7px !important; min-width: 31px !important; }
+.v6-cart-top #v6EnterPracticeRoomBtn { padding: 0 8px !important; }
+
+/* =========================================================
+   EN-joy v6.6 出会い系 × 3方向FTA 1枚スワイプ献立マッチャー
+   ========================================================= */
+.v66-fta-root { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; max-width: 460px; margin: 0 auto; }
+.v66-mood-rail { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 1px 0; }
+.v66-mood-rail::-webkit-scrollbar { display: none; }
+.v66-mood-pill {
+  flex-shrink: 0; min-height: 32px !important; padding: 0 11px; border-radius: 999px;
+  border: 1.5px solid #C8BEB0; background: #FFFFFF; color: #1C1915; font-size: 12px; font-weight: 900; cursor: pointer; white-space: nowrap;
+}
+.v66-mood-pill.active { background: #1C1915; border-color: #1C1915; color: #FFFFFF; }
+.v66-mood-pill.is-lock { background: #A83F08; border-color: #A83F08; color: #FFFFFF; }
+
+.v66-autopair-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 7px;
+  padding: 6px 9px; border-radius: 10px; background: #ECFDF5; border: 1.5px solid #1F5E3B; color: #064E3B;
+}
+.v66-autopair-txt { min-width: 0; flex: 1; font-size: 11.5px; font-weight: 900; line-height: 1.3; }
+.v66-autopair-txt small { display: block; font-size: 10.5px; font-weight: 800; color: #14532D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.v66-deck-stage { position: relative; padding-bottom: 6px; user-select: none; }
+.v66-deck-backcard {
+  position: absolute; left: 10px; right: 10px; bottom: 0; height: 24px;
+  border-radius: 16px; background: #EAE4D7; border: 1.5px solid #C8BEB0; z-index: 0; pointer-events: none;
+}
+@keyframes v66CardSpringIn {
+  0% { opacity: 0.45; transform: translateY(10px) scale(0.975); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.v66-fta-card {
+  position: relative; z-index: 2; background: #FFFFFF; border: 2px solid #C8BEB0; border-radius: 18px;
+  overflow: hidden; box-shadow: 0 8px 22px rgba(28, 25, 21, 0.09); touch-action: pan-y;
+  animation: v66CardSpringIn 0.17s cubic-bezier(0.2, 0.85, 0.3, 1); will-change: transform;
+}
+.v66-drag-stamp {
+  position: absolute; top: 44px; z-index: 6; padding: 5px 12px; border-radius: 8px;
+  font-size: 14px; font-weight: 900; letter-spacing: 0.04em; opacity: 0; pointer-events: none; transition: opacity 0.08s ease;
+}
+.v66-drag-stamp.is-right { left: 14px; background: #14532D; color: #FFFFFF; border: 2px solid #FFFFFF; transform: rotate(-8deg); }
+.v66-drag-stamp.is-left  { right: 14px; background: #334155; color: #FFFFFF; border: 2px solid #FFFFFF; transform: rotate(8deg); }
+.v66-drag-stamp.is-down  { left: 50%; transform: translateX(-50%); background: #A83F08; color: #FFFFFF; border: 2px solid #FFFFFF; white-space: nowrap; }
+
+.v66-fta-branch-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 7px 12px; background: #FAF8F4; border-bottom: 1px solid #E5DDD0;
+}
+.v66-fta-nodes { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; overflow: hidden; }
+.v66-fta-node { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 900; background: #1C1915; color: #FFFFFF; white-space: nowrap; }
+.v66-fta-node.is-method { background: #FFF7ED; color: #7C2D12; border: 1px solid #A83F08; }
+.v66-fta-badge { padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 900; background: #14532D; color: #FFFFFF; white-space: nowrap; }
+.v66-fta-badge.is-staple { background: #1C1915; color: #FDE68A; }
+
+.v66-hero-visual { position: relative; width: 100%; height: 158px; background: #EAE4D7; overflow: hidden; cursor: pointer; }
+.v66-fta-root.has-cart .v66-hero-visual { height: 124px; }
+.v66-hero-visual img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.v66-hero-body { padding: 10px 13px 11px; display: grid; gap: 6px; cursor: pointer; }
+.v66-hero-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.v66-hero-title { font-size: 15.5px; font-weight: 900; color: #1C1915; line-height: 1.32; }
+.v66-hero-time {
+  flex-shrink: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px; font-weight: 900; padding: 3px 8px; border-radius: 7px; background: #F3EFE7; color: #1C1915;
+}
+.v66-ing-strip { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.v66-ing-tag { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #F4F2ED; color: #3F3A34; border: 1px solid #D6CFC2; }
+.v66-ing-tag.is-shared { background: #ECFDF5; border-color: #1F5E3B; color: #064E3B; font-weight: 900; }
+
+.v66-action-guide { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 7px; text-align: center; font-size: 10.5px; font-weight: 800; color: #4C463F; padding: 0 2px; }
+.v66-action-dock { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 7px; align-items: stretch; }
+.v66-act-btn {
+  min-height: 46px !important; padding: 0 8px !important; border-radius: 13px; font-size: 13px; font-weight: 900;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
+  box-shadow: 0 2px 7px rgba(28, 25, 21, 0.07);
+}
+.v66-act-btn.is-left  { background: #FFFFFF; border: 1.5px solid #64748B; color: #334155; }
+.v66-act-btn.is-down  { background: #FFF7ED; border: 1.5px solid #A83F08; color: #7C2D12; }
+.v66-act-btn.is-right { background: #1F3327; border: 1.5px solid #1F3327; color: #FFFFFF; }
+
+/* =========================================================
+   EN-joy v6.7 上部ボックス撤廃・1枚料理カード(時間/1人前コスト/2行レシピ)
+   -> 右スワイプ『主役メニュー決め』 ＋ ML情報利得『2択アキネイター』
+   ========================================================= */
+.v67-stage-root {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
+  width: 100%; max-width: 460px; margin: 0 auto; padding-bottom: 38px;
+}
+
+/* 上部ボックスを撤去した極薄34pxヘッダーストリップ (枠・背景箱なし) */
+.v67-top-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  min-height: 34px; padding: 0 2px;
+}
+.v67-mode-switch {
+  display: inline-flex; background: #E6DFD3; padding: 2px; border-radius: 10px; border: 1px solid #C8BEB0;
+}
+.v67-mode-tab {
+  min-height: 30px !important; padding: 0 10px !important; border: 0; border-radius: 8px;
+  background: transparent; color: #3F3A34; font-size: 12px; font-weight: 900; cursor: pointer; white-space: nowrap;
+}
+.v67-mode-tab.active { background: #1C1915; color: #FFFFFF; }
+
+.v67-top-tools { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+/* 料理1枚カード内: 時間・1人前コスト目安・栄養3連バー ＆ 2行ざっくり作り方 */
+.v67-spec-strip {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
+}
+.v67-spec-box {
+  padding: 5px 7px; border-radius: 8px; background: #F4F1EA; border: 1px solid #DED6C8;
+  display: flex; flex-direction: column; gap: 1px;
+}
+.v67-spec-box.is-cost { background: #FFF7ED; border-color: #E2B897; }
+.v67-spec-box small { font-size: 10px; font-weight: 800; color: #4C463F; }
+.v67-spec-box strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px; font-weight: 900; color: #1C1915; white-space: nowrap;
+}
+.v67-spec-box.is-cost strong { color: #7C2D12; }
+
+.v67-quick-steps {
+  padding: 7px 9px; border-radius: 9px; background: #FAF8F4; border: 1px solid #E5DDD0;
+  display: grid; gap: 3px; font-size: 11.5px; font-weight: 800; color: #1C1915; line-height: 1.38;
+}
+.v67-qstep-line {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* 右スワイプ後: 『この料理が主役のメニュー決め』ステージ */
+.v67-anchor-hero {
+  background: #FFFFFF; border: 2px solid #A83F08; border-radius: 14px;
+  padding: 10px 12px; display: grid; gap: 6px; box-shadow: 0 4px 14px rgba(28, 25, 21, 0.06);
+}
+.v67-role-pill {
+  display: inline-block; padding: 2px 8px; border-radius: 6px;
+  font-size: 10.5px; font-weight: 900; background: #A83F08; color: #FFFFFF;
+}
+.v67-role-pill.is-sub { background: #1F3327; }
+
+.v67-mate-card {
+  background: #FFFFFF; border: 1.5px solid #C8BEB0; border-radius: 12px;
+  padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.v67-mate-card.is-off { opacity: 0.58; border-style: dashed; background: #F8F5EE; }
+.v67-mate-info { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.v67-mate-title { font-size: 13.5px; font-weight: 900; color: #1C1915; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v67-mate-meta { font-size: 11px; font-weight: 800; color: #14532D; }
+
+.v67-total-bar {
+  background: #ECFDF5; border: 1.5px solid #1F5E3B; border-radius: 11px;
+  padding: 8px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  color: #064E3B; font-size: 12px; font-weight: 900;
+}
+
+/* ML 2択アキネイター専用ステージ */
+.v67-ak-card {
+  background: #FFFFFF; border: 2px solid #1C1915; border-radius: 16px;
+  padding: 13px; display: grid; gap: 11px; box-shadow: 0 8px 22px rgba(28, 25, 21, 0.08);
+}
+.v67-ak-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v67-ak-step {
+  padding: 3px 9px; border-radius: 999px; background: #1C1915; color: #FFFFFF;
+  font-size: 11px; font-weight: 900; font-family: ui-monospace, monospace;
+}
+.v67-ak-conf {
+  padding: 3px 9px; border-radius: 999px; background: #ECFDF5; border: 1px solid #1F5E3B;
+  color: #14532D; font-size: 11px; font-weight: 900; font-family: ui-monospace, monospace;
+}
+.v67-ak-meter { height: 6px; border-radius: 999px; background: #E5E0D5; overflow: hidden; }
+.v67-ak-fill { height: 100%; background: #14532D; transition: width 0.2s ease; }
+.v67-ak-q { font-size: 16.5px; font-weight: 900; color: #1C1915; text-align: center; padding: 4px 0; }
+
+.v67-ak-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.v67-ak-choice {
+  min-height: 92px !important; padding: 12px 10px !important; border-radius: 14px;
+  border: 2px solid #1C1915; background: #FAF8F4; color: #1C1915;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  text-align: center; cursor: pointer; font-size: 14px; font-weight: 900; line-height: 1.32;
+}
+.v67-ak-choice.is-b { border-color: #A83F08; background: #FFF7ED; color: #7C2D12; }
+.v67-ak-choice span.v67-ak-sub { font-size: 11px; font-weight: 800; color: #4C463F; }
+
+/* =========================================================
+   EN-joy v6.8 案B『まず1品 -> 複数メイン追加(主2・副3・汁1対応)』
+   ＋ 相互情報量MI × BPR決勝2択 高精度アキネイター
+   ========================================================= */
+.v68-preset-seg {
+  display: inline-flex; background: #E6DFD3; padding: 2px; border-radius: 9px; border: 1px solid #C8BEB0;
+}
+.v68-preset-btn {
+  min-height: 30px !important; padding: 0 9px !important; border: 0; border-radius: 7px;
+  background: transparent; color: #3F3A34; font-size: 11.5px; font-weight: 900; cursor: pointer; white-space: nowrap;
+}
+.v68-preset-btn.active { background: #1F3327; color: #FFFFFF; }
+
+.v68-slot-list { display: grid; gap: 6px; }
+.v68-slot-row {
+  background: #FFFFFF; border: 1.5px solid #C8BEB0; border-radius: 12px;
+  padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 7px;
+}
+.v68-slot-row.is-main { border: 2px solid #A83F08; background: #FFFDF9; }
+.v68-slot-info { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.v68-slot-title {
+  font-size: 13.5px; font-weight: 900; color: #1C1915;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.v68-slot-meta { font-size: 11px; font-weight: 800; color: #14532D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v68-slot-row.is-main .v68-slot-meta { color: #7C2D12; }
+
+/* インライン『＋ メイン追加（1品目の余り食材連動）』ボックス */
+.v68-addmain-drawer {
+  background: #FFF7ED; border: 1.5px solid #A83F08; border-radius: 12px;
+  padding: 9px 11px; display: grid; gap: 7px;
+}
+.v68-addmain-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+}
+.v68-addmain-q { font-size: 12px; font-weight: 900; color: #7C2D12; }
+.v68-addmain-cand {
+  background: #FFFFFF; border: 1px solid #E2B897; border-radius: 10px;
+  padding: 8px 10px; display: grid; gap: 5px;
+}
+
+.v68-add-slot-bar {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+}
+.v68-add-slot-btn {
+  min-height: 36px !important; border-radius: 10px; border: 1.5px dashed #1F3327;
+  background: #F4F8F5; color: #1F3327; font-size: 12px; font-weight: 900; cursor: pointer;
+}
+.v68-add-slot-btn.is-main-add { border-color: #A83F08; background: #FFF7ED; color: #7C2D12; }
+
+/* 2品目選択中インジケーター帯 */
+.v68-picking-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px; border-radius: 10px; background: #FFF7ED; border: 1.5px solid #A83F08;
+  color: #7C2D12; font-size: 11.5px; font-weight: 900;
+}
+
+/* 決勝サドンデス実料理2択カード */
+.v68-finalist-btn {
+  min-height: 112px !important; padding: 11px 10px !important; border-radius: 14px;
+  border: 2px solid #1F3327; background: #F4F8F5; color: #1C1915;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 6px;
+  text-align: left; cursor: pointer;
+}
+.v68-finalist-btn.is-b { border-color: #A83F08; background: #FFF7ED; }
+.v68-fin-tag {
+  padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 900;
+  background: #1F3327; color: #FFFFFF;
+}
+.v68-finalist-btn.is-b .v68-fin-tag { background: #A83F08; }
+.v68-fin-title { font-size: 13px; font-weight: 900; line-height: 1.32; color: #1C1915; }
+.v68-fin-spec { font-size: 11px; font-weight: 800; color: #3F3A34; }
+
+/* [v6.8.0-COMPACT-6SLOTS] */
+.v68-slot-list{gap:5px !important;}
+.v68-slot-row{padding:6px 9px !important;}
+.v68-add-slot-btn{min-height:33px !important;}
+
+/* === [v6.9-FTA-RECRUIT-BAR] === */
+.v69-fta-recruit-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;border-radius:10px;background:#FFF7ED;border:1px dashed #A83F08;color:#7C2D12;font-size:11.5px;font-weight:900;}
+.v69-fta-recruit-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* === [v6.9.2-SHUN-CORNER-BADGE-PSEUDO] === */
+[data-v69-b]::before { content: attr(data-v69-b); }
+[data-v69-b=""] { display: none !important; }

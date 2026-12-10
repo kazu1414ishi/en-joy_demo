@@ -1197,17 +1197,7 @@
       }
     });
 
-    setTimeout(() => {
-      const notifs = typeof STORE.getNotifications === "function" ? STORE.getNotifications() : [];
-      const unread = notifs.filter((n) => n && n.unread);
-      if (unread.length > 0) {
-        showPeekNotice(
-          "おかえり！エンちゃんだよ",
-          `未確認のお知らせが${unread.length}件あるよ。タップしてチェックしよう！`,
-          unread[0].targetTab || "home"
-        );
-      }
-    }, 1500);
+    /* v6.0: 起動1.5秒後の自動ひょっこりトースト発火を停止 */
   }
 
   window.addEventListener("DOMContentLoaded", initGlobalHooks);
@@ -1281,6 +1271,10 @@
   }
 
   function maybeShowWelcomeConcierge() {
+    /* v6.0: 初回ホーム自動ブロック停止（メニュー『はじめて案内』から任意起動） */
+    return;
+    /* v6.0: 初回ホーム自動ブロック停止（メニュー『はじめて案内』から任意起動） */
+    return;
     if (getDisplayMode() === "simple") return;
     if (STORE.isOnboardingDone?.()) return;
     const modalBd = document.getElementById("commonModalBackdrop");

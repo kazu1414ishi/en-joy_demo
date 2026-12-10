@@ -78,7 +78,7 @@
   }
 
   function isAllowedPrefKey(key) {
-    return Object.values(CONFIG.PREF_KEYS).includes(key);
+    return Object.values(CONFIG.PREF_KEYS).includes(key) || ["enjoy_v6_static_base_v1","enjoy_v6_shared_basket_v1","enjoy_v6_lens_registry_v1","enjoy_v6_ai_prompt_dna_v1","enjoy_v6_talk_seed_pins_v1","enjoy_v6_market_experiments_v1","enjoy_v6_qc_pipelines_v1","enjoy_ui_build_ver"].includes(String(key || ""));
   }
 
   // デモモード判定（demo/demo.html または ?demo=1 で demo_db.js が読まれている時のみ true）
@@ -111,6 +111,11 @@
     spark: '<path d="m12 3 1.9 5.8L20 10.7l-6.1 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9L12 3z"/>',
     bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
     cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 7H6"/>',
+    skillet: '<circle cx="10" cy="12" r="6"/><path d="M16 12h6"/><path d="M8 9c1-1 3-1 4 0"/>',
+    pot: '<path d="M5 11h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-6Z"/><path d="M3 11h18"/><path d="M9 7V5M15 7V5"/><path d="M10 3h4"/>',
+    bowl: '<path d="M4 11h16a8 8 0 0 1-16 0Z"/><path d="M9 20h6"/><path d="M9 7c0-1.5 1.5-2 1.5-3.5M14 7c0-1.5 1.5-2 1.5-3.5"/>',
+    fish: '<path d="M6.5 12c3-4.5 9-5 13.5 0-4.5 5-10.5 4.5-13.5 0Z"/><path d="M3 9l3.5 3L3 15"/><circle cx="15.5" cy="11.5" r="0.8"/>',
+    sprout: '<path d="M12 21V11"/><path d="M12 13C8 13 6 10 6 7c3 0 6 2 6 6Z"/><path d="M12 11c4 0 6-3 6-6-3 0-6 2-6 6Z"/>',
     knife: '<path d="M6 3v18"/><path d="M6 3c4 2 6 6 6 11H6"/><path d="M16 3v8a3 3 0 0 0 3 3v7"/>',
     leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
     star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
@@ -149,7 +154,7 @@
 /* === [v5.4-FILE-PROTOCOL-TURBO-AND-SANITIZER] === */
 (function () {
   "use strict";
-  const VER = "v5.4.1";
+  const VER = "v6.9.2";
   const isFile = window.location.protocol === "file:";
 
   // 1) file:/// 直開き時のローカル相対 fetch 失敗待ちを即時短絡し、外部通信には安全なタイムアウトを付与
@@ -175,7 +180,7 @@
     if (localStorage.getItem("enjoy_ui_build_ver") !== VER) {
       localStorage.setItem("enjoy_ui_build_ver", VER);
       if (!isFile && "caches" in window) {
-        caches.keys().then((keys) => Promise.all(keys.filter((k) => !k.includes("5-4-1")).map((k) => caches.delete(k)))).catch(() => {});
+        caches.keys().then((keys) => Promise.all(keys.filter((k) => !k.includes("6-9-2")).map((k) => caches.delete(k)))).catch(() => {});
       }
       if (!isFile && "serviceWorker" in navigator) {
         navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.update())).catch(() => {});

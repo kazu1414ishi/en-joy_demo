@@ -545,21 +545,21 @@
 }
 .ptr-indicator.is-ready {
   opacity: 1;
-  border-color: var(--accent, #E06D1F);
-  color: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
+  color: var(--accent, #A83F08);
 }
 .ptr-indicator.is-loading {
   opacity: 1;
   transform: translate(-50%, 0) scale(1);
-  border-color: var(--accent, #E06D1F);
-  color: var(--accent, #E06D1F);
+  border-color: var(--accent, #A83F08);
+  color: var(--accent, #A83F08);
 }
 .ptr-spinner {
   width: 14px;
   height: 14px;
   border-radius: 50%;
   border: 2px solid rgba(224, 109, 31, 0.25);
-  border-top-color: var(--accent, #E06D1F);
+  border-top-color: var(--accent, #A83F08);
   display: inline-block;
 }
 .ptr-indicator.is-loading .ptr-spinner {
@@ -805,4 +805,38 @@ button[aria-label*="枚目のカード"],
 [role="tablist"],
 .view-section :is(div, nav, header):has(> button + button):not(.v50-st-kpis):not(.v50-serv-box):not(.v50-basket-chip):not(.v50-st-seg) {
   gap: 6px !important;
+}
+
+/* === [v6.0-BUILD1-COLLISION-AND-PEEK-GUARD] === */
+/* 未表示時の右上通知トーストが右端593pxに幽霊待機するのを遮断 */
+#enEnchanPeekToast:not(.is-show) {
+  display: none !important;
+  visibility: hidden !important;
+  transform: none !important;
+  pointer-events: none !important;
+}
+
+/* 開発スタジオ入室中・没入作業中・食の知恵袋(買い出し操作中)は浮遊キャラを退避して＋ボタン被りを防ぐ */
+body.is-enlab-studio #en-roam-layer,
+body.is-enlab-studio #enEnchanPeekToast,
+body.is-enlab-studio .en-peek-avatar,
+body.is-immersive-work #en-roam-layer,
+body.is-immersive-work #enEnchanPeekToast,
+body:has(#view-season.active) #en-roam-layer {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.v50-card-open {
+  cursor: pointer;
+}
+
+
+/* === [v6.2-THUMB-ZONE-COLLISION-ZERO] === */
+/* スクロール画面の下部操作ボタン(送信・＋等)への浮遊キャラ被りを全タブで防止（名刺3枚目と巣モーダル内は維持） */
+#en-roam-layer {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }

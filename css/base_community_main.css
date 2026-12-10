@@ -657,7 +657,7 @@
   height: 34px;
   border-radius: 50% 50% 50% 4px;
   transform: rotate(-45deg);
-  background: var(--pin-color, #E06D1F);
+  background: var(--pin-color, #A83F08);
   border: 2.5px solid #FFFFFF;
   box-shadow: 0 5px 14px rgba(31, 28, 24, 0.28);
   display: grid;

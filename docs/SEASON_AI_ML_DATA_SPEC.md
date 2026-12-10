@@ -270,3 +270,9 @@ $$Score = w_1(\text{週間栄養充足度}) + w_2(\text{急ぎ食材消費}) + w
    - 「今日の次の1食」0秒ショートカット＆調理完了時の在庫自動消化
 3. **Step C（`C:\ENjoy_Research` 夜間Pythonバッチ連携）:**
    - 八訂CSV＆DRI変換・Embedding同義語辞書・食の科学コラム自動生成・enLAB商品化タネの朝ブリーフィング出力
+
+---
+
+## [v6.4.2 同期] 3層スワイプカゴ・デモ仮想メモリ隔離・昼夜2速ML（2026-12-09 22:49 JST）
+
+正本は `enjoy_design_document/00_AI_PROMPT.md` 〜 `06_RESEARCH_PIPELINE.md`（7枚体制）に一元化同期済み。

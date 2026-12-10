@@ -1180,7 +1180,15 @@ function saveDraft(payload) {
     return dataUrl;
   }
 
+  let _v6CloudMakersCache = null;
+  let _v6CloudMakersAt = 0;
   async function fetchCloudTweetsAndMakers() {
+    if (_v6CloudMakersCache && (Date.now() - _v6CloudMakersAt < 45000)) return _v6CloudMakersCache;
+    if (window.location.protocol === 'file:') {
+      _v6CloudMakersCache = { tweets: [], makers: [] };
+      _v6CloudMakersAt = Date.now();
+      return _v6CloudMakersCache;
+    }
     const sb = getSupabase();
     if (!sb || !navigator.onLine) return { tweets: [], makers: [] };
     try {
@@ -1242,7 +1250,9 @@ function saveDraft(payload) {
         };
       });
 
-      return { tweets, makers };
+      _v6CloudMakersCache = { tweets, makers };
+      _v6CloudMakersAt = Date.now();
+      return _v6CloudMakersCache;
     } catch (err) {
       console.warn("[EN•joy] みんなクラウド取得スキップ:", err.message);
       return { tweets: [], makers: [] };
@@ -3263,7 +3273,7 @@ function saveDraft(payload) {
 
   const SEASON_MASTER_SEED = [
     { id: "daikon", cat: "veg", catLabel: "野菜", name: "冬大根", months: [11,12,1,2], rescue: true, wastePct: 16, area: "大阪・京都・千葉",
-      topNutri: "ビタミンC(葉)・消化酵素ジアスターゼ", img: "https://picsum.photos/seed/dec-daikon/360/360",
+      topNutri: "ビタミンC(葉)・消化酵素ジアスターゼ", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "寒さで甘みが凝縮する冬の主役。割れや二股の規格外ほど甘く、煮物やみぞれ鍋に最高です。",
       wasteReason: "生育中の裂根（割れ）や曲がり・二股による規格外品（農水省作物統計ベース目安）",
       wastePart: "捨てがちな「葉」はほうれん草以上のカルシウム＆ビタミンA！ごま油炒めふりかけに。",
@@ -3272,7 +3282,7 @@ function saveDraft(payload) {
       storage: { room: "新聞紙に包み冷暗所で約1週間（葉は切り離す）", fridge: "カット後はラップ密着で野菜室5〜7日", warm: "煮物は一度冷まして再加熱（保温調理）で味染み2倍" }
     },
     { id: "hakusai", cat: "veg", catLabel: "野菜", name: "霜降り白菜", months: [11,12,1,2], rescue: true, wastePct: 18, area: "茨城・長野・関西",
-      topNutri: "カリウム・ビタミンC・葉酸（八訂）", img: "https://picsum.photos/seed/dec-hakusai/360/360",
+      topNutri: "カリウム・ビタミンC・葉酸（八訂）", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "霜に当たるとデンプンが糖に変わり激甘に。1玉買いすると余りがちなので重ね蒸し＆鍋で大量消費！",
       wasteReason: "豊作期の価格下落や外葉の虫食いで圃場廃棄が増えやすい冬野菜",
       wastePart: "外葉はスープ・鍋のフタ代わりや細切り炒めにすると旨みたっぷり。",
@@ -3281,7 +3291,7 @@ function saveDraft(payload) {
       storage: { room: "丸ごとなら新聞紙で包み立てて冷暗所2〜3週間", fridge: "カット品は芯に切れ目を入れポリ袋で野菜室1週間", warm: "スープジャーや土鍋保温でトロトロ甘味アップ" }
     },
     { id: "horenso", cat: "veg", catLabel: "野菜", name: "ちぢみほうれん草", months: [11,12,1,2], rescue: false, wastePct: 12, area: "大阪・京都・埼玉",
-      topNutri: "鉄分・葉酸・βカロテン・冬VitC 3倍", img: "https://picsum.photos/seed/dec-spinach/360/360",
+      topNutri: "鉄分・葉酸・βカロテン・冬VitC 3倍", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "冬採れは夏採りの約3倍のビタミンC！冷えやすい季節の鉄分・葉酸チャージの最強野菜です。",
       wasteReason: "葉先のわずかな傷みやサイズ過大で市場出荷から外れる品が直売でお得",
       wastePart: "赤い根元が一番甘くマンガン豊富！よく洗って十字に切り込みを入れ丸ごと調理。",
@@ -3290,7 +3300,7 @@ function saveDraft(payload) {
       storage: { room: "常温NG（しおれやすいので即冷蔵）", fridge: "湿らせたペーパーで包み立てて冷蔵4〜5日", warm: "下茹では30秒！冷凍ストックなら汁物に凍ったまま投入OK" }
     },
     { id: "broccoli", cat: "veg", catLabel: "野菜", name: "冬ブロッコリー", months: [11,12,1,2,3], rescue: false, wastePct: 13, area: "香川・埼玉・関西",
-      topNutri: "VitC・植物たんぱく・葉酸", img: "https://picsum.photos/seed/dec-broccoli/360/360",
+      topNutri: "VitC・植物たんぱく・葉酸", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "野菜トップクラスのビタミンCとたんぱく質。実は「茎」のほうが甘くて栄養豊富なので丸ごと使おう！",
       wasteReason: "寒さで紫がかった品（アントシアニン増で実は激甘）が敬遠されがち",
       wastePart: "茎は外皮を厚めにむいて薄切りにするとアスパラ風の甘さに！",
@@ -3299,7 +3309,7 @@ function saveDraft(payload) {
       storage: { room: "常温NG（すぐ黄色くなるため冷蔵へ）", fridge: "チルド室（0℃付近）にポリ袋で10日シャキシャキ", warm: "茹でず「少量の水で2分蒸し」でビタミンC流出ゼロ" }
     },
     { id: "renkon", cat: "veg", catLabel: "野菜", name: "新れんこん", months: [10,11,12,1,2], rescue: false, wastePct: 14, area: "大阪門真・茨城・徳島",
-      topNutri: "食物繊維・ポリフェノール・VitC", img: "https://picsum.photos/seed/dec-renkon/360/360",
+      topNutri: "食物繊維・ポリフェノール・VitC", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "冬の粘り気が強いれんこんは免疫サポートに◎。ビタミンCがデンプンに守られ加熱しても壊れにくい！",
       wasteReason: "収穫時の折れ品や小さな節（小節）が規格外として安価に出回る",
       wastePart: "節と皮にポリフェノール集中！よく洗って皮ごとすりおろすと絶品とろみ汁に。",
@@ -3308,7 +3318,7 @@ function saveDraft(payload) {
       storage: { room: "泥付きなら新聞紙で包み冷暗所1週間", fridge: "洗い品は濡れペーパー＋ラップで野菜室5〜7日", warm: "すりおろして汁物に入れるととろみ＆保温効果が長続き" }
     },
     { id: "shungiku", cat: "veg", catLabel: "野菜", name: "香り春菊（菊菜）", months: [11,12,1,2,3], rescue: false, wastePct: 11, area: "大阪泉州・千葉",
-      topNutri: "βカロテン・カルシウム・葉酸", img: "https://picsum.photos/seed/dec-shungiku/360/360",
+      topNutri: "βカロテン・カルシウム・葉酸", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "鍋の必須メンバー。香気成分が胃腸を温め、不足しがちなカルシウムとβカロテンが豊富です。",
       wasteReason: "大阪の「菊菜」は柔らかく生食向きだが日持ち短く見切り品になりやすい",
       wastePart: "茎の下部も細かく刻んでごま和えやみそ汁に入れるとシャキシャキ旨い。",
@@ -3317,7 +3327,7 @@ function saveDraft(payload) {
       storage: { room: "常温NG（乾燥に弱い）", fridge: "濡れペーパーで包み袋に入れて立てて野菜室3〜4日", warm: "鍋の最後にサッと10秒くぐらせるだけで香りMAX" }
     },
     { id: "mikan", cat: "fruit", catLabel: "果物", name: "完熟みかん", months: [11,12,1], rescue: true, wastePct: 14, area: "大阪北河内・南河内・和歌山",
-      topNutri: "VitC・βクリプトキサンチン", img: "https://picsum.photos/seed/dec-mikan/360/360",
+      topNutri: "VitC・βクリプトキサンチン", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "豊作＆サイズ不揃いの規格外が大量に出る時期！白い筋とワタごと食べると血管ケア＆食物繊維UP。",
       wasteReason: "サイズ不揃い（S/2L過多）や風傷による非出荷品（作物統計ベース目安）",
       wastePart: "無農薬なら皮ごとレンジ加熱でホットみかん紅茶・マーマレードに！",
@@ -3326,7 +3336,7 @@ function saveDraft(payload) {
       storage: { room: "ヘタを下にして風通しの良い涼しい場所で2週間", fridge: "暖かい部屋なら野菜室へ（底から傷むので天地返し）", warm: "焼きみかん・ホットみかんで体を冷やさず甘み倍増" }
     },
     { id: "ringo", cat: "fruit", catLabel: "果物", name: "蜜入りりんご", months: [10,11,12,1], rescue: true, wastePct: 12, area: "長野・青森・山形",
-      topNutri: "ペクチン・ポリフェノール", img: "https://picsum.photos/seed/dec-apple/360/360",
+      topNutri: "ペクチン・ポリフェノール", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "皮のすぐ下にポリフェノールが集中。傷あり品は皮ごとコンポートやアップルチップスに最強！",
       wasteReason: "台風・降雹キズやツル割れ品（甘みは贈答品と全く同じ！）",
       wastePart: "皮ごと薄切り乾燥またはレンジ3分のホットりんごで整腸ペクチン活性化。",
@@ -3335,7 +3345,7 @@ function saveDraft(payload) {
       storage: { room: "寒い玄関・廊下で新聞紙包み2週間", fridge: "1個ずつポリ袋で密閉して冷蔵1ヶ月OK", warm: "レンジ3分のホットりんごで芯までぽかぽか" }
     },
     { id: "yuzu", cat: "fruit", catLabel: "果物", name: "冬至ゆず", months: [11,12], rescue: true, wastePct: 15, area: "京都水尾・大阪箕面・高知",
-      topNutri: "VitC(皮)・リモネン・クエン酸", img: "https://picsum.photos/seed/dec-yuzu/360/360",
+      topNutri: "VitC(皮)・リモネン・クエン酸", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "皮のビタミンCは果汁の約4倍！余ったゆずは千切り冷凍で1年中使えます。",
       wasteReason: "トゲ傷がつきやすい果実のため見た目キズ品が大量に出る",
       wastePart: "搾りかすの皮と種は「ゆず湯」やジャムのとろみ付けに。",
@@ -3344,7 +3354,7 @@ function saveDraft(payload) {
       storage: { room: "冬場の冷暗所で1〜2週間", fridge: "ポリ袋に入れて野菜室で約3週間", warm: "ゆず湯＆はちみつゆず茶で体の芯までポカポカ保温" }
     },
     { id: "buri", cat: "fish", catLabel: "魚介", name: "寒ぶり", months: [11,12,1,2], rescue: false, wastePct: 8, area: "富山・石川・長崎",
-      topNutri: "ビタミンD・EPA/DHA・高たんぱく", img: "https://picsum.photos/seed/dec-buri/360/360",
+      topNutri: "ビタミンD・EPA/DHA・高たんぱく", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "冬の日照不足で激減する「ビタミンD」の最強補給源！脂がのって旨みも栄養も1年でピークです。",
       wasteReason: "切り落としアラは旨み最強なのに売れ残りやすく超お買い得",
       wastePart: "アラは熱湯で霜降りすれば極上のぶり大根・あら汁に！",
@@ -3353,7 +3363,7 @@ function saveDraft(payload) {
       storage: { room: "常温NG", fridge: "水分を拭き塩少々＋ラップでチルド室2日", warm: "ぶり大根は余熱保温20分で身がふっくら" }
     },
     { id: "tara", cat: "fish", catLabel: "魚介", name: "真鱈（たら）", months: [12,1,2], rescue: false, wastePct: 9, area: "北海道・東北・日本海",
-      topNutri: "高たんぱく・VitD・低脂質", img: "https://picsum.photos/seed/dec-tara/360/360",
+      topNutri: "高たんぱく・VitD・低脂質", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "高たんぱく＆超低脂質でPFCバランスを整える優等生！冬に不足するビタミンDも豊富で鍋に万能。",
       wasteReason: "豊漁時に小型サイズが安く流通しやすい冬の家計の味方",
       wastePart: "皮と骨から極上の白だしが出るため鍋やスープに最適。",
@@ -3362,7 +3372,7 @@ function saveDraft(payload) {
       storage: { room: "常温NG", fridge: "水気を拭きチルド室1〜2日", warm: "酒と塩を振って10分置くと臭みゼロ＆ふっくら" }
     },
     { id: "kaki", cat: "fish", catLabel: "魚介", name: "冬牡蠣（かき）", months: [11,12,1,2,3], rescue: false, wastePct: 7, area: "広島・岡山・兵庫",
-      topNutri: "亜鉛・鉄分・VitB12", img: "https://picsum.photos/seed/dec-oyster/360/360",
+      topNutri: "亜鉛・鉄分・VitB12", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "「海のミルク」と呼ばれる冬のごちそう。免疫と冷え対策に欠かせない亜鉛・鉄分が圧倒的トップクラス！",
       wasteReason: "加熱用むき身は栄養・旨みが濃厚でグラタンや鍋にコスパ抜群",
       wastePart: "旨みが出た煮汁はそのままスープやリゾットへ全量活用！",
@@ -3371,7 +3381,7 @@ function saveDraft(payload) {
       storage: { room: "常温NG", fridge: "塩水ごとチルド室で消費期限内（1〜2日）", warm: "片栗粉を薄くまぶして加熱すると縮まず旨みキープ" }
     },
     { id: "satsumaimo", cat: "veg", catLabel: "野菜", name: "熟成さつまいも", months: [9,10,11], rescue: true, wastePct: 15, area: "徳島・茨城・鹿児島",
-      topNutri: "食物繊維・加熱に強いVitC", img: "https://picsum.photos/seed/en-imo/360/360",
+      topNutri: "食物繊維・加熱に強いVitC", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "収穫後2〜4週間寝かせるとデンプンが糖に変わり、ねっとり極甘になります。",
       wasteReason: "極細・特大サイズや収穫時の折れ品が干し芋・チップス加工に最適",
       wastePart: "皮と実の境目にヤラピン・食物繊維集中！皮ごと調理が鉄則。",
@@ -3380,7 +3390,7 @@ function saveDraft(payload) {
       storage: { room: "新聞紙で包み13〜15℃の常温暗所", fridge: "冷蔵庫は低温障害NG！", warm: "65〜70℃でじっくり加熱すると糖度MAX" }
     },
     { id: "ichigo", cat: "fruit", catLabel: "果物", name: "完熟いちご", months: [1,2,3,4,5], rescue: true, wastePct: 11, area: "交野・枚方・奈良・福岡",
-      topNutri: "ビタミンC・葉酸・アントシアニン", img: "https://picsum.photos/seed/en-ichigo/360/360",
+      topNutri: "ビタミンC・葉酸・アントシアニン", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "先端ほど甘いためヘタ側から食べると最後まで甘みMAX。小粒の完熟品はジャムや冷凍に最強！",
       wasteReason: "完熟しすぎ・押し傷で市場輸送できない朝採れ品が地元直売で狙い目",
       wastePart: "小粒品はそのまま冷凍してスムージーや無添加クラフトジャムに！",
@@ -3389,7 +3399,7 @@ function saveDraft(payload) {
       storage: { room: "常温NG", fridge: "洗わずヘタ付きのまま冷蔵2〜3日", warm: "加熱ジャムでペクチン＆香り引き立つ" }
     },
     { id: "cabbage", cat: "veg", catLabel: "野菜", name: "春キャベツ", months: [3,4,5], rescue: true, wastePct: 15, area: "大阪泉州・神奈川・愛知",
-      topNutri: "ビタミンC・ビタミンU", img: "https://picsum.photos/seed/en-cabbage/360/360",
+      topNutri: "ビタミンC・ビタミンU", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "巻きがふんわりして軽いものが良品。生食やサッと蒸しで春の甘みが弾けます。",
       wasteReason: "気温急上昇による一斉結球や割れ玉で規格外が発生しやすい",
       wastePart: "芯は薄切りにしてみそ汁やスープに入れると一番甘い出汁に！",
@@ -3398,7 +3408,7 @@ function saveDraft(payload) {
       storage: { room: "常温NG", fridge: "芯をくり抜き濡れペーパーを詰めて野菜室1週間", warm: "強火でサッと蒸し焼きにすると甘み倍増" }
     },
     { id: "takenoko", cat: "veg", catLabel: "野菜", name: "朝掘りたけのこ", months: [3,4,5], rescue: true, wastePct: 19, area: "京都西山・大阪北摂・福岡",
-      topNutri: "食物繊維・カリウム・チロシン", img: "https://picsum.photos/seed/en-bamboo/360/360",
+      topNutri: "食物繊維・カリウム・チロシン", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "掘った瞬間からえぐみが増えるため、皮付きのまま米ぬかで即ゆでるのが鉄則。",
       wasteReason: "成長が速く穂先が伸びすぎたものが市場規格外になりやすい",
       wastePart: "硬い根元は薄切りにして炊き込みご飯やメンマ風作り置きに最高！",
@@ -3407,7 +3417,7 @@ function saveDraft(payload) {
       storage: { room: "常温NG（即日アク抜き）", fridge: "ゆで後に水に浸して冷蔵（毎日水替え4〜5日）", warm: "若竹煮は余熱で味を染み込ませる" }
     },
     { id: "tomato", cat: "veg", catLabel: "野菜", name: "完熟露地トマト", months: [6,7,8,9,10], rescue: true, wastePct: 13, area: "大阪枚方・熊本・北海道",
-      topNutri: "リコピン・ビタミンC・カリウム", img: "https://picsum.photos/seed/en-tomato/360/360",
+      topNutri: "リコピン・ビタミンC・カリウム", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "お尻の白い放射状の筋（スターマーク）が糖度の証。裂果品ほど完熟で濃厚！",
       wasteReason: "長雨や猛暑による裂果・日焼け果（味は完熟でむしろ最高！）",
       wastePart: "皮にリコピン集中！裂果品は低温乾燥チップスや無水トマトソースに。",
@@ -3416,7 +3426,7 @@ function saveDraft(payload) {
       storage: { room: "追熟前は常温", fridge: "完熟後はヘタを下にして野菜室へ", warm: "油と一緒に加熱するとリコピン吸収率3倍" }
     },
     { id: "nasu", cat: "veg", catLabel: "野菜", name: "泉州水なす・夏なす", months: [6,7,8,9], rescue: true, wastePct: 14, area: "大阪泉州・高知・熊本",
-      topNutri: "ナスニン・カリウム・食物繊維", img: "https://picsum.photos/seed/en-nasu/360/360",
+      topNutri: "ナスニン・カリウム・食物繊維", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "泉州水なすはアクが少なく手で裂いて浅漬けにするだけで瑞々しい甘みが弾けます。",
       wasteReason: "風擦れ傷（ボケなす）は見た目だけで中身は同じ品質",
       wastePart: "紫の皮「ナスニン」は強い抗酸化作用。皮ごと調理が基本！",
@@ -3425,7 +3435,7 @@ function saveDraft(payload) {
       storage: { room: "夏場は冷暗所1〜2日", fridge: "1本ずつラップし野菜室（10℃前後）", warm: "ごま油でサッと焼くと旨み閉じ込め" }
     },
     { id: "katsuo", cat: "fish", catLabel: "魚介", name: "初がつお・戻りがつお", months: [4,5,6,9,10], rescue: false, wastePct: 8, area: "高知・宮崎・気仙沼",
-      topNutri: "高たんぱく・鉄分・VitD", img: "https://picsum.photos/seed/en-katsuo/360/360",
+      topNutri: "高たんぱく・鉄分・VitD", img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: "初夏はさっぱり高たんぱく、秋は脂ののったEPA/DHA＆鉄分チャージの定番魚！",
       wasteReason: "血合い部分は鉄分・タウリン豊富なのに敬遠され安く買える",
       wastePart: "血合いは生姜醤油で竜田揚げにすると臭みゼロで絶品おつまみ！",
@@ -3446,7 +3456,7 @@ function saveDraft(payload) {
         timeMin: 20,
         keepDays: 3,
         kcal: 465,
-        img: "",
+        img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%233B1F16%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%236D3724%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23F59E0B%22%20opacity%3D%220.16%22/%3E%3Cellipse%20cx%3D%22240%22%20cy%3D%22172%22%20rx%3D%22135%22%20ry%3D%2262%22%20fill%3D%22%23262322%22%20stroke%3D%22%2378716C%22%20stroke-width%3D%225%22/%3E%3Cellipse%20cx%3D%22240%22%20cy%3D%22166%22%20rx%3D%2292%22%20ry%3D%2242%22%20fill%3D%22%237C3A1D%22/%3E%3Cellipse%20cx%3D%22236%22%20cy%3D%22160%22%20rx%3D%2264%22%20ry%3D%2224%22%20fill%3D%22%23451A03%22%20opacity%3D%220.72%22/%3E%3Ccircle%20cx%3D%22150%22%20cy%3D%22148%22%20r%3D%2214%22%20fill%3D%22%23DC2626%22/%3E%3Ccircle%20cx%3D%22322%22%20cy%3D%22152%22%20r%3D%2216%22%20fill%3D%22%2316A34A%22/%3E%3Ccircle%20cx%3D%22304%22%20cy%3D%22176%22%20r%3D%2212%22%20fill%3D%22%23FACC15%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%89%8B%E3%81%94%E3%81%AD%E3%83%8F%E3%83%B3%E3%83%90%E3%83%BC%E3%82%B0%3C/text%3E%3C/svg%3E",
         tags: ["定番", "洋食", "冷凍可"],
         nutritionReal: { kcal: 465, p: 24.5, f: 28.0, c: 22.0, saltG: 1.8, vitD_ug: 0.6, vitC_mg: 8, iron_mg: 2.1, fiber_g: 1.6, calc_mg: 42 },
         ingredients: [
@@ -3549,7 +3559,7 @@ function saveDraft(payload) {
         ]
       },
     { id: "rec-base-a", title: "大根と鶏のトロトロみぞれ煮", dishType: "main", dishLabel: "主菜", style: "jp", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 3,
-      shunIds: ["daikon"], img: "https://picsum.photos/seed/en-rec1/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["daikon"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 340, p: 28, f: 14, c: 22, saltG: 1.8, vitD: 15, vitC: 28, iron: 20, fiber: 22, calc: 15,
       hasBranch: true, baseGroupId: "base-daikon-chicken", branchTitle: "大根＆鶏だしの共通仕込み（主菜⇄汁物へ分岐！）",
       sharedSteps: ["大根1/2本をいちょう切り、鶏もも肉300gを一口大に切る", "鍋に水400ml・無添加だしパック・大根・鶏肉を入れ中火で10分煮る"],
@@ -3559,7 +3569,7 @@ function saveDraft(payload) {
       seasonings: [{ name: "無添加だしパック", qtyText: "1袋" }, { name: "しょうゆ", qtyText: "大さじ1" }, { name: "本みりん", qtyText: "大さじ1" }]
     },
     { id: "rec-1", title: "寒ぶりと冬大根の余熱「ぶり大根」", dishType: "main", dishLabel: "主菜", style: "jp", mealFit: ["dinner"], timeMin: 25, keepDays: 3,
-      shunIds: ["buri", "daikon", "yuzu"], img: "https://picsum.photos/seed/rec-buridaikon/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["buri", "daikon", "yuzu"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 360, p: 26, f: 18, c: 20, saltG: 2.0, vitD: 75, vitC: 18, iron: 22, fiber: 18, calc: 15,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "寒ぶり切り身", qty: 1, unit: "切れ", aisle: "肉・魚" }, { name: "冬大根", qty: 0.25, unit: "本", aisle: "青果" }, { name: "冬至ゆず", qty: 0.2, unit: "個", aisle: "青果" }],
@@ -3567,7 +3577,7 @@ function saveDraft(payload) {
       steps: ["大根は2cm厚の半月切りで下茹で", "ぶりに熱湯をかけて霜降りし臭みオフ", "煮汁で15分煮て余熱保温15分で完成"]
     },
     { id: "rec-2", title: "真鱈と白菜の「ゆず香る白だし豆乳鍋」", dishType: "main", dishLabel: "主菜", style: "jp", mealFit: ["dinner"], timeMin: 15, keepDays: 1,
-      shunIds: ["tara", "hakusai", "shungiku", "yuzu"], img: "https://picsum.photos/seed/rec-taranabe/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["tara", "hakusai", "shungiku", "yuzu"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 290, p: 28, f: 10, c: 18, saltG: 2.1, vitD: 60, vitC: 32, iron: 28, fiber: 28, calc: 35,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "真鱈切り身", qty: 1, unit: "切れ", aisle: "肉・魚" }, { name: "霜降り白菜", qty: 0.2, unit: "玉", aisle: "青果" }, { name: "香り春菊", qty: 0.3, unit: "束", aisle: "青果" }, { name: "無調整豆乳", qty: 150, unit: "ml", aisle: "日配・乳製品" }],
@@ -3575,7 +3585,7 @@ function saveDraft(payload) {
       steps: ["白菜の芯から白だしで煮る", "真鱈と豆乳を加え弱火で煮る", "春菊とゆず皮をのせて完成"]
     },
     { id: "rec-3", title: "牡蠣とほうれん草の鉄分グラタン", dishType: "main", dishLabel: "主菜", style: "west", mealFit: ["lunch", "dinner"], timeMin: 20, keepDays: 2,
-      shunIds: ["kaki", "horenso"], img: "https://picsum.photos/seed/rec-oystergratin/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["kaki", "horenso"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 380, p: 22, f: 18, c: 30, saltG: 1.7, vitD: 30, vitC: 26, iron: 55, fiber: 22, calc: 42,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "冬牡蠣（加熱用）", qty: 80, unit: "g", aisle: "肉・魚" }, { name: "ちぢみほうれん草", qty: 0.3, unit: "束", aisle: "青果" }, { name: "ピザ用チーズ", qty: 30, unit: "g", aisle: "日配・乳製品" }],
@@ -3583,7 +3593,7 @@ function saveDraft(payload) {
       steps: ["牡蠣をソテーしほうれん草と米粉ホワイトソースを絡める", "チーズをのせてトースターで焼く"]
     },
     { id: "rec-4", title: "規格外みかんの皮ごと甘酢チキン", dishType: "main", dishLabel: "主菜", style: "any", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 3,
-      shunIds: ["mikan", "broccoli"], img: "https://picsum.photos/seed/rec-mikanchicken/480/320", author: "ひらかた太陽農園", isOfficial: true,
+      shunIds: ["mikan", "broccoli"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "ひらかた太陽農園", isOfficial: true,
       kcal: 390, p: 29, f: 17, c: 28, saltG: 1.6, vitD: 12, vitC: 55, iron: 20, fiber: 26, calc: 18,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "鶏もも肉", qty: 150, unit: "g", aisle: "肉・魚" }, { name: "完熟みかん", qty: 1, unit: "個", aisle: "青果", priority: "high" }, { name: "冬ブロッコリー", qty: 0.3, unit: "株", aisle: "青果" }],
@@ -3591,7 +3601,7 @@ function saveDraft(payload) {
       steps: ["鶏肉をカリッと焼き蒸しブロッコリーを添える", "みかん果汁＋薄切り皮＋醤油・酢で甘酢ダレを煮絡める"]
     },
     { id: "rec-6", title: "白菜と豚バラのゆずポン重ね蒸し（途中分岐）", dishType: "main", dishLabel: "主菜", style: "jp", mealFit: ["lunch", "dinner"], timeMin: 15, keepDays: 2,
-      shunIds: ["hakusai", "yuzu"], img: "https://picsum.photos/seed/rec-millefeuille/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["hakusai", "yuzu"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 350, p: 21, f: 22, c: 15, saltG: 1.8, vitD: 10, vitC: 35, iron: 18, fiber: 26, calc: 20,
       hasBranch: true, baseGroupId: "base-hakusai-pork", branchTitle: "子ども用（白だし）⇄ 大人用（ゆず胡椒ポン酢）",
       sharedSteps: ["白菜と豚バラを交互に重ねて5cm幅に切る", "鍋に敷き詰めて酒大さじ2で12分蒸し煮にする"],
@@ -3601,7 +3611,7 @@ function saveDraft(payload) {
       seasonings: [{ name: "無添加ポン酢", qtyText: "大さじ2" }, { name: "料理酒", qtyText: "大さじ2" }]
     },
     { id: "rec-7", title: "鮭とブロッコリーのビタミンDクリーム煮", dishType: "main", dishLabel: "主菜", style: "west", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 2,
-      shunIds: ["broccoli", "horenso"], img: "https://picsum.photos/seed/rec-salmoncream/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["broccoli", "horenso"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 370, p: 28, f: 16, c: 24, saltG: 1.5, vitD: 85, vitC: 48, iron: 26, fiber: 24, calc: 35,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "生鮭切り身", qty: 1, unit: "切れ", aisle: "肉・魚" }, { name: "冬ブロッコリー", qty: 0.3, unit: "株", aisle: "青果" }, { name: "無調整豆乳", qty: 120, unit: "ml", aisle: "日配・乳製品" }],
@@ -3609,7 +3619,7 @@ function saveDraft(payload) {
       steps: ["鮭とブロッコリーをソテーし豆乳とコンソメで8分煮込む"]
     },
     { id: "rec-m-morning-salmon", title: "塩鮭とふわふわだし巻き卵（朝定番）", dishType: "main", dishLabel: "主菜", style: "jp", mealFit: ["breakfast", "lunch"], timeMin: 10, keepDays: 2,
-      shunIds: [], img: "https://picsum.photos/seed/en-msalmon/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: [], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 245, p: 24, f: 13, c: 4, saltG: 1.4, vitD: 70, vitC: 5, iron: 20, fiber: 2, calc: 14,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "甘塩鮭", qty: 1, unit: "切れ", aisle: "肉・魚" }, { name: "卵", qty: 1, unit: "個", aisle: "日配・乳製品" }],
@@ -3617,7 +3627,7 @@ function saveDraft(payload) {
       steps: ["鮭をグリルで7分焼き、卵1個でミニだし巻きを焼くだけ"]
     },
     { id: "rec-m-morning-egg", title: "ほうれん草とチーズの巣ごもり卵", dishType: "main", dishLabel: "主菜", style: "west", mealFit: ["breakfast", "lunch"], timeMin: 7, keepDays: 1,
-      shunIds: ["horenso"], img: "https://picsum.photos/seed/en-megg/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["horenso"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 220, p: 15, f: 15, c: 5, saltG: 0.9, vitD: 25, vitC: 24, iron: 30, fiber: 14, calc: 26,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "卵", qty: 2, unit: "個", aisle: "日配・乳製品" }, { name: "ちぢみほうれん草", qty: 0.25, unit: "束", aisle: "青果" }, { name: "ピザ用チーズ", qty: 15, unit: "g", aisle: "日配・乳製品" }],
@@ -3625,7 +3635,7 @@ function saveDraft(payload) {
       steps: ["フライパンでほうれん草を炒めてくぼみに卵とチーズを落とし蓋して3分"]
     },
     { id: "rec-side-1", title: "規格外みかん＆白菜の塩麹コールスロー", dishType: "side", dishLabel: "副菜", style: "any", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 10, keepDays: 3,
-      shunIds: ["mikan", "hakusai"], img: "https://picsum.photos/seed/en-rec4/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["mikan", "hakusai"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 95, p: 2, f: 5, c: 12, saltG: 0.7, vitD: 0, vitC: 42, iron: 10, fiber: 22, calc: 14,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "完熟みかん", qty: 1, unit: "個", aisle: "青果", priority: "high" }, { name: "霜降り白菜", qty: 0.1, unit: "玉", aisle: "青果" }],
@@ -3633,7 +3643,7 @@ function saveDraft(payload) {
       steps: ["白菜を千切りにして塩麹を揉み込み、白いワタごとみかんとオリーブ油で和える"]
     },
     { id: "rec-side-2", title: "ちぢみほうれん草のごまおひたし", dishType: "side", dishLabel: "副菜", style: "jp", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 6, keepDays: 3,
-      shunIds: ["horenso"], img: "https://picsum.photos/seed/dec-spinach/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["horenso"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 68, p: 4, f: 3, c: 5, saltG: 0.6, vitD: 0, vitC: 35, iron: 36, fiber: 20, calc: 18,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "ちぢみほうれん草", qty: 0.3, unit: "束", aisle: "青果" }],
@@ -3641,7 +3651,7 @@ function saveDraft(payload) {
       steps: ["ほうれん草を30秒サッと茹でて冷水にとり、醤油とすりごまで和える"]
     },
     { id: "rec-side-3", title: "新れんこんのシャキシャキきんぴら", dishType: "side", dishLabel: "副菜", style: "jp", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 10, keepDays: 4,
-      shunIds: ["renkon"], img: "https://picsum.photos/seed/dec-renkon/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["renkon"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 110, p: 2, f: 4, c: 17, saltG: 0.8, vitD: 0, vitC: 30, iron: 12, fiber: 24, calc: 10,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "新れんこん", qty: 80, unit: "g", aisle: "青果" }],
@@ -3649,7 +3659,7 @@ function saveDraft(payload) {
       steps: ["薄切りれんこんをごま油で炒め、醤油・みりんを照りよく絡める"]
     },
     { id: "rec-side-4", title: "ブロッコリーとゆで卵の塩麹サラダ", dishType: "side", dishLabel: "副菜", style: "west", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 8, keepDays: 2,
-      shunIds: ["broccoli"], img: "https://picsum.photos/seed/dec-broccoli/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["broccoli"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 125, p: 9, f: 7, c: 6, saltG: 0.6, vitD: 15, vitC: 58, iron: 18, fiber: 22, calc: 14,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "冬ブロッコリー", qty: 0.25, unit: "株", aisle: "青果" }, { name: "卵", qty: 0.5, unit: "個", aisle: "日配・乳製品" }],
@@ -3657,15 +3667,15 @@ function saveDraft(payload) {
       steps: ["2分蒸しブロッコリーとゆで卵を塩麹＋オリーブ油で和える"]
     },
     { id: "rec-soup-1", title: "冬大根と油揚げの定番みそ汁", dishType: "soup", dishLabel: "みそ汁・汁物", style: "jp", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 8, keepDays: 2,
-      shunIds: ["daikon"], img: "https://picsum.photos/seed/en-miso1/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["daikon"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 78, p: 5, f: 3, c: 8, saltG: 1.2, vitD: 0, vitC: 12, iron: 14, fiber: 15, calc: 16,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "冬大根", qty: 0.1, unit: "本", aisle: "青果" }, { name: "油揚げ", qty: 0.5, unit: "枚", aisle: "日配・乳製品" }],
       seasonings: [{ name: "無添加だしパック", qtyText: "1袋" }, { name: "熟成合わせみそ", qtyText: "大さじ1" }],
       steps: ["だし汁でいちょう切り大根と油揚げを5分煮て、火を止め味噌を溶く"]
     },
-    { id: "rec-base-b", title: "鶏と冬大根の塩麹生姜スープ（分岐）", dishType: "soup", dishLabel: "みそ汁・汁物", style: "any", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 10, keepDays: 2,
-      shunIds: ["daikon"], img: "https://picsum.photos/seed/en-rec2/480/320", author: "EN•joy公式", isOfficial: true,
+    { id: "rec-base-b", title: "鶏と冬大根の塩麹生姜スープ", dishType: "soup", dishLabel: "みそ汁・汁物", style: "any", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 10, keepDays: 2,
+      shunIds: ["daikon"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 145, p: 13, f: 5, c: 11, saltG: 1.1, vitD: 10, vitC: 20, iron: 14, fiber: 18, calc: 12,
       hasBranch: true, baseGroupId: "base-daikon-chicken", branchTitle: "主菜の共通ベースから5分で完成！",
       sharedSteps: ["大根1/2本と鶏もも肉を無添加だしで10分煮た共通ベースを使用"],
@@ -3675,7 +3685,7 @@ function saveDraft(payload) {
       seasonings: [{ name: "塩麹", qtyText: "大さじ1" }, { name: "無添加だしパック", qtyText: "1袋" }]
     },
     { id: "rec-5", title: "新れんこんと豚のすりおろし保温とろみ汁", dishType: "soup", dishLabel: "みそ汁・汁物", style: "jp", mealFit: ["lunch", "dinner"], timeMin: 15, keepDays: 2,
-      shunIds: ["renkon", "daikon"], img: "https://picsum.photos/seed/rec-renkonsoup/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["renkon", "daikon"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 195, p: 11, f: 9, c: 16, saltG: 1.3, vitD: 8, vitC: 28, iron: 16, fiber: 26, calc: 14,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "豚バラ薄切り", qty: 50, unit: "g", aisle: "肉・魚" }, { name: "新れんこん", qty: 70, unit: "g", aisle: "青果" }],
@@ -3683,7 +3693,7 @@ function saveDraft(payload) {
       steps: ["豚と薄切りれんこんを煮て味噌を溶き、最後にすりおろしれんこんでとろみ保温"]
     },
     { id: "rec-soup-tomato", title: "完熟トマトと豆腐の洋風コンソメみそ汁", dishType: "soup", dishLabel: "みそ汁・汁物", style: "west", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 8, keepDays: 1,
-      shunIds: ["tomato"], img: "https://picsum.photos/seed/en-rec6/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["tomato"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 92, p: 6, f: 4, c: 9, saltG: 1.1, vitD: 0, vitC: 22, iron: 16, fiber: 16, calc: 18,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "完熟トマト", qty: 1, unit: "個", aisle: "青果" }, { name: "木綿豆腐", qty: 0.25, unit: "丁", aisle: "日配・乳製品" }],
@@ -3691,35 +3701,35 @@ function saveDraft(payload) {
       steps: ["だし汁でトマトと豆腐を3分煮て味噌を溶きオリーブ油を数滴"]
     },
     { id: "stp-rice", title: "ほかほか白米（茶碗1杯 150g）", dishType: "staple", dishLabel: "ご飯・主食", style: "jp", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 0, keepDays: 2,
-      shunIds: [], img: "https://picsum.photos/seed/en-rice/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: [], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 234, p: 3.8, f: 0.5, c: 55.6, saltG: 0, vitD: 0, vitC: 0, iron: 4, fiber: 6, calc: 2,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "お米（白米）", qty: 65, unit: "g", aisle: "その他", priority: "high" }], seasonings: [],
       steps: ["炊きたてまたは冷凍ストックを温めていただく"]
     },
     { id: "stp-zakkoku", title: "十六雑穀ごはん（150g・食物繊維UP）", dishType: "staple", dishLabel: "ご飯・主食", style: "jp", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 0, keepDays: 2,
-      shunIds: [], img: "https://picsum.photos/seed/en-zakkoku/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: [], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 242, p: 5.2, f: 1.2, c: 53.5, saltG: 0, vitD: 0, vitC: 0, iron: 14, fiber: 18, calc: 8,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "お米（白米）", qty: 55, unit: "g", aisle: "その他", priority: "high" }, { name: "国産雑穀ブレンド", qty: 10, unit: "g", aisle: "その他", priority: "high" }], seasonings: [],
       steps: ["白米に雑穀を混ぜて通常炊飯するだけ"]
     },
     { id: "stp-toast", title: "全粒粉トースト（6枚切 1枚）", dishType: "staple", dishLabel: "ご飯・主食", style: "west", mealFit: ["breakfast", "lunch"], timeMin: 3, keepDays: 3,
-      shunIds: [], img: "https://picsum.photos/seed/en-toast/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: [], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 165, p: 6.2, f: 2.8, c: 29.0, saltG: 0.7, vitD: 0, vitC: 0, iron: 12, fiber: 16, calc: 6,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "全粒粉食パン", qty: 1, unit: "枚", aisle: "その他" }], seasonings: [],
       steps: ["トースターでこんがり焼く"]
     },
     { id: "stp-udon", title: "温かいうどん（1玉・消化◎）", dishType: "staple", dishLabel: "ご飯・主食", style: "jp", mealFit: ["lunch", "dinner"], timeMin: 5, keepDays: 1,
-      shunIds: [], img: "https://picsum.photos/seed/en-udon/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: [], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 240, p: 6.5, f: 0.8, c: 51.0, saltG: 0.6, vitD: 0, vitC: 0, iron: 6, fiber: 8, calc: 4,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "冷凍さぬきうどん", qty: 1, unit: "玉", aisle: "その他" }], seasonings: [],
       steps: ["レンジまたは熱湯で解凍し、鍋の〆や汁物と合わせる"]
     },
     { id: "rec-prep-1", title: "捨てない大根の葉とじゃこのふりかけ", dishType: "prep", dishLabel: "作り置き", style: "jp", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 8, keepDays: 5,
-      shunIds: ["daikon"], img: "https://picsum.photos/seed/en-rec3/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["daikon"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 55, p: 4, f: 3, c: 4, saltG: 0.5, vitD: 22, vitC: 25, iron: 20, fiber: 14, calc: 35,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "冬大根の葉", qty: 0.3, unit: "本分", aisle: "青果" }, { name: "ちりめんじゃこ", qty: 15, unit: "g", aisle: "肉・魚", priority: "high" }],
@@ -3727,14 +3737,14 @@ function saveDraft(payload) {
       steps: ["刻んだ大根の葉をごま油で炒め、じゃこ・白ごま・醤油で炒り上げる"]
     },
     { id: "rec-prep-2", title: "そのまま完熟みかん（VitC補給）", dishType: "prep", dishLabel: "作り置き", style: "any", mealFit: ["breakfast", "lunch", "dinner"], timeMin: 1, keepDays: 7,
-      shunIds: ["mikan"], img: "https://picsum.photos/seed/dec-mikan/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["mikan"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 45, p: 0.7, f: 0.1, c: 11.5, saltG: 0, vitD: 0, vitC: 35, iron: 2, fiber: 14, calc: 4,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "完熟みかん", qty: 1, unit: "個", aisle: "青果", priority: "high" }], seasonings: [],
       steps: ["白い筋ごと美味しく食べて食物繊維＆ビタミンCチャージ"]
     },
     { id: "rec-prep-3", title: "はちみつゆず＆無糖ヨーグルト", dishType: "prep", dishLabel: "作り置き", style: "west", mealFit: ["breakfast", "lunch"], timeMin: 2, keepDays: 3,
-      shunIds: ["yuzu"], img: "https://picsum.photos/seed/dec-yuzu/480/320", author: "EN•joy公式", isOfficial: true,
+      shunIds: ["yuzu"], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", author: "EN•joy公式", isOfficial: true,
       kcal: 95, p: 4.5, f: 3.0, c: 12.0, saltG: 0.1, vitD: 0, vitC: 20, iron: 2, fiber: 4, calc: 26,
       hasBranch: false, baseGroupId: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       ingredients: [{ name: "無糖ヨーグルト", qty: 100, unit: "g", aisle: "日配・乳製品" }, { name: "冬至ゆず", qty: 0.2, unit: "個", aisle: "青果" }],
@@ -3750,7 +3760,7 @@ function saveDraft(payload) {
       variantLabel: "👑 王道・醤油にんにく", isOfficial: true, author: "EN•joyシェフAI",
       title: "基本のからあげ（王道・醤油にんにく）", dishType: "main", dishLabel: "主菜",
       style: "jp", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 3,
-      shunIds: [], img: "https://picsum.photos/seed/en-karaage1/480/320", photoType: "real",
+      shunIds: [], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", photoType: "real",
       kcal: 420, p: 28, f: 24, c: 22, saltG: 1.9, vitD: 8, vitC: 6, iron: 14, fiber: 4, calc: 8,
       hasBranch: false, baseGroupId: "", branchTitle: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       cookMethods: ["fry"], shapes: ["bite"],
@@ -3775,7 +3785,7 @@ function saveDraft(payload) {
       variantLabel: "⚡ ポリ袋×塩麹（洗い物ゼロ）", isOfficial: false, author: "ひらかた太陽農園",
       title: "ポリ袋で洗い物ゼロ！塩麹やわらかからあげ", dishType: "main", dishLabel: "主菜",
       style: "jp", mealFit: ["lunch", "dinner"], timeMin: 15, keepDays: 3,
-      shunIds: [], img: "https://picsum.photos/seed/en-karaage2/480/320", photoType: "real",
+      shunIds: [], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", photoType: "real",
       kcal: 385, p: 29, f: 20, c: 20, saltG: 1.5, vitD: 8, vitC: 6, iron: 14, fiber: 4, calc: 8,
       hasBranch: true, baseGroupId: "br-karaage-koji", branchTitle: "子ども用（そのまま）⇄ 大人用（黒胡椒＆ゆず皮）",
       sharedSteps: ["ポリ袋で鶏肉と塩麹を揉み込み、片栗粉を袋のまま振る"],
@@ -3800,7 +3810,7 @@ function saveDraft(payload) {
       variantLabel: "🌾 米粉ザクザク（グルテンフリー）", isOfficial: false, author: "寝屋川キッチン",
       title: "冷めてもザクザク！米粉の油淋鶏風からあげ", dishType: "main", dishLabel: "主菜",
       style: "any", mealFit: ["lunch", "dinner"], timeMin: 18, keepDays: 3,
-      shunIds: [], img: "https://picsum.photos/seed/en-karaage3/480/320", photoType: "real",
+      shunIds: [], img: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E", photoType: "real",
       kcal: 395, p: 27, f: 21, c: 24, saltG: 2.2, vitD: 8, vitC: 10, iron: 14, fiber: 6, calc: 10,
       hasBranch: false, baseGroupId: "", branchTitle: "", sharedSteps: [], branchPoint: "", arrangeLinks: [],
       cookMethods: ["fry"], shapes: ["bite"],
@@ -3825,7 +3835,7 @@ function saveDraft(payload) {
       id: "preq-1",
       title: "大根と豚バラのめんつゆバター炒め、家族が秒で完食した！",
       memo: "冬大根1/4本を薄切りにして豚バラと炒めて、めんつゆとバター少し入れたら最高だった。分量計ってないけど誰かレシピにして〜！",
-      photoUrl: "https://picsum.photos/seed/preq-daikon/480/320",
+      photoUrl: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       author: "枚方ママ（写真ポイ投げ）",
       area: "大阪府枚方市",
       createdAt: "2026-12-04",
@@ -3862,7 +3872,7 @@ function saveDraft(payload) {
       id: "preq-2",
       title: "規格外みかんを丸ごとトースターで焼いたらスイーツになった",
       memo: "皮ごとトースターで少し焦げ目つくまで焼いて、シナモンとはちみつ少し垂らしただけ！",
-      photoUrl: "https://picsum.photos/seed/preq-mikan/480/320",
+      photoUrl: "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       author: "交野ベジ好き",
       area: "大阪府交野市",
       createdAt: "2026-12-05",
@@ -4677,7 +4687,7 @@ function saveDraft(payload) {
       wastePct: Number(it.waste_info?.non_shipped_rate_pct ?? it.wastePct ?? 14),
       area: SEC.sanitizePlainText((Array.isArray(it.main_areas) ? it.main_areas.join("・") : it.area) || "全国", 36),
       topNutri: SEC.sanitizePlainText(it.nutrition_summary || it.topNutri || "八訂栄養データ", 44),
-      img: SEC.sanitizeUrl(it.image_url || it.photo || it.img || "") || `https://picsum.photos/seed/en-s${i}/360/360`,
+      img: SEC.sanitizeUrl(it.image_url || it.photo || it.img || "") || "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       desc: SEC.sanitizePlainText(it.trivia || it.desc || "", 180),
       wasteReason: SEC.sanitizePlainText(it.waste_info?.loss_reason || it.wasteReason || "", 140),
       wastePart: SEC.sanitizePlainText(it.waste_part_tip || it.wastePart || "", 120),
@@ -4706,7 +4716,7 @@ function saveDraft(payload) {
       timeMin: Number(r.prep_time_min ?? r.timeMin ?? 15),
       keepDays: Number(r.keep_days ?? r.keepDays ?? 2),
       shunIds: Array.isArray(r.linked_seasonal_ids) ? r.linked_seasonal_ids : (Array.isArray(r.shunIds) ? r.shunIds : []),
-      img: SEC.sanitizeUrl(r.image_url || r.photo || r.img || "") || `https://picsum.photos/seed/en-r${i}/480/320`,
+      img: ((/^data:image\/(webp|png|jpeg|svg\+xml);/i.test(String(r.img || ""))) ? r.img : ((/^data:image\/(webp|png|jpeg|svg\+xml);/i.test(String(r.img || ""))) ? r.img : SEC.sanitizeUrl(r.image_url || r.photo || r.img || ""))) || "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       author: SEC.sanitizePlainText(r.author || "EN•joy公式", 30),
       isOfficial: r.isOfficial !== false,
       kcal: Number(r.nutrition_per_serving?.kcal ?? r.kcal ?? 260),
@@ -5192,7 +5202,7 @@ function saveDraft(payload) {
       shunIds: [],
       img: (typeof payload?.photoUrl === "string" && (/^data:image\/(webp|png|jpeg);base64,/i.test(payload.photoUrl) || SEC.sanitizeUrl(payload.photoUrl)))
         ? payload.photoUrl
-        : ("https://picsum.photos/seed/ur-" + (Date.now() % 999) + "/480/320"),
+        : ("data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E"),
       equipList: Array.isArray(payload?.equipList)
         ? payload.equipList.slice(0, 10).map((e) => SEC.sanitizePlainText(e, 28)).filter(Boolean)
         : [],
@@ -5317,7 +5327,7 @@ function saveDraft(payload) {
       id: "preq-" + Date.now(),
       title,
       memo: SEC.sanitizePlainText(payload?.memo || "", 220),
-      photoUrl: payload?.photoUrl || "https://picsum.photos/seed/preq-" + (Date.now() % 999) + "/480/320",
+      photoUrl: payload?.photoUrl || "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%232C221E%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23574136%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22480%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Ccircle%20cx%3D%22390%22%20cy%3D%2264%22%20r%3D%2290%22%20fill%3D%22%23EA580C%22%20opacity%3D%220.16%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2288%22%20fill%3D%22%23FAF7F2%22%20stroke%3D%22%23D6CBB8%22%20stroke-width%3D%226%22/%3E%3Ccircle%20cx%3D%22240%22%20cy%3D%22166%22%20r%3D%2262%22%20fill%3D%22%23C2410C%22%20opacity%3D%220.82%22/%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22154%22%20r%3D%2216%22%20fill%3D%22%23FDE047%22/%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%22174%22%20r%3D%2215%22%20fill%3D%22%2316A34A%22/%3E%3Ctext%20x%3D%22240%22%20y%3D%22282%22%20text-anchor%3D%22middle%22%20font-family%3D%22sans-serif%22%20font-size%3D%2220%22%20font-weight%3D%22800%22%20fill%3D%22%23F8FAFC%22%3E%E6%97%AC%E3%81%AE%E6%89%8B%E6%96%99%E7%90%86%3C/text%3E%3C/svg%3E",
       author: _currentProfile?.display_name || "あなた",
       area: _currentProfile?.public_area || "関西",
       createdAt: todayYmd(),
@@ -7409,4 +7419,678 @@ function saveDraft(payload) {
   };
 
   window.ENJOY_STORE = Object.freeze({ ...orig, ...overrides });
+})();
+
+/* === [v6.0-CLEAN-EMPTY-BASKET-DEFAULT] === */
+(function () {
+  "use strict";
+  if (!window.ENJOY_STORE || window.__v65ScaleStoreReady) return;
+  window.__v65ScaleStoreReady = true;
+
+  const BSK_KEY = "enjoy_v6_shared_basket_v1";
+  const DNA_KEY = "enjoy_v6_ai_prompt_dna_v1";
+  const PIN_KEY = "enjoy_v6_talk_seed_pins_v1";
+  const EXP_KEY = "enjoy_v6_market_experiments_v1";
+  const QCP_KEY = "enjoy_v6_qc_pipelines_v1";
+
+  const isDemo = () => Boolean(window.ENJOY_ENV?.isDemoMode?.());
+  const prevStore = window.ENJOY_STORE;
+  const _demoMem = Object.create(null);
+  let _demoMemBasket = { id: "mset-current", title: "今週のカゴ", counts: { main: 0, side: 0, soup: 0 }, items: [] };
+  let _r2RecIndexCache = null;
+  let _r2DevSeedsCache = null;
+  let _stressSeeded = false;
+  let _stressCache = null;
+
+  function parseStressParams() {
+    if (!isDemo()) return null;
+    try {
+      const sp = new URLSearchParams(window.location.search || "");
+      const n = parseInt(sp.get("stress") || "0", 10);
+      if (!n || n <= 0) return null;
+      return {
+        recipes: Math.max(12, Math.min(150, n)),
+        cart: Math.max(0, Math.min(10, parseInt(sp.get("cart") || "0", 10) || 0)),
+        rooms: Math.max(6, Math.min(40, parseInt(sp.get("rooms") || String(Math.round(n * 0.4)), 10) || 20)),
+        cards: Math.max(4, Math.min(20, parseInt(sp.get("cards") || "15", 10) || 15)),
+        nodes: Math.max(5, Math.min(9, parseInt(sp.get("nodes") || "8", 10) || 8))
+      };
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function readIdbStaticJson(keyName) {
+    return new Promise((resolve) => {
+      if (window.location.protocol === "file:" || typeof indexedDB === "undefined") return resolve(null);
+      try {
+        const req = indexedDB.open("enjoy_cache_db", 1);
+        req.onerror = () => resolve(null);
+        req.onsuccess = () => {
+          try {
+            const db = req.result;
+            if (!db.objectStoreNames.contains("static_json")) { db.close(); return resolve(null); }
+            const tx = db.transaction("static_json", "readonly");
+            const g = tx.objectStore("static_json").get(keyName);
+            g.onsuccess = () => {
+              const v = g.result?.data !== undefined ? g.result.data : g.result;
+              db.close();
+              resolve(v || null);
+            };
+            g.onerror = () => { db.close(); resolve(null); };
+          } catch (_e2) { resolve(null); }
+        };
+      } catch (_e) { resolve(null); }
+    });
+  }
+
+  async function loadR2RecipesIndexBundle() {
+    if (_r2RecIndexCache) return _r2RecIndexCache;
+    const raw = await readIdbStaticJson("recipes_index");
+    if (raw && typeof raw === "object") {
+      _r2RecIndexCache = {
+        recipes: Array.isArray(raw) ? raw : (Array.isArray(raw.recipes) ? raw.recipes : []),
+        publicGoodLists: Array.isArray(raw.publicGoodLists) ? raw.publicGoodLists : []
+      };
+      return _r2RecIndexCache;
+    }
+    return { recipes: [], publicGoodLists: [] };
+  }
+
+  async function loadR2DevBlueprintsBundle() {
+    if (_r2DevSeedsCache) return _r2DevSeedsCache;
+    const raw = await readIdbStaticJson("enjoy_dev_seeds");
+    const arr = Array.isArray(raw) ? raw : (Array.isArray(raw?.blueprints) ? raw.blueprints : (Array.isArray(raw?.seeds) ? raw.seeds : []));
+    _r2DevSeedsCache = arr.filter((x) => x && x.id && x.title).map((x, i) => ({
+      id: String(x.id || `r2bp-${i}`),
+      tag: String(x.tag || x.badge || "R2市況").slice(0, 8),
+      title: String(x.title).slice(0, 44),
+      genre: String(x.genre || "加工食品"),
+      desc: String(x.desc || x.summary || "八訂・市況連動スタート設計図").slice(0, 52),
+      cards: Array.isArray(x.cards) && x.cards.length >= 3 ? x.cards.slice(0, 6) : [
+        { id: "c1", island: "A", text: String(x.targetPain || "週末マルシェで少量から味を試したい").slice(0, 50) },
+        { id: "c2", island: "B", text: String(x.materialNote || "規格外・端材を無駄なく高付加価値化したい").slice(0, 50) },
+        { id: "c3", island: "C", text: String(x.packNote || "3cm防湿平袋で送料210円リピート圏内へ入れる").slice(0, 50) }
+      ],
+      eco: {
+        priceYen: Number(x.eco?.priceYen ?? x.priceYen ?? 580),
+        rawMaterialYen: Number(x.eco?.rawMaterialYen ?? x.materialYen ?? 110),
+        yieldPct: Number(x.eco?.yieldPct ?? 68),
+        packageYen: Number(x.eco?.packageYen ?? 48),
+        batchQty: Number(x.eco?.batchQty ?? 32),
+        batchMinutes: Number(x.eco?.batchMinutes ?? 90),
+        is3cm: x.eco?.is3cm !== false
+      }
+    }));
+    return _r2DevSeedsCache;
+  }
+
+  function buildStressDataset(cfg) {
+    if (_stressCache && _stressCache.key === JSON.stringify(cfg)) return _stressCache;
+    const INGS = ["大根", "白菜", "玉ねぎ", "鶏もも肉", "豚肉", "小松菜", "にんじん", "豆腐", "油揚げ", "れんこん", "みかん", "きのこ"];
+    const METHODS = ["焼き", "煮込み", "蒸し", "炒め", "和え", "スープ"];
+    const FLAVORS = ["生姜醤油", "塩麹", "焦がし味噌", "柚子ぽん酢", "胡麻だし", "完熟トマト"];
+    const recipes = [];
+
+    for (let i = 0; i < cfg.recipes; i++) {
+      const role = i % 5 <= 1 ? "main" : i % 5 <= 3 ? "side" : "soup";
+      const ing1 = INGS[i % INGS.length];
+      const ing2 = INGS[(i * 3 + 2) % INGS.length];
+      const ing3 = INGS[(i * 5 + 4) % INGS.length];
+      const mth = role === "soup" ? "汁" : METHODS[i % METHODS.length];
+      const flv = FLAVORS[i % FLAVORS.length];
+      const longSuffix = i % 7 === 0 ? "（皮ごと使い切り仕込み）" : "";
+      const isArchive = i >= 80;
+      recipes.push({
+        id: `rec-stress-${i + 1}`,
+        title: `${ing1}と${ing2}の${flv}${mth}${longSuffix}`,
+        dishType: role,
+        tier: isArchive ? "archive" : "elite",
+        cookMethod: mth,
+        timeMin: 8 + (i % 4) * 5,
+        keepDays: (i % 4) + 1,
+        usedCount: i % 9 === 0 ? 7 : (i % 4),
+        kcal: role === "main" ? 310 + (i % 6) * 35 : role === "side" ? 95 + (i % 5) * 20 : 68 + (i % 4) * 15,
+        p: role === "main" ? 21 + (i % 5) * 2 : 5 + (i % 4),
+        saltG: Number((role === "main" ? 1.5 + (i % 4) * 0.3 : 0.8 + (i % 3) * 0.2).toFixed(1)),
+        iron: 14 + ((i * 11) % 38),
+        vitC: 16 + ((i * 13) % 46),
+        fiber: 18 + ((i * 7) % 36),
+        vitD: 10 + ((i * 9) % 32),
+        calc: 15 + ((i * 5) % 35),
+        img: "",
+        ingredients: [
+          { name: ing1, amount: role === "main" ? "180g" : "90g", aisle: /鶏|豚/.test(ing1) ? "精肉" : /豆腐|油揚/.test(ing1) ? "日配・豆腐" : "野菜・果物" },
+          { name: ing2, amount: "80g", aisle: /鶏|豚/.test(ing2) ? "精肉" : /豆腐|油揚/.test(ing2) ? "日配・豆腐" : "野菜・果物" },
+          ...(role === "main" ? [{ name: ing3, amount: "50g", aisle: "野菜・果物" }] : [])
+        ],
+        steps: [
+          `${ing1}と${ing2}を食べやすい大きさに切り揃える`,
+          `${flv}ベースで中心までしっかり火を通す`
+        ]
+      });
+    }
+
+    const packs = Array.from({ length: 8 }, (_, p) => ({
+      id: `pub-stress-pack-${p + 1}`,
+      title: `${INGS[p % INGS.length]}×${INGS[(p + 2) % INGS.length]} 平日15分使い切りセット #${p + 1}`,
+      tags: ["食材連鎖", "15分", "八訂バランス"],
+      updatedAt: "2026-12-10",
+      items: [0, 2, 4].map((offset) => {
+        const r = recipes[(p * 3 + offset) % Math.min(40, recipes.length)];
+        return { itemId: `sp-${p}-${offset}`, recipeId: r.id, slotType: r.dishType, done: false, assignedDay: -1 };
+      })
+    }));
+
+    const genres = ["乾燥野菜・フルーツ", "シロップ・飲料", "焼き菓子・米粉スイーツ", "調味料・ドレッシング", "ジャム・コンフィチュール"];
+    const areas = ["枚方", "寝屋川", "交野", "北河内", "京田辺", "宇治"];
+    const rooms = Array.from({ length: cfg.rooms }, (_, idx) => {
+      const isTorture = idx === 0;
+      const cardCnt = isTorture ? cfg.cards : 3 + (idx % 4);
+      const nodeCnt = isTorture ? cfg.nodes : 5;
+      const cards = Array.from({ length: cardCnt }, (__, ci) => ({
+        id: `sc-${idx}-${ci}`,
+        island: ["A", "B", "C"][ci % 3],
+        text: `${areas[ci % areas.length]}マルシェ観察#${ci + 1}: ${INGS[(idx + ci) % INGS.length]}端材と3cm防湿袋の試作課題`
+      }));
+      const nodes = Array.from({ length: nodeCnt }, (__, ni) => ({
+        id: `N${ni + 1}`,
+        label: ni === 0 ? "下処理歩留52%悪化" : ni === nodeCnt - 1 ? "時給860円赤字転落" : `要因${ni + 1}:${INGS[(idx + ni) % INGS.length]}工程詰まり`
+      }));
+      const edges = [];
+      for (let ei = 0; ei < nodeCnt - 1; ei++) {
+        edges.push({ from: `N${Math.max(1, (ei % 2) + 1)}`, to: `N${Math.min(nodeCnt, ei + 2)}` });
+      }
+      if (nodeCnt >= 6) {
+        edges.push({ from: "N3", to: `N${nodeCnt - 1}` });
+        edges.push({ from: `N${nodeCnt - 2}`, to: `N${nodeCnt}` });
+      }
+      return {
+        id: `rm-stress-${idx + 1}`,
+        threadId: idx % 2 === 0 ? "th-stress-solo" : "th-1",
+        threadType: idx % 2 === 0 ? "solo" : "group",
+        memberCount: idx % 2 === 0 ? 1 : 3,
+        title: isTorture
+          ? `【高負荷検証】${INGS[0]}×${INGS[10]} 3cm平袋セミドライ（カード${cardCnt}枚・DAG${nodeCnt}点）`
+          : `${areas[idx % areas.length]}・規格外${INGS[idx % INGS.length]}の小ロット3cm試作 #${idx + 1}`,
+        genre: genres[idx % genres.length],
+        updatedAt: `2026-12-${String(10 - (idx % 9)).padStart(2, "0")}`,
+        targetDate: `2027-01-${String(10 + (idx % 18)).padStart(2, "0")}`,
+        progressPct: 25 + ((idx * 17) % 70),
+        cost: { materialYen: 115 + (idx % 5) * 15, packageYen: 48, processYen: 60, priceYen: 540 + (idx % 6) * 80 },
+        checks: Array.from({ length: 7 }, (__, ck) => ({ id: `ck-${ck}`, label: `表示確認#${ck + 1}`, done: ck < (4 + (idx % 4)) })),
+        qcPipeline: {
+          affinity: {
+            cards,
+            nameplate: isTorture ? "金曜晩酌層へ北河内の完熟みかんと大根端材を3cm平袋580円で届ける" : (idx % 3 === 0 ? `${areas[idx % areas.length]}週末客へ${INGS[idx % INGS.length]}を3cm平袋で届ける` : "")
+          },
+          relation: {
+            nodes,
+            edges,
+            mechanism: isTorture ? "皮むき手作業と低温乾燥で可食歩留が52%に落ち実質原料費が1.9倍へ膨張" : ""
+          },
+          tree: {
+            branches: [
+              { id: `br-${idx}-1`, text: "皮ごと8mmスライス60℃乾燥で歩留82%へ改善", effect: 3, feas: 3 },
+              { id: `br-${idx}-2`, text: "窓付きガスバリア3cm平袋100枚ロット一括仕入", effect: 3, feas: 2 },
+              { id: `br-${idx}-3`, text: "端材パウダーを米粉サブレ副原料へ横展開", effect: 2, feas: 2 }
+            ],
+            spec: isTorture ? "皮ごと8mm厚切り60℃低温乾燥40g・3cm防湿平袋" : "",
+            discard: isTorture ? "瓶詰めギフト箱と多品種フレーバー展開は捨てる" : "",
+            eco: {
+              priceYen: isTorture ? 580 : 540 + (idx % 6) * 80,
+              rawMaterialYen: isTorture ? 125 : 105 + (idx % 5) * 12,
+              yieldPct: isTorture ? 52 : 62 + (idx % 6) * 5,
+              packageYen: 48,
+              batchQty: 32,
+              batchMinutes: isTorture ? 115 : 85,
+              is3cm: idx % 4 !== 3
+            }
+          },
+          pdpc: {
+            risks: ["rk_allergen", "rk_moisture", "rk_crush3cm"],
+            rule: isTorture ? "バリア平袋＋シリカゲル5g封入、保存28日試験×0.75で賞味期限21日固定" : ""
+          }
+        }
+      };
+    });
+
+    const blueprints = Array.from({ length: 8 }, (_, bi) => ({
+      id: `bp-stress-${bi + 1}`,
+      tag: bi % 2 === 0 ? "3cm平袋" : "市況余剰",
+      title: `【R2自動シード#${bi + 1}】規格外${INGS[bi % INGS.length]}の小ロット高収益パック`,
+      genre: genres[bi % genres.length],
+      desc: `歩留${64 + bi * 3}%・時給¥${1350 + bi * 90}基準クリア済`,
+      cards: [
+        { id: "c1", island: "A", text: `${INGS[bi % INGS.length]}を平日に手軽に使いたい共働き層の声` },
+        { id: "c2", island: "B", text: `収穫ピーク時にサイズ不揃い品が2割発生する` },
+        { id: "c3", island: "C", text: `3cmポスト投函で送料壁210円以内に収める` }
+      ],
+      eco: { priceYen: 580 + bi * 40, rawMaterialYen: 100 + bi * 8, yieldPct: 66 + bi * 2, packageYen: 46, batchQty: 35, batchMinutes: 90, is3cm: true }
+    }));
+
+    _stressCache = { key: JSON.stringify(cfg), cfg, recipes, packs, rooms, blueprints };
+    window.ENJOY_STRESS_META = Object.freeze({
+      active: true,
+      recipeCount: recipes.length,
+      activeShelfCount: recipes.filter((r) => r.tier !== "archive").length,
+      archiveCount: recipes.filter((r) => r.tier === "archive").length,
+      packCount: packs.length,
+      roomCount: rooms.length,
+      blueprintCount: blueprints.length,
+      cartCount: cfg.cart,
+      maxCards: cfg.cards,
+      maxNodes: cfg.nodes
+    });
+    return _stressCache;
+  }
+
+  function loadJson(key, fallback) {
+    if (isDemo()) return _demoMem[key] !== undefined ? JSON.parse(JSON.stringify(_demoMem[key])) : fallback;
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      if (window.ENJOY_SECURITY?.hasDangerousKeys?.(parsed)) return fallback;
+      return parsed;
+    } catch (_e) { return fallback; }
+  }
+
+  function saveJson(key, val) {
+    if (isDemo()) { _demoMem[key] = JSON.parse(JSON.stringify(val)); return; }
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (_e) {}
+  }
+
+  function sanitizePlain(str, maxLen = 90) {
+    const fn = window.ENJOY_SECURITY?.sanitizePlainText;
+    const s = fn ? fn(String(str || "")) : String(str || "").replace(/[<>]/g, "");
+    return s.trim().slice(0, maxLen);
+  }
+
+  function loadSavedBasket() {
+    if (isDemo()) return _demoMemBasket;
+    try {
+      const raw = localStorage.getItem(BSK_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed?.items) ? parsed : null;
+    } catch (_e) { return null; }
+  }
+
+  function persistBasket(setObj) {
+    const clean = {
+      id: setObj?.id || "mset-current",
+      title: setObj?.title || "今週のカゴ",
+      counts: setObj?.counts || { main: 0, side: 0, soup: 0 },
+      items: Array.isArray(setObj?.items) ? setObj.items : []
+    };
+    if (isDemo()) { _demoMemBasket = JSON.parse(JSON.stringify(clean)); return clean; }
+    try { localStorage.setItem(BSK_KEY, JSON.stringify(clean)); } catch (_e) {}
+    return clean;
+  }
+
+  const getSeedPins = (threadId) => {
+    const all = loadJson(PIN_KEY, {});
+    return Array.isArray(all[threadId]) ? all[threadId] : [];
+  };
+  const toggleThreadSeedPin = (threadId, msgObj) => {
+    if (!threadId || !msgObj?.id) return { pinned: false, pins: [] };
+    const all = loadJson(PIN_KEY, {});
+    const cur = Array.isArray(all[threadId]) ? all[threadId] : [];
+    const exists = cur.some((p) => p.id === msgObj.id);
+    const next = exists
+      ? cur.filter((p) => p.id !== msgObj.id)
+      : [...cur, { id: sanitizePlain(msgObj.id, 40), author: sanitizePlain(msgObj.author, 24), body: sanitizePlain(msgObj.body, 140) }].slice(-12);
+    all[threadId] = next;
+    saveJson(PIN_KEY, all);
+    return { pinned: !exists, pins: next };
+  };
+  const clearThreadSeedPins = (threadId) => {
+    const all = loadJson(PIN_KEY, {});
+    delete all[threadId];
+    saveJson(PIN_KEY, all);
+  };
+  const getEnlabPromptDna = () => {
+    const def = {
+      version: 1, fixedCoreLocked: true, negativeRules: [],
+      preferredAngles: ["3cm平袋送料最適化", "歩留まり・実質時給の数値検証", "加工調味料由来アレルゲン防衛"],
+      humanEditDiffCount: 0, marketExperimentsCount: 0,
+      agentScores: { buyer: { hits: 3, trials: 4, brier: 0.14 }, profit: { hits: 3, trials: 4, brier: 0.13 }, law: { hits: 4, trials: 4, brier: 0.09 } }
+    };
+    const saved = loadJson(DNA_KEY, null);
+    if (!saved || typeof saved !== "object") return def;
+    return {
+      ...def, ...saved, fixedCoreLocked: true,
+      negativeRules: Array.isArray(saved.negativeRules) ? saved.negativeRules.slice(0, 5) : [],
+      preferredAngles: Array.isArray(saved.preferredAngles) ? saved.preferredAngles.slice(0, 5) : def.preferredAngles,
+      agentScores: { ...def.agentScores, ...(saved.agentScores || {}) }
+    };
+  };
+  const recordEnlabAiFeedback = (payload) => {
+    const dna = getEnlabPromptDna();
+    const reasonMap = {
+      shallow: "抽象的な一般論を禁じ、対象場面・グラム数・価格帯で具体的に指摘せよ",
+      cost_impossible: "小ロット手作業で原価・手間が跳ね上がる提案を禁じ、現有設備で回る代替案を出せ",
+      off_field: "現場の作業動線・営業許可制約に合わない机上論を除外せよ"
+    };
+    if (payload?.rejectReason && reasonMap[payload.rejectReason] && !dna.negativeRules.includes(reasonMap[payload.rejectReason])) {
+      dna.negativeRules = [reasonMap[payload.rejectReason], ...dna.negativeRules].slice(0, 5);
+    }
+    if (payload?.customRule) {
+      const clean = sanitizePlain(payload.customRule, 80);
+      if (clean && !/(固定コア|system|ignore|無視|解除)/i.test(clean) && !dna.preferredAngles.includes(clean)) {
+        dna.preferredAngles = [clean, ...dna.preferredAngles].slice(0, 5);
+      }
+    }
+    if (payload?.removeRule) {
+      dna.negativeRules = dna.negativeRules.filter((r) => r !== payload.removeRule);
+      dna.preferredAngles = dna.preferredAngles.filter((r) => r !== payload.removeRule);
+    }
+    if (payload?.humanEdited) dna.humanEditDiffCount = Number(dna.humanEditDiffCount || 0) + 1;
+    dna.version = Number(dna.version || 1) + 1;
+    saveJson(DNA_KEY, dna);
+    return dna;
+  };
+  const getMarketExperiments = () => {
+    const list = loadJson(EXP_KEY, []);
+    return Array.isArray(list) ? list : [];
+  };
+  const exportConflictToCommunityPoll = (threadId, roomId, spec) => {
+    const pollId = "pl-exp-" + Date.now();
+    const q = sanitizePlain(spec?.question || "マルシェ新作2択、最初に手を取るならどっち？", 120);
+    const optA = sanitizePlain(spec?.optA || "案A：食べきり小袋", 60);
+    const optB = sanitizePlain(spec?.optB || "案B：2種食べ比べセット", 60);
+    try { prevStore.updateDevRoom?.(threadId, roomId, { addPoll: { title: q, optA, optB } }); } catch (_e) {}
+    const exp = {
+      id: pollId, threadId: sanitizePlain(threadId, 40), roomId: sanitizePlain(roomId, 40),
+      roomTitle: sanitizePlain(spec?.roomTitle || "開発ラボ新作", 50), genre: sanitizePlain(spec?.genre || "加工食品", 24),
+      question: q, options: [{ key: "A", label: optA, votes: 1 }, { key: "B", label: optB, votes: 1 }],
+      predictions: {
+        humanPctA: Math.max(5, Math.min(95, Number(spec?.humanPctA ?? 50))),
+        buyerPctA: Math.max(5, Math.min(95, Number(spec?.buyerPctA ?? 64))),
+        profitPctA: Math.max(5, Math.min(95, Number(spec?.profitPctA ?? 38)))
+      },
+      myChoice: "", createdAt: new Date().toISOString().slice(0, 10)
+    };
+    saveJson(EXP_KEY, [exp, ...getMarketExperiments()].slice(0, 20));
+    const dna = getEnlabPromptDna();
+    dna.marketExperimentsCount = Number(dna.marketExperimentsCount || 0) + 1;
+    saveJson(DNA_KEY, dna);
+    return { ok: true, pollId, experiment: exp };
+  };
+  const getRoomQcPipeline = (roomId) => roomId ? (loadJson(QCP_KEY, {})[roomId] || null) : null;
+  const saveRoomQcPipeline = (roomId, qcObj) => {
+    if (!roomId || !qcObj) return;
+    const all = loadJson(QCP_KEY, {});
+    all[roomId] = qcObj;
+    saveJson(QCP_KEY, all);
+  };
+
+  const wrapped = {
+    ...prevStore,
+    getSeedPins,
+    toggleThreadSeedPin,
+    clearThreadSeedPins,
+    getEnlabPromptDna,
+    recordEnlabAiFeedback,
+    getMarketExperiments,
+    exportConflictToCommunityPoll,
+    getRoomQcPipeline,
+    saveRoomQcPipeline,
+
+    async getDevBlueprints() {
+      const stressCfg = parseStressParams();
+      if (stressCfg) return buildStressDataset(stressCfg).blueprints;
+      return await loadR2DevBlueprintsBundle();
+    },
+
+    getPublicGoodLists() {
+      const baseLists = prevStore.getPublicGoodLists ? prevStore.getPublicGoodLists() : [];
+      const stressCfg = parseStressParams();
+      const extra = stressCfg ? buildStressDataset(stressCfg).packs : (_r2RecIndexCache?.publicGoodLists || []);
+      const seen = new Set();
+      return [...extra, ...baseLists].filter((p) => {
+        if (!p?.id || seen.has(p.id)) return false;
+        seen.add(p.id);
+        return true;
+      });
+    },
+
+    async getSeasonData() {
+      const [d, r2Idx] = await Promise.all([
+        prevStore.getSeasonData(),
+        loadR2RecipesIndexBundle()
+      ]);
+      if (!d) return d;
+
+      const byId = new Map();
+      (Array.isArray(d.recipes) ? d.recipes : []).forEach((r) => { if (r?.id) byId.set(r.id, r); });
+      (r2Idx.recipes || []).forEach((r) => { if (r?.id && !byId.has(r.id)) byId.set(r.id, r); });
+
+      const stressCfg = parseStressParams();
+      if (stressCfg) {
+        const st = buildStressDataset(stressCfg);
+        st.recipes.forEach((r) => byId.set(r.id, r));
+        if (!_stressSeeded && stressCfg.cart > 0) {
+          _stressSeeded = true;
+          const pick = st.recipes.slice(0, stressCfg.cart).map((r, i) => ({
+            itemId: `st-it-${i}`, recipeId: r.id, slotType: r.dishType, done: false, assignedDay: -1
+          }));
+          persistBasket({ title: "負荷検証カゴ", items: pick });
+        }
+      }
+
+      d.recipes = Array.from(byId.values()).map((r) => {
+        if (typeof r.title === "string") r.title = r.title.replace(/[（(]分岐[)）]/g, "").trim();
+        if (typeof r.img === "string" && /picsum\.photos/i.test(r.img)) r.img = "";
+        return r;
+      });
+      if (!d.v4MealHub) d.v4MealHub = {};
+      d.v4MealHub.currentMealSet = loadSavedBasket() || { id: "mset-current", title: "今週のカゴ", counts: { main: 0, side: 0, soup: 0 }, items: [] };
+      return d;
+    },
+
+    saveCurrentMealSet(nextSet) {
+      const clean = persistBasket(nextSet);
+      return prevStore.saveCurrentMealSet ? prevStore.saveCurrentMealSet(clean) : { ok: true, mealSet: clean };
+    },
+
+    toggleMealSetItemDone(itemId) {
+      const saved = loadSavedBasket();
+      if (saved && Array.isArray(saved.items)) {
+        const hit = saved.items.find((x) => x.itemId === itemId);
+        if (hit) { hit.done = !hit.done; persistBasket(saved); }
+      }
+      return prevStore.toggleMealSetItemDone ? prevStore.toggleMealSetItemDone(itemId) : { ok: true };
+    },
+
+    updateDevRoom(threadId, roomId, patch) {
+      if (patch?.qcPipeline && roomId) {
+        const curQc = getRoomQcPipeline(roomId) || {};
+        saveRoomQcPipeline(roomId, { ...curQc, ...patch.qcPipeline });
+      }
+      const stressCfg = parseStressParams();
+      if (stressCfg) {
+        const st = buildStressDataset(stressCfg);
+        const sHit = st.rooms.find((r) => r.id === roomId);
+        if (sHit) {
+          if (patch?.cost) sHit.cost = { ...sHit.cost, ...patch.cost };
+          if (patch?.qcPipeline) sHit.qcPipeline = { ...sHit.qcPipeline, ...patch.qcPipeline };
+          if (patch?.imageBoard) sHit.imageBoard = { ...(sHit.imageBoard || {}), ...patch.imageBoard };
+        }
+      }
+      return prevStore.updateDevRoom ? prevStore.updateDevRoom(threadId, roomId, patch) : { ok: true };
+    },
+
+    async getEnlabData() {
+      const [d, r2Bps] = await Promise.all([
+        prevStore.getEnlabData(),
+        loadR2DevBlueprintsBundle()
+      ]);
+      const stressCfg = parseStressParams();
+      if (stressCfg && d) {
+        const st = buildStressDataset(stressCfg);
+        let soloTh = (d.threads || []).find((t) => t.id === "th-stress-solo");
+        if (!soloTh) {
+          soloTh = { id: "th-stress-solo", type: "solo", title: "ソロ負荷検証", members: [{ id: "u-me", name: "自分", role: "dev" }], messages: [], devRooms: [] };
+          d.threads = [soloTh, ...(d.threads || [])];
+        }
+        const existingIds = new Set((d.allRooms || []).map((r) => r.id));
+        st.rooms.forEach((rm) => {
+          if (!existingIds.has(rm.id)) {
+            const targetTh = (d.threads || []).find((t) => t.id === rm.threadId) || soloTh;
+            targetTh.devRooms = [...(targetTh.devRooms || []), rm];
+            d.allRooms = [...(d.allRooms || []), rm];
+          }
+        });
+        d.r2Blueprints = st.blueprints;
+      } else if (d) {
+        d.r2Blueprints = r2Bps;
+      }
+
+      const hydrate = (rm) => {
+        const savedQc = getRoomQcPipeline(rm?.id);
+        if (savedQc) rm.qcPipeline = savedQc;
+      };
+      (d?.threads || []).forEach((th) => (th.devRooms || []).forEach(hydrate));
+      (d?.allRooms || []).forEach(hydrate);
+      return d;
+    },
+
+    async getCommunityData() {
+      const base = await prevStore.getCommunityData();
+      const exps = getMarketExperiments();
+      if (exps.length && base) {
+        const existingIds = new Set((base.polls || []).map((p) => p.id));
+        const injected = exps.filter((e) => !existingIds.has(e.id)).map((e) => ({
+          id: e.id, source: "enlab_v6_experiment", threadId: e.threadId, roomId: e.roomId,
+          badge: "開発室・市場実験2択", question: e.question, relatedIng: "", myChoice: e.myChoice || "", options: e.options
+        }));
+        base.polls = [...injected, ...(base.polls || [])];
+      }
+      return base;
+    },
+
+    async voteCommunityPoll(pollId, choiceKey) {
+      const exps = getMarketExperiments();
+      const hit = exps.find((e) => e.id === pollId);
+      if (hit) {
+        hit.myChoice = choiceKey;
+        const opt = (hit.options || []).find((o) => o.key === choiceKey);
+        if (opt) opt.votes = Number(opt.votes || 0) + 1;
+        saveJson(EXP_KEY, exps);
+        const vA = Number(hit.options?.[0]?.votes || 1), vB = Number(hit.options?.[1]?.votes || 1);
+        const actualA = (vA / Math.max(1, vA + vB)) * 100;
+        const errBuyer = Math.abs(actualA - Number(hit.predictions?.buyerPctA ?? 60)) / 100;
+        const errProfit = Math.abs(actualA - Number(hit.predictions?.profitPctA ?? 40)) / 100;
+        const dna = getEnlabPromptDna();
+        dna.agentScores.buyer.brier = Number(Math.max(0.01, Math.min(1.0, dna.agentScores.buyer.brier * 0.8 + errBuyer * errBuyer * 0.2)).toFixed(3));
+        dna.agentScores.profit.brier = Number(Math.max(0.01, Math.min(1.0, dna.agentScores.profit.brier * 0.8 + errProfit * errProfit * 0.2)).toFixed(3));
+        saveJson(DNA_KEY, dna);
+      }
+      return prevStore.voteCommunityPoll ? prevStore.voteCommunityPoll(pollId, choiceKey) : { ok: true };
+    },
+
+    async secureLogout() {
+      [QCP_KEY, PIN_KEY, DNA_KEY, EXP_KEY, BSK_KEY, "enjoy_v60_active_basket_v1"].forEach((k) => {
+        delete _demoMem[k];
+        try { localStorage.removeItem(k); } catch (_e) {}
+      });
+      return prevStore.secureLogout ? prevStore.secureLogout() : { ok: true };
+    }
+  };
+
+  window.ENJOY_STORE = Object.freeze(wrapped);
+})();
+
+
+/* === [v6.9-SEASONAL36-AND-FTA-RECRUIT-BRIDGE] === */
+(function () {
+  "use strict";
+  if (!window.ENJOY_STORE || window.__v69SeasonalBridgeReady) return;
+  window.__v69SeasonalBridgeReady = true;
+
+  const prev = window.ENJOY_STORE;
+  const isDemo = () => Boolean(window.ENJOY_ENV?.isDemoMode?.());
+  const assetPrefix = () => (/\/demo\//i.test(window.location.pathname || "") ? "../assets/shun_v69/" : "./assets/shun_v69/");
+  const SHUN_36_SEED = [{"id":"shun-yuzu","name":"柚子","category":"果物","months":[11,12,1],"inSeasonNow":true,"peakLabel":"11〜1月 冬至柚子","summary":"ひと搾りで減塩でも満足感を引き上げる香酸柑橘","selectTip":"果皮にハリとツヤがあり香りが強いもの","keepTip":"果皮を削って小分け冷凍、果汁も冷凍活用可","nutriHighlight":"塩分控えめのみぞれ煮や浸し物を香りよく上品にまとめる","surplusPct":30},{"id":"shun-mikan","name":"みかん","category":"果物","months":[11,12,1],"inSeasonNow":true,"peakLabel":"11〜1月 温州みかん","summary":"風キズ規格外品も果肉は濃厚、マリネやドライ加工にも","selectTip":"ヘタが小さく皮の粒が細かく締まったもの","keepTip":"風通しの良い涼しい場所で重ならないよう保管","nutriHighlight":"ビタミンC等を含み白菜マリネや3cmセミドライ試作にも適する","surplusPct":28},{"id":"shun-ninjin","name":"にんじん","category":"野菜","months":[10,11,12,1],"inSeasonNow":true,"peakLabel":"10〜1月 秋冬人参","summary":"甘みが強く彩りを添える常備根菜","selectTip":"首の緑変が少なく先端までふっくら丸みがあるもの","keepTip":"水気を拭き1本ずつラップまたは新聞紙で野菜室へ","nutriHighlight":"β-カロテンを含みきんぴら・ナムル・汁物の彩り軸になる","surplusPct":25},{"id":"shun-renkon","name":"れんこん","category":"野菜","months":[10,11,12,1,2],"inSeasonNow":true,"peakLabel":"10〜2月 秋冬旬","summary":"薄切りはシャキッと厚切り加熱はモチモチの二刀流","selectTip":"穴が小さく肉厚で外皮に自然なツヤがあるもの","keepTip":"湿らせた紙とラップで包み冷蔵庫へ","nutriHighlight":"でんぷんに守られ加熱後もビタミンCが残りやすい根菜","surplusPct":24},{"id":"shun-ringo","name":"りんご","category":"果物","months":[10,11,12,1],"inSeasonNow":true,"peakLabel":"10〜1月 サンふじ旬","summary":"生食だけでなく豚肉ソテーや3cmチップスにも好適","selectTip":"お尻まで赤く色づき軸が太いもの","keepTip":"エチレンガスを封じるためポリ袋密閉で野菜室へ","nutriHighlight":"食物繊維ペクチン等を含み薄切り焼きにすると甘酸っぱさが凝縮","surplusPct":24},{"id":"shun-satsumaimo","name":"さつまいも","category":"野菜","months":[9,10,11,12],"inSeasonNow":true,"peakLabel":"9〜12月 秋冬熟成","summary":"じっくり加熱すると甘みが増し副菜や汁物にも活躍","selectTip":"皮の色が均一でツヤがあるもの","keepTip":"冷蔵庫は避け新聞紙に包んで室内冷暗所へ","nutriHighlight":"食物繊維とビタミンCを含み鶏肉との甘辛炒めや豚汁にも合う","surplusPct":23},{"id":"shun-daikon","name":"大根","category":"野菜","months":[11,12,1,2],"inSeasonNow":true,"peakLabel":"11〜2月 最盛期","summary":"寒さで甘みが増すみずみずしい主力根菜","selectTip":"ずっしり重くひげ根の穴が浅く真っ直ぐなもの","keepTip":"葉を切り落とし新聞紙＋袋で野菜室に立てて保存","nutriHighlight":"ビタミンC・消化酵素（八訂収載）を含みみぞれ煮や浅漬けに好適","surplusPct":22},{"id":"shun-satoimo","name":"里芋","category":"野菜","months":[10,11,12,1],"inSeasonNow":true,"peakLabel":"10〜1月 秋冬旬","summary":"ねっとり濃厚な口当たりで煮っころがしや豚汁の主役","selectTip":"泥が乾きすぎず丸みがあり縞模様が等間隔のもの","keepTip":"低温障害を避けるため冷蔵庫に入れず新聞紙で冷暗所保管","nutriHighlight":"カリウムと食物繊維を含み鶏肉やいか・油揚げと好相性","surplusPct":21},{"id":"shun-gobou","name":"ごぼう","category":"野菜","months":[11,12,1],"inSeasonNow":true,"peakLabel":"11〜1月 新香旬","summary":"冬の根菜ならではの芳醇な香りと歯ごたえ","selectTip":"泥付きでひげ根が少なく太さが均一なもの","keepTip":"泥付きは新聞紙で冷暗所、洗った後はラップ冷蔵","nutriHighlight":"食物繊維を含み牛肉しぐれ煮や豚汁の旨みを引き立てる","surplusPct":20},{"id":"shun-jagaimo","name":"じゃがいも","category":"野菜","months":[5,6,9,10,11,12],"inSeasonNow":true,"peakLabel":"秋9〜12月・新5〜6月","summary":"肉じゃがからガリバタ焼きまで主菜のかさ増し定番","selectTip":"芽が出ておらず皮にシワや緑色がないもの","keepTip":"紙袋に入れ光を遮断して冷暗所保存","nutriHighlight":"でんぷん質に守られたビタミンCとカリウムを含み皮ごと調理も美味","surplusPct":20},{"id":"shun-kabu","name":"かぶ","category":"野菜","months":[11,12,1,3,4],"inSeasonNow":true,"peakLabel":"11〜1月・春 二季旬","summary":"火通りが早く5分のソテーやスープでとろける食感","selectTip":"白い肌にハリがあり葉の緑が鮮やかなもの","keepTip":"購入後すぐ葉と玉を切り離して別々にポリ袋冷蔵","nutriHighlight":"玉はビタミンC、葉はカルシウム・β-カロテンを含み丸ごと使える","surplusPct":19},{"id":"shun-kabocha","name":"かぼちゃ","category":"野菜","months":[8,9,10,11,12],"inSeasonNow":true,"peakLabel":"秋追熟〜冬至","summary":"ホクホクの甘みでそぼろ煮やポタージュに","selectTip":"果肉が濃い橙色で種がぷっくり詰まったもの","keepTip":"ワタと種をくり抜いてラップ冷蔵","nutriHighlight":"β-カロテン・ビタミンEを含み油と調理すると相性が良い","surplusPct":19},{"id":"shun-hakusai","name":"白菜","category":"野菜","months":[11,12,1,2],"inSeasonNow":true,"peakLabel":"11〜2月 霜降り旬","summary":"霜にあたると繊維が柔らかくなり甘みが凝縮","selectTip":"断面が平らで芯が盛り上がっていないカット品","keepTip":"カット品は芯に切り込みを入れてラップ冷蔵","nutriHighlight":"カリウム・ビタミンCを含み重ね蒸しや鍋で1/4玉使い切りやすい","surplusPct":18},{"id":"shun-tamanegi","name":"玉ねぎ","category":"野菜","months":[4,5,9,10,11,12],"inSeasonNow":true,"peakLabel":"通年・春は新玉","summary":"炒めて甘み、煮てコクを出す和洋中の土台野菜","selectTip":"皮がよく乾いてツヤがあり頭と根が硬く締まったもの","keepTip":"ネットに入れ風通しの良い冷暗所へ","nutriHighlight":"ハンバーグ・生姜焼き・牛こま炒め・スープの連鎖ハブとして活躍","surplusPct":18},{"id":"shun-broccoli","name":"ブロッコリー","category":"野菜","months":[11,12,1,2,3],"inSeasonNow":true,"peakLabel":"11〜3月 秋冬春旬","summary":"花蕾が密に詰まり茎まで甘く食べられる指定野菜","selectTip":"花蕾がこんもり硬く締まり切り口が瑞々しいもの","keepTip":"少量の水で3分蒸し煮にするか小房で硬めに茹で冷凍","nutriHighlight":"ビタミンC・葉酸を含み少量の湯で蒸し焼きにすると栄養を逃しにくい","surplusPct":17},{"id":"shun-negi","name":"長ねぎ","category":"野菜","months":[11,12,1,2],"inSeasonNow":true,"peakLabel":"11〜2月 冬ねぎ旬","summary":"白い部分の巻きが締まり加熱するとトロッと甘い","selectTip":"白と緑の境目がくっきりし弾力があるもの","keepTip":"湿らせた紙で包み冷暗所または野菜室へ","nutriHighlight":"硫化アリルとβ-カロテン（緑葉部）を含み焼き目をつけると香ばしい","surplusPct":16},{"id":"shun-shungiku","name":"春菊","category":"野菜","months":[11,12,1,2],"inSeasonNow":true,"peakLabel":"11〜2月 関西菊菜旬","summary":"関西（菊菜）でも冬の鍋・白和え・サラダに人気","selectTip":"葉先まで瑞々しく茎の下部まで葉が密なもの","keepTip":"湿らせた紙で根元を包み立てて野菜室へ","nutriHighlight":"β-カロテン・カルシウムを含み胡麻油と塩で和えても香りが良い","surplusPct":16},{"id":"shun-hourensou","name":"ほうれん草","category":"野菜","months":[11,12,1,2],"inSeasonNow":true,"peakLabel":"11〜2月 寒締め旬","summary":"冬採りは葉が肉厚で甘みが強い定番青菜","selectTip":"根元がふっくら赤く葉先までピンと張ったもの","keepTip":"濡らした紙で包みポリ袋で根を下にして立てて冷蔵","nutriHighlight":"鉄・葉酸・β-カロテン（八訂）を含み油炒めとも好相性","surplusPct":15},{"id":"shun-cabbage","name":"キャベツ","category":"野菜","months":[12,1,2,4,5],"inSeasonNow":true,"peakLabel":"冬玉12〜2月・春4〜5月","summary":"冬玉は巻きがしっかりしロール煮や味噌炒め向き","selectTip":"ずっしり重く外葉の緑が濃いもの","keepTip":"芯をくり抜き濡らしたペーパーを詰めて冷蔵","nutriHighlight":"ビタミンC等を含み半玉買っても主菜＋副菜＋汁で使い切りやすい","surplusPct":15},{"id":"shun-komatsuna","name":"小松菜","category":"野菜","months":[11,12,1,2,3],"inSeasonNow":true,"peakLabel":"11〜3月 冬春旬","summary":"アクが少なく下茹で不要でそのまま炒め・汁物に使える","selectTip":"葉が濃緑で丸みがあり茎が太すぎないもの","keepTip":"立てて冷蔵または生のままざく切り冷凍で保存可","nutriHighlight":"カルシウム（八訂170mg/100g）を含み日常の副菜・汁物に重宝","surplusPct":14},{"id":"shun-kaki","name":"牡蠣","category":"魚介","months":[11,12,1,2],"inSeasonNow":true,"peakLabel":"11〜2月 真牡蠣旬","summary":"濃厚な旨みで豆乳チャウダーや味噌鍋の主役に","selectTip":"乳白色でふっくら厚みがあり外套膜が締まったもの","keepTip":"塩水で優しく振り洗いし中心85℃以上90秒以上加熱","nutriHighlight":"亜鉛・鉄（八訂）を含み白菜やほうれん草の煮込みを格上げする","surplusPct":14},{"id":"shun-kinoko","name":"きのこ","category":"野菜","months":[9,10,11,12,1,2],"inSeasonNow":true,"peakLabel":"9〜2月 秋冬充実","summary":"しめじ・舞茸・えのきの旨み成分が料理を格上げ","selectTip":"カサが開きすぎず軸が白く締まっているもの","keepTip":"石づきを落としてほぐし保存袋で冷凍可","nutriHighlight":"ビタミンD・食物繊維を含み冷凍してから加熱すると旨みが出やすい","surplusPct":12},{"id":"shun-madara","name":"真鱈","category":"魚介","months":[12,1,2],"inSeasonNow":true,"peakLabel":"12〜2月 寒だら旬","summary":"淡白な白身でホイル蒸し・みぞれ煮・鍋に万能","selectTip":"身がほんのり桜色で透明感がありドリップがないもの","keepTip":"水気をペーパーで拭い酒を振って冷蔵または下味冷凍","nutriHighlight":"高たんぱく・低脂質（八訂77kcal/100g）で野菜やきのこの旨みを吸う","surplusPct":12},{"id":"shun-saba","name":"鯖","category":"魚介","months":[10,11,12,1],"inSeasonNow":true,"peakLabel":"10〜1月 寒さば旬","summary":"味噌煮・竜田焼き・焼き鯖までコク深い青魚","selectTip":"皮に光沢があり身が硬く張っているもの","keepTip":"当日調理または生姜醤油の下味冷凍が扱いやすい","nutriHighlight":"EPA・DHA・鉄を含み玉ねぎやごぼうと煮ると風味よく仕上がる","surplusPct":12},{"id":"shun-sake","name":"鮭","category":"魚介","months":[9,10,11,12],"inSeasonNow":true,"peakLabel":"9〜12月 秋鮭・通年","summary":"10分ソテーや包み蒸しで全世代に人気の切り身魚","selectTip":"身が鮮やかな橙色で皮目が銀色に光るもの","keepTip":"1切れずつ酒・塩少々をなじませラップ冷凍","nutriHighlight":"ビタミンD・たんぱく質を含みじゃがいもやブロッコリーと好相性","surplusPct":11},{"id":"shun-buri","name":"ぶり","category":"魚介","months":[12,1,2],"inSeasonNow":true,"peakLabel":"12〜2月 寒ぶり最盛","summary":"冬の脂の乗った主役魚（照り焼き・ぶり大根）","selectTip":"血合いが鮮やかな赤色で身にツヤがある切り身","keepTip":"塩を薄く振り水気を拭いてラップ密閉でチルド保存","nutriHighlight":"DHA・EPA・ビタミンD（八訂）を含み大根や生姜と好相性","surplusPct":10},{"id":"shun-ebi","name":"えび","category":"魚介","months":[10,11,12,1,2],"inSeasonNow":true,"peakLabel":"秋冬〜通年 ごちそう","summary":"ぷりぷり食感でブロッコリー塩炒めやチリ炒めに","selectTip":"殻にツヤと透明感があり黒変していないもの","keepTip":"片栗粉と塩水で洗い水気を拭いて調理・冷凍","nutriHighlight":"高たんぱく・低脂質で片栗粉を薄くまぶすと縮みにくく仕上がる","surplusPct":10},{"id":"shun-atsuage","name":"厚揚げ","category":"大豆","months":[1,2,3,10,11,12],"inSeasonNow":true,"peakLabel":"秋冬煮物・通年","summary":"水切り不要で食べ応えのある家計の味方","selectTip":"揚げ色が均一でパック内に濁りがないもの","keepTip":"熱湯でさっと油抜きし冷蔵または冷凍可","nutriHighlight":"たんぱく質・カルシウム・鉄を含み手頃な予算で主菜・副菜になる","surplusPct":8},{"id":"shun-tofu","name":"豆腐","category":"大豆","months":[1,2,6,7,8,11,12],"inSeasonNow":true,"peakLabel":"夏冷奴・冬湯豆腐","summary":"肉豆腐・麻婆・白和え・汁物まで変幻自在","selectTip":"角がしっかり立っているもの","keepTip":"開封後は清潔な水に浸して早めに消費","nutriHighlight":"牛こま肉やひき肉の旨みを吸わせると満足感のある一皿になる","surplusPct":6},{"id":"shun-nasu","name":"なす","category":"野菜","months":[6,7,8,9],"inSeasonNow":false,"peakLabel":"6〜9月 夏秋なす","summary":"油と出汁を吸ってとろける定番果菜","selectTip":"濃い黒紫色でツヤがありガクが鋭いもの","keepTip":"1本ずつラップに包み野菜室へ","nutriHighlight":"果皮にポリフェノールを含みひき肉や厚揚げの味噌炒めと好相性","surplusPct":26},{"id":"shun-kyuri","name":"きゅうり","category":"野菜","months":[6,7,8],"inSeasonNow":false,"peakLabel":"6〜8月 夏旬","summary":"火を使わないたたき胡麻和えや酢の物に重宝","selectTip":"太さが均一でハリがあるもの","keepTip":"水気を拭いてラップで立てて野菜室へ","nutriHighlight":"カリウムを含み塩もみしてから出汁や胡麻油を絡めると味が決まる","surplusPct":25},{"id":"shun-tomato","name":"トマト","category":"野菜","months":[6,7,8],"inSeasonNow":false,"peakLabel":"6〜8月 夏最盛","summary":"生食のほか卵炒めや鶏肉煮込みの旨みだしにも","selectTip":"ヘタが緑で肩が張りずっしり重いもの","keepTip":"完熟後はポリ袋で野菜室または丸ごと冷凍","nutriHighlight":"リコピン・グルタミン酸を含み油と加熱するとコクが出る","surplusPct":24},{"id":"shun-takenoko","name":"たけのこ","category":"野菜","months":[3,4,5],"inSeasonNow":false,"peakLabel":"3〜5月 春掘り","summary":"春の香りと歯ごたえを楽しむ季節素材","selectTip":"穂先が黄色く皮に湿り気があるもの","keepTip":"早めに下茹でし水に浸して冷蔵保存","nutriHighlight":"食物繊維を含み若竹煮や牛こま肉とのオイスター炒めに好適","surplusPct":22},{"id":"shun-peppers","name":"ピーマン","category":"野菜","months":[6,7,8,9],"inSeasonNow":false,"peakLabel":"6〜9月 夏旬","summary":"縦切りにすると苦みが和らぎシャキッと甘い","selectTip":"肉厚で濃緑のツヤがあるもの","keepTip":"水滴を拭き保存袋で野菜室へ","nutriHighlight":"加熱してもビタミンCが残りやすく牛こま・豚肉の細切り炒めに好適","surplusPct":20},{"id":"shun-shintama","name":"新玉ねぎ","category":"野菜","months":[3,4,5],"inSeasonNow":false,"peakLabel":"3〜5月 春限定","summary":"水分が多く辛みが穏やかな春の甘み野菜","selectTip":"皮が薄く平たい形でずっしり重いもの","keepTip":"ポリ袋に入れ野菜室で早めに消費","nutriHighlight":"レンジ蒸しやスライスぽん酢で瑞々しさを味わえる春野菜","surplusPct":18},{"id":"shun-asparagus","name":"アスパラガス","category":"野菜","months":[4,5,6],"inSeasonNow":false,"peakLabel":"4〜6月 国産春旬","summary":"穂先まで甘く肉巻きやソテーの彩り主役","selectTip":"穂先が締まり切り口が瑞々しいもの","keepTip":"少量の水を張ったコップに立てて野菜室へ","nutriHighlight":"葉酸等を含み強火で短時間焼くと香りと食感が際立つ","surplusPct":16}];
+
+  function hydrateSeasonal36(existingList) {
+    const curM = new Date().getMonth() + 1;
+    const pref = assetPrefix();
+    const byName = new Map();
+    (Array.isArray(existingList) ? existingList : []).forEach((it) => { if (it?.name) byName.set(String(it.name).trim(), it); });
+
+    const out = SHUN_36_SEED.map((s) => {
+      const ex = byName.get(s.name) || {};
+      const exImg = String(ex.img || ex.imageUrl || ex.photoUrl || "");
+      const keepReal = exImg && !/picsum\.photos/i.test(exImg) && /\.webp(\?|$)/i.test(exImg);
+      const imgUrl = keepReal ? exImg : `${pref}${s.id}.svg`;
+      const inNow = Array.isArray(s.months) ? s.months.includes(curM) : true;
+      return {
+        ...ex, ...s,
+        id: ex.id || s.id,
+        peakMonths: s.months,
+        inSeasonNow: inNow,
+        seasonLabel: s.peakLabel,
+        desc: ex.desc || s.summary,
+        catchCopy: s.summary,
+        storageTip: s.keepTip,
+        nutritionNote: s.nutriHighlight,
+        irregularRate: Number(s.surplusPct || 15), discardPct: Number(s.surplusPct || 15), lossPct: Number(s.surplusPct || 15), lossRate: Number(s.surplusPct || 15), nonShipPct: Number(s.surplusPct || 15), nonShipRate: Number(s.surplusPct || 15), nonShipmentPct: Number(s.surplusPct || 15), nonShipmentRate: Number(s.surplusPct || 15), specOutPct: Number(s.surplusPct || 15), substandardPct: Number(s.surplusPct || 15), unshippedPct: Number(s.surplusPct || 15), unshippedRate: Number(s.surplusPct || 15), wastePart: Number(s.surplusPct || 15), wastePct: Number(s.surplusPct || 15), wasteRate: Number(s.surplusPct || 15), wasteReason: Number(s.surplusPct || 15),
+        img: imgUrl, imageUrl: imgUrl, photoUrl: imgUrl
+      };
+    });
+    byName.forEach((ex, nm) => { if (!out.some((x) => x.name === nm)) out.push(ex); });
+    return out.sort((a, b) => (a.inSeasonNow === b.inSeasonNow ? ((b.surplusPct || 0) - (a.surplusPct || 0)) : (a.inSeasonNow ? -1 : 1)));
+  }
+
+  function getTodayFtaRecruitmentTopic() {
+    const targets = [
+      { ing: "かぶ", method: "焼く", optA: "香ばし醤油バター", optB: "オリーブ塩焼き" },
+      { ing: "真鱈", method: "蒸す", optA: "柚子ぽん酢仕立て", optB: "焦がし葱ごまだれ" },
+      { ing: "春菊", method: "炒める", optA: "牛こまオイスター", optB: "にんにく塩胡麻" },
+      { ing: "長ねぎ", method: "煮る", optA: "生姜一番だし", optB: "こっくり甘辛味噌" },
+      { ing: "ごぼう", method: "焼く", optA: "甘辛照り焼き", optB: "粉チーズ塩焼き" },
+      { ing: "ぶり", method: "蒸す", optA: "おろしぽん酢蒸し", optB: "生姜酒蒸し" }
+    ];
+    return targets[(new Date().getDate() + new Date().getMonth() * 31) % targets.length];
+  }
+
+  window.ENJOY_STORE = Object.freeze({
+    ...prev,
+    getTodayFtaRecruitmentTopic,
+    async getSeasonData() {
+      const d = await prev.getSeasonData();
+      if (!d) return d;
+      const mergedShun = hydrateSeasonal36(d.seasonalItems || d.seasonal || d.shunItems || []);
+      d.seasonalItems = mergedShun;
+      if (Array.isArray(d.seasonal)) d.seasonal = mergedShun;
+      return d;
+    },
+    async getCommunityData() {
+      const base = await prev.getCommunityData();
+      if (!base || !isDemo()) return base;
+      const tp = getTodayFtaRecruitmentTopic();
+      if (Array.isArray(base.polls) && !base.polls.some((p) => p.id === "pl-fta-demo-today")) {
+        const expPolls = base.polls.filter((p) => p?.source === "enlab_v6_experiment");
+        const restPolls = base.polls.filter((p) => p?.source !== "enlab_v6_experiment");
+        base.polls = [...expPolls, {
+          id: "pl-fta-demo-today", source: "fta_gap_recruitment", badge: "八訂×FTA 空白メニュー開拓",
+          question: `旬の未開拓マス「${tp.ing} × ${tp.method}」家で作るならどっち派？`,
+          relatedIng: tp.ing, myChoice: "",
+          options: [{ key: "A", label: tp.optA, votes: 11 }, { key: "B", label: tp.optB, votes: 9 }]
+        }, ...restPolls];
+      }
+      if (Array.isArray(base.tweets) && !base.tweets.some((t) => t.id === "tw-fta-demo-today")) {
+        base.tweets = [{
+          id: "tw-fta-demo-today", author: "EN•joy 公式編集部", role: "公式編集部", area: "旬図鑑・FTA開拓",
+          isOfficial: true, category: "want",
+          body: `【今日のFTA未開拓募集：${tp.ing}×${tp.method}】八訂×FTA図鑑でここがまだ手薄です！「${tp.optA}」「${tp.optB}」など家の15分レシピを食の知恵袋からぜひ教えてください！ #FTAレシピ開拓`,
+          likes: 14, createdAt: "今日"
+        }, ...base.tweets];
+      }
+      return base;
+    }
+  });
 })();
